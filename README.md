@@ -1,8 +1,9 @@
 # NetGuard-ESP.API
 
 NestJS 11 / TypeScript / Prisma 7 / PostgreSQL / MQTT 5 con mTLS.
-HU-002 prepara los servicios centrales y su disponibilidad. No implementa flujos
-de auditoría, nodos, autenticación, telemetría ni eventos WebSocket.
+HU-002 prepara los servicios centrales y su disponibilidad. HU-003 agrega registro
+persistente de nodos ESP32. No se implementan flujos
+de auditoría, estados operativos, autenticación, telemetría ni eventos WebSocket.
 
 Requisitos: Node.js 24, Docker con motor Linux y Compose v2 o posterior, OpenSSL.
 Se conserva el despliegue inicial: backend en Node.js y únicamente PostgreSQL/EMQX
@@ -133,3 +134,11 @@ Conservar `emqx@emqx.netguard.local` al reutilizar el volumen del broker.
 - CI conserva instalación, validación Prisma, lint, Jest y build.
 - Semgrep/Trivy: workflow manual preexistente.
 - Revisar los overrides de Prisma cuando se corrijan sus dependencias en origen.
+
+## Registro de nodos — HU-003
+
+POST /api/v1/nodes/register registra node_id, firmware_version, ip y logical_segment.
+El mismo node_id actualiza metadatos y fecha de registro sin duplicar la fila;
+se conserva created_at. No se calcula disponibilidad ni se recibe heartbeat.
+Contrato, decisiones y pruebas: [docs/HU-003.md](docs/HU-003.md).
+Verificación opcional con PostgreSQL y HTTP: npm run verify:nodes (tras migración y build).

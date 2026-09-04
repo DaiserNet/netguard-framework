@@ -7,6 +7,9 @@ module.exports = {
   restoreMocks: true,
   collectCoverageFrom: [
     'src/config/environment.ts',
+    'src/modules/nodes/application/**/*.ts',
+    'src/modules/nodes/domain/**/*.ts',
+    'src/modules/nodes/infrastructure/**/*.ts',
     'src/modules/health/application/**/*.ts',
     'src/modules/health/infrastructure/**/*.ts',
     'src/shared/infrastructure/http/health.controller.ts',

@@ -8,6 +8,19 @@ datasource db {
   provider = "postgresql"
 }
 
+model Esp32Node {
+  nodeId          String   @id @map("node_id") @db.VarChar(50)
+  firmwareVersion String   @map("firmware_version") @db.VarChar(50)
+  ip              String   @db.Inet
+  logicalSegment  String   @map("logical_segment") @db.VarChar(100)
+  /// Last registration received by the backend; not a heartbeat or operational status.
+  registeredAt    DateTime @default(now()) @map("registered_at") @db.Timestamptz(6)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("esp32_nodes")
+}
+
 model AuditLog {
   /// UUIDv7 provided by the node; never replace it on MQTT redelivery.
   idLog             String   @id @map("id_log") @db.Uuid

@@ -23,6 +23,7 @@
     "infra:up": "docker compose up -d --wait",
     "infra:down": "docker compose down",
     "verify:persistence": "node scripts/verify-postgres-persistence.cjs",
+    "verify:nodes": "node scripts/verify-node-registration.cjs",
     "certs:dev": "node scripts/generate-dev-certs.cjs",
     "postinstall": "prisma generate"
   },
