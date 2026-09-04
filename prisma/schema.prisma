@@ -1,0 +1,27 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model AuditLog {
+  /// UUIDv7 provided by the node; never replace it on MQTT redelivery.
+  idLog             String   @id @map("id_log") @db.Uuid
+  timestampEvento   DateTime @map("timestamp_evento") @db.Timestamptz(6)
+  idNodo            String   @map("id_nodo") @db.VarChar(50)
+  tipoEvento        String   @map("tipo_evento") @db.VarChar(50)
+  estadoContencion  Boolean  @map("estado_contencion")
+  marcaAguaAcademica String   @map("marca_agua_academica") @db.VarChar(255)
+  payloadDetalles   Json     @default("{}") @map("payload_detalles") @db.JsonB
+  timestampRecepcion DateTime @default(now()) @map("timestamp_recepcion") @db.Timestamptz(6)
+
+  @@index([timestampEvento(sort: Desc)], map: "idx_logs_timestamp")
+  @@index([idNodo], map: "idx_logs_nodo")
+  @@index([tipoEvento], map: "idx_logs_tipo_evento")
+  @@index([payloadDetalles], type: Gin, map: "idx_logs_payload_gin")
+  @@map("logs_auditoria")
+}

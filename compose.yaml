@@ -1,0 +1,73 @@
+name: netguard-backend
+
+services:
+  postgres:
+    image: postgres:18.4-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-netguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-netguard}
+    ports:
+      - "${LAB_BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  emqx:
+    image: emqx/emqx-enterprise:6.3.0
+    hostname: emqx.netguard.local
+    restart: unless-stopped
+    environment:
+      EMQX_NODE__NAME: emqx@emqx.netguard.local
+      EMQX_NODE__COOKIE: ${EMQX_NODE_COOKIE:?Set EMQX_NODE_COOKIE in .env}
+    ports:
+      - "${LAB_BIND_ADDRESS:-127.0.0.1}:${MQTT_PORT:-8883}:8883"
+    volumes:
+      - emqx_data:/opt/emqx/data
+      - emqx_log:/opt/emqx/log
+      - type: bind
+        source: ./infra/emqx/emqx.conf
+        target: /opt/emqx/etc/emqx.conf
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./infra/emqx/acl.conf
+        target: /opt/emqx/etc/acl.conf
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./certs/ca.crt
+        target: /opt/emqx/etc/certs/netguard-ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./certs/server.crt
+        target: /opt/emqx/etc/certs/netguard-server.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./certs/server.key
+        target: /opt/emqx/etc/certs/netguard-server.key
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "/opt/emqx/bin/emqx", "ctl", "status"]
+      interval: 10s
+      timeout: 25s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  postgres_data:
+  emqx_data:
+  emqx_log:
