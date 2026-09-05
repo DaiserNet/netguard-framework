@@ -31,6 +31,12 @@ services:
       - emqx_data:/opt/emqx/data
       - emqx_log:/opt/emqx/log
       - type: bind
+        source: ./infra/emqx/local/auth-bootstrap.json
+        target: /opt/emqx/etc/auth-bootstrap.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
         source: ./infra/emqx/emqx.conf
         target: /opt/emqx/etc/emqx.conf
         read_only: true

@@ -8,6 +8,7 @@ src/generated/
 .env.*
 !.env.example
 certs/
+infra/emqx/local/
 *.pem
 *.key
 *.crt

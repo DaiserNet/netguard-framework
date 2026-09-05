@@ -1,6 +1,7 @@
 import { parseOrigins, validateEnvironment } from '../../src/config/environment';
 
 const base = { DATABASE_URL: 'postgresql://user:password@localhost:5432/netguard' };
+const mqtt = { MQTT_CA_PATH: 'ca.crt', MQTT_CERT_PATH: 'api.crt', MQTT_KEY_PATH: 'api.key', MQTT_USERNAME: 'netguard-api', MQTT_PASSWORD: 'unit-test-password' };
 
 describe('Environment validation', () => {
   it('converts explicit false correctly and applies defaults', () => {
@@ -53,7 +54,7 @@ describe('Environment validation', () => {
   });
 
   it('accepts TLS with a certificate/key pair', () => {
-    expect(validateEnvironment({ ...base, MQTT_ENABLED: 'true', MQTT_CERT_PATH: 'api.crt', MQTT_KEY_PATH: 'api.key' }).MQTT_ENABLED).toBe(true);
+    expect(validateEnvironment({ ...base, ...mqtt, MQTT_ENABLED: 'true' }).MQTT_ENABLED).toBe(true);
   });
 
   it.each(['*', 'http://localhost:4200/path', 'http://user:pass@localhost:4200', 'null'])('rejects a non-exact origin %p', (CORS_ORIGINS) => {
@@ -63,5 +64,24 @@ describe('Environment validation', () => {
   it('parses the shared HTTP/WebSocket origin allowlist', () => {
     const config = validateEnvironment({ ...base, CORS_ORIGINS: 'http://localhost:4200, https://example.com' });
     expect(parseOrigins(config.CORS_ORIGINS)).toEqual(['http://localhost:4200', 'https://example.com']);
+  });
+});
+
+describe('HU-004 required local authentication', () => {
+  it.each(['MQTT_CA_PATH', 'MQTT_CERT_PATH', 'MQTT_KEY_PATH', 'MQTT_USERNAME', 'MQTT_PASSWORD'])('rejects missing or blank %s only when MQTT is enabled', (field) => {
+      for (const value of [undefined, '', '   ']) {
+        expect(() => validateEnvironment({ ...base, ...mqtt, MQTT_ENABLED: true, [field]: value })).toThrow(field);
+        expect(() => validateEnvironment({ ...base, ...mqtt, MQTT_ENABLED: false, [field]: value })).not.toThrow();
+      }
+    });
+
+  it('does not include credentials in validation errors', () => {
+    try {
+      validateEnvironment({ ...base, ...mqtt, MQTT_ENABLED: true, MQTT_PASSWORD: { secret: 'never-log-this' } });
+      throw new Error('Expected validation to reject credentials');
+    } catch (error) {
+      expect((error as Error).message).toContain('MQTT_PASSWORD');
+      expect((error as Error).message).not.toContain('never-log-this');
+    }
   });
 });

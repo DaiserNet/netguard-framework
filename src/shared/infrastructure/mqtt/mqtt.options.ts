@@ -17,10 +17,13 @@ export function createMqttOptions(
   };
   return {
     protocolVersion: 5,
+    protocol: 'mqtts',
     clientId: config.MQTT_CLIENT_ID,
     clean: true,
     connectTimeout: 10000,
     reconnectPeriod: 5000,
+    reconnectOnConnackError: true,
+    resubscribe: false,
     queueQoSZero: false,
     rejectUnauthorized: true,
     minVersion: 'TLSv1.2',

@@ -2,8 +2,8 @@
 
 NestJS 11 / TypeScript / Prisma 7 / PostgreSQL / MQTT 5 con mTLS.
 HU-002 prepara los servicios centrales y su disponibilidad. HU-003 agrega registro
-persistente de nodos ESP32. No se implementan flujos
-de auditoría, estados operativos, autenticación, telemetría ni eventos WebSocket.
+persistente de nodos ESP32. HU-004 completa MQTT/TLS, autenticación local y ACL por nodo. No se implementan flujos
+de auditoría, estados operativos, telemetría de negocio ni eventos WebSocket.
 
 Requisitos: Node.js 24, Docker con motor Linux y Compose v2 o posterior, OpenSSL.
 Se conserva el despliegue inicial: backend en Node.js y únicamente PostgreSQL/EMQX
@@ -16,7 +16,7 @@ Desde la raíz del proyecto, en PowerShell:
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 npm ci
-if (-not (Test-Path certs/api.crt)) { npm run certs:dev }
+npm run mqtt:setup
 docker compose config --quiet
 npm run infra:up
 npm run prisma:migrate:deploy
@@ -25,8 +25,7 @@ npm run start:prod
 ```
 
 Configurar `.env` antes del arranque: `DATABASE_URL` debe coincidir con
-`POSTGRES_*`; `EMQX_NODE_COOKIE` es obligatorio. Los valores de ejemplo son
-exclusivamente locales. Para HU-002 completa, usar `MQTT_ENABLED=true` y
+`POSTGRES_*`; `EMQX_NODE_COOKIE` es obligatorio. Configurar secretos únicamente en `.env`; `.env.example` no contiene contraseñas. Para HU-002 completa, usar `MQTT_ENABLED=true` y
 certificados válidos. El archivo `.env` existente no se reemplaza con el ejemplo.
 Para desarrollo incremental puede usarse `npm run start:dev`.
 
@@ -57,7 +56,7 @@ La salud verifica conectividad; no sustituye aplicar/verificar migraciones.
 confirmada. Un 200 con MQTT deshabilitado sirve al desarrollo aislado, pero no
 demuestra que los tres servicios exigidos por HU-002 estén disponibles.
 Durante la conexión/reconexión MQTT puede aparecer `down` temporalmente.
-Se observa la conexión MQTT 5/TLS; no se publican comandos ni se suscriben topics.
+Se observa la conexión MQTT 5/TLS. HU-004 ofrece puertos de publicación/suscripción; al arrancar no se usan topics de negocio.
 El estado MQTT no verifica permisos de publicación ni procesamiento de telemetría.
 
 `DATABASE_TIMEOUT_MS` (5000 por defecto, rango 1–60000) limita adquisición/conexión
@@ -125,7 +124,7 @@ Se conserva el scaffold preexistente de auditorías/Strategy y WebSocket en disc
 pero no se registra en el arranque de HU-002. No hay endpoint WebSocket activo.
 
 Certificados excluidos de Git: CA de 365 días y servidor/API de 90 días.
-EMQX exige mTLS; ACL existente para CN `netguard-api`.
+EMQX exige mTLS y contraseña local; ACL para CN `netguard-api` y el node_id de cada cliente provisionado.
 En Linux, dar al usuario del contenedor permiso de lectura de `server.key`.
 Conservar `emqx@emqx.netguard.local` al reutilizar el volumen del broker.
 
@@ -142,3 +141,8 @@ El mismo node_id actualiza metadatos y fecha de registro sin duplicar la fila;
 se conserva created_at. No se calcula disponibilidad ni se recibe heartbeat.
 Contrato, decisiones y pruebas: [docs/HU-003.md](docs/HU-003.md).
 Verificación opcional con PostgreSQL y HTTP: npm run verify:nodes (tras migración y build).
+
+## Comunicación segura — HU-004
+
+Preparación local: `npm run mqtt:setup`. Verificación con broker: `npm run verify:mqtt`.
+Puertos, autenticación, ACL, certificados y alcance: [docs/HU-004.md](docs/HU-004.md).

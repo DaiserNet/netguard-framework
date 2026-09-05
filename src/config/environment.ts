@@ -111,6 +111,12 @@ export function validateEnvironment(input: Record<string, unknown>): Environment
     if (Boolean(config.MQTT_USERNAME) !== Boolean(config.MQTT_PASSWORD)) {
       throw new Error('MQTT_USERNAME and MQTT_PASSWORD must be provided together');
     }
+    if (!config.MQTT_CA_PATH?.trim() || !config.MQTT_CERT_PATH?.trim() || !config.MQTT_KEY_PATH?.trim()) {
+      throw new Error('MQTT_CA_PATH, MQTT_CERT_PATH and MQTT_KEY_PATH are required for local mTLS');
+    }
+    if (!config.MQTT_USERNAME?.trim() || !config.MQTT_PASSWORD?.trim()) {
+      throw new Error('MQTT_USERNAME and MQTT_PASSWORD are required for local authentication');
+    }
   }
 
   return config;
