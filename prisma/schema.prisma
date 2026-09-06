@@ -38,3 +38,31 @@ model AuditLog {
   @@index([payloadDetalles], type: Gin, map: "idx_logs_payload_gin")
   @@map("logs_auditoria")
 }
+
+enum TestVector {
+  CONNECTIVITY
+  RECONNAISSANCE
+  HID
+}
+
+enum ExpectedResult {
+  ALLOWED
+  BLOCKED
+  UNREACHABLE
+}
+
+model TestCase {
+  id             String         @id @default(uuid()) @map("id") @db.Uuid
+  auditId        String         @map("audit_id") @db.VarChar(100)
+  sourceNodeId   String         @map("source_node_id") @db.VarChar(50)
+  targetId       String         @map("target_id") @db.VarChar(100)
+  protocol       String         @map("protocol") @db.VarChar(50)
+  port           Int?           @map("port")
+  vector         TestVector     @map("vector")
+  expectedResult ExpectedResult @map("expected_result")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([auditId], map: "idx_test_cases_audit_id")
+  @@index([sourceNodeId], map: "idx_test_cases_source_node_id")
+  @@map("test_cases")
+}
