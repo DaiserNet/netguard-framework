@@ -1,3 +1,4 @@
+import { RealtimeModule } from '../../shared/infrastructure/websocket/realtime.module';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Environment } from '../../config/environment';
@@ -31,7 +32,7 @@ import { NodeHeartbeatMqttConsumer } from './infrastructure/mqtt/node-heartbeat-
 import { HeartbeatTimeoutScheduler } from './infrastructure/scheduling/heartbeat-timeout.scheduler';
 
 @Module({
-  imports: [PrismaModule, MqttModule],
+  imports: [PrismaModule, MqttModule, RealtimeModule],
   controllers: [NodesController],
   providers: [
     PrismaNodeRepository,

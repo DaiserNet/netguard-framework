@@ -1,3 +1,4 @@
+import { WsAdapter } from '@nestjs/platform-ws';
 import 'reflect-metadata';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -10,6 +11,7 @@ async function bootstrap(): Promise<void> {
   const config = app.get(ConfigService<Environment, true>);
   const origins = parseOrigins(config.get('CORS_ORIGINS', { infer: true }));
 
+  app.useWebSocketAdapter(new WsAdapter(app));
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(new ValidationPipe({
     whitelist: true,
