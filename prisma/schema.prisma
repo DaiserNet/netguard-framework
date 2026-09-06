@@ -16,6 +16,8 @@ enum NodeStatus {
 }
 
 model Esp32Node {
+  auditEvidence AuditEvidence[]
+  executions TestExecution[]
   nodeId          String      @id @map("node_id") @db.VarChar(50)
   firmwareVersion String      @map("firmware_version") @db.VarChar(50)
   ip              String      @db.Inet
@@ -63,6 +65,8 @@ enum ExpectedResult {
 }
 
 model TestCase {
+  auditEvidence AuditEvidence[]
+  executions TestExecution[]
   id             String         @id @default(uuid()) @map("id") @db.Uuid
   auditId        String         @map("audit_id") @db.VarChar(100)
   sourceNodeId   String         @map("source_node_id") @db.VarChar(50)
@@ -76,4 +80,91 @@ model TestCase {
   @@index([auditId], map: "idx_test_cases_audit_id")
   @@index([sourceNodeId], map: "idx_test_cases_source_node_id")
   @@map("test_cases")
+}
+
+enum ExecutionStatus {
+  PENDING
+  SENT
+  RECEIVED
+  RUNNING
+  COMPLETED
+  ERROR
+}
+
+enum Evaluation {
+  PASS
+  FAIL
+  ERROR
+}
+
+model TestExecution {
+  evaluation Evaluation?
+  evaluatedAt DateTime? @map("evaluated_at") @db.Timestamptz(6)
+  evaluationTelemetryId String? @map("evaluation_telemetry_id") @db.Uuid
+  evaluationTelemetry TelemetryEvent? @relation("EvaluationSource", fields: [evaluationTelemetryId], references: [id], onDelete: Restrict)
+  auditEvidence AuditEvidence[]
+  telemetryEvents TelemetryEvent[]
+  executionId String @id @map("execution_id") @db.Uuid
+  testCaseId String @map("test_case_id") @db.Uuid
+  nodeId String @map("node_id") @db.VarChar(50)
+  status ExecutionStatus @default(PENDING)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  sentAt DateTime? @map("sent_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  errorCode String? @map("error_code") @db.VarChar(100)
+  testCase TestCase @relation(fields: [testCaseId], references: [id], onDelete: Restrict)
+  node Esp32Node @relation(fields: [nodeId], references: [nodeId], onDelete: Restrict)
+
+  @@index([testCaseId], map: "idx_test_executions_test_case_id")
+  @@index([nodeId, status], map: "idx_test_executions_node_status")
+  @@map("test_executions")
+}
+// HU-012: minimal correlated observations; no evidence bundle or evaluation.
+model TelemetryEvent {
+  evaluatedExecutions TestExecution[] @relation("EvaluationSource")
+  evidence AuditEvidence?
+  eventKey String @map("event_key") @db.VarChar(140)
+  eventDigest String? @map("event_digest") @db.VarChar(64)
+  eventId String? @map("event_id") @db.VarChar(100)
+  durationMs Int? @map("duration_ms")
+  id String @id @default(uuid()) @db.Uuid
+  executionId String @map("execution_id") @db.Uuid
+  auditId String @map("audit_id") @db.VarChar(100)
+  sourceNodeId String @map("source_node_id") @db.VarChar(50)
+  targetId String @map("target_id") @db.VarChar(100)
+  vector TestVector
+  observedResult ExpectedResult @map("observed_result")
+  timestamp DateTime @db.Timestamptz(6)
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+  details Json @db.JsonB
+  execution TestExecution @relation(fields: [executionId], references: [executionId], onDelete: Restrict)
+
+  @@unique([executionId, eventKey], map: "uq_telemetry_execution_event")
+  @@index([executionId], map: "idx_telemetry_execution_id")
+  @@map("telemetry_events")
+}
+
+// HU-013: append-only snapshot; observation and JSONB detail belong to the linked event.
+model AuditEvidence {
+  telemetryId String @id @map("telemetry_id") @db.Uuid
+  auditId String @map("audit_id") @db.VarChar(100)
+  executionId String @map("execution_id") @db.Uuid
+  testCaseId String @map("test_case_id") @db.Uuid
+  nodeId String @map("node_id") @db.VarChar(50)
+  sourceNodeId String @map("source_node_id") @db.VarChar(50)
+  targetId String @map("target_id") @db.VarChar(100)
+  protocol String @db.VarChar(50)
+  port Int?
+  vector TestVector
+  expectedResult ExpectedResult @map("expected_result")
+  executionCreatedAt DateTime @map("execution_created_at") @db.Timestamptz(6)
+  sentAt DateTime? @map("sent_at") @db.Timestamptz(6)
+  durationMs Int? @map("duration_ms")
+  telemetry TelemetryEvent @relation(fields: [telemetryId], references: [id], onDelete: Restrict)
+  execution TestExecution @relation(fields: [executionId], references: [executionId], onDelete: Restrict)
+  testCase TestCase @relation(fields: [testCaseId], references: [id], onDelete: Restrict)
+  node Esp32Node @relation(fields: [nodeId], references: [nodeId], onDelete: Restrict)
+
+  @@index([auditId, executionCreatedAt], map: "idx_audit_evidence_audit_time")
+  @@map("audit_evidence")
 }
