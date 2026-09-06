@@ -8,16 +8,27 @@ datasource db {
   provider = "postgresql"
 }
 
-model Esp32Node {
-  nodeId          String   @id @map("node_id") @db.VarChar(50)
-  firmwareVersion String   @map("firmware_version") @db.VarChar(50)
-  ip              String   @db.Inet
-  logicalSegment  String   @map("logical_segment") @db.VarChar(100)
-  /// Last registration received by the backend; not a heartbeat or operational status.
-  registeredAt    DateTime @default(now()) @map("registered_at") @db.Timestamptz(6)
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+enum NodeStatus {
+  ACTIVE
+  INACTIVE
+  EXECUTING
+  ERROR
+}
 
+model Esp32Node {
+  nodeId          String      @id @map("node_id") @db.VarChar(50)
+  firmwareVersion String      @map("firmware_version") @db.VarChar(50)
+  ip              String      @db.Inet
+  logicalSegment  String      @map("logical_segment") @db.VarChar(100)
+  status          NodeStatus  @default(ACTIVE) @map("status")
+  lastActivityAt  DateTime    @default(now()) @map("last_activity_at") @db.Timestamptz(6)
+  errorReason     String?     @map("error_reason") @db.VarChar(255)
+  /// Last registration received by the backend; not a heartbeat or operational status.
+  registeredAt    DateTime    @default(now()) @map("registered_at") @db.Timestamptz(6)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, lastActivityAt], map: "idx_esp32_nodes_status_activity")
   @@map("esp32_nodes")
 }
 

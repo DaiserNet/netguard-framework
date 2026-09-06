@@ -25,6 +25,18 @@ export class Environment {
   @Max(60000)
   DATABASE_TIMEOUT_MS = 5000;
 
+  @Transform(({ value }: { value: unknown }) => typeof value === 'string' && value.trim() !== '' ? Number(value) : value)
+  @IsInt()
+  @Min(1000)
+  @Max(86400000)
+  NODE_HEARTBEAT_TIMEOUT_MS = 15000;
+
+  @Transform(({ value }: { value: unknown }) => typeof value === 'string' && value.trim() !== '' ? Number(value) : value)
+  @IsInt()
+  @Min(500)
+  @Max(86400000)
+  NODE_HEARTBEAT_CHECK_INTERVAL_MS = 5000;
+
   @IsString()
   CORS_ORIGINS = 'http://localhost:4200';
 
