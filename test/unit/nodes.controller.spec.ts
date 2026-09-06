@@ -40,4 +40,81 @@ describe('NodesController', () => {
     repository.register.mockRejectedValue(failure);
     await expect(controller.register(input)).rejects.toBe(failure);
   });
+
+  describe('GET /nodes and GET /nodes/:id (HU-005)', () => {
+    const now = new Date('2026-09-05T12:00:00.000Z');
+    const sampleNode = {
+      nodeId: 'esp32-lab-01',
+      firmwareVersion: '1.0.0',
+      ip: '192.168.10.20',
+      logicalSegment: 'laboratorio',
+      status: 'ACTIVE' as const,
+      lastActivityAt: now,
+      errorReason: null,
+      registeredAt: now,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    it('GET /nodes returns all nodes with availability status and last activity', async () => {
+      const activityRepo = {
+        findAll: jest.fn().mockResolvedValue([sampleNode]),
+        findById: jest.fn(),
+        updateActivity: jest.fn(),
+        updateStatus: jest.fn(),
+        findStaleNodes: jest.fn(),
+        markInactiveIfStale: jest.fn(),
+      };
+      const ctrl = new NodesController(new RegisterNodeUseCase(repository), activityRepo);
+
+      const result = await ctrl.list();
+
+      expect(result).toEqual([
+        {
+          node_id: sampleNode.nodeId,
+          firmware_version: sampleNode.firmwareVersion,
+          ip: sampleNode.ip,
+          logical_segment: sampleNode.logicalSegment,
+          status: 'ACTIVE',
+          last_activity_at: now.toISOString(),
+          error_reason: null,
+          registered_at: now.toISOString(),
+          created_at: now.toISOString(),
+          updated_at: now.toISOString(),
+        },
+      ]);
+    });
+
+    it('GET /nodes/:id returns details of an existing node', async () => {
+      const activityRepo = {
+        findAll: jest.fn(),
+        findById: jest.fn().mockResolvedValue(sampleNode),
+        updateActivity: jest.fn(),
+        updateStatus: jest.fn(),
+        findStaleNodes: jest.fn(),
+        markInactiveIfStale: jest.fn(),
+      };
+      const ctrl = new NodesController(new RegisterNodeUseCase(repository), activityRepo);
+
+      const result = await ctrl.getById('esp32-lab-01');
+
+      expect(result.node_id).toBe('esp32-lab-01');
+      expect(result.status).toBe('ACTIVE');
+      expect(result.last_activity_at).toBe(now.toISOString());
+    });
+
+    it('GET /nodes/:id throws 404 NotFoundException for non-existent node', async () => {
+      const activityRepo = {
+        findAll: jest.fn(),
+        findById: jest.fn().mockResolvedValue(null),
+        updateActivity: jest.fn(),
+        updateStatus: jest.fn(),
+        findStaleNodes: jest.fn(),
+        markInactiveIfStale: jest.fn(),
+      };
+      const ctrl = new NodesController(new RegisterNodeUseCase(repository), activityRepo);
+
+      await expect(ctrl.getById('missing-node')).rejects.toMatchObject({ status: 404 });
+    });
+  });
 });

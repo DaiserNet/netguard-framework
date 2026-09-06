@@ -28,6 +28,28 @@ describe('Environment validation', () => {
     expect(() => validateEnvironment({ ...base, DATABASE_TIMEOUT_MS })).toThrow('DATABASE_TIMEOUT_MS');
   });
 
+  it('sets bounded node heartbeat timeout and interval with defaults and explicit conversion', () => {
+    const defaults = validateEnvironment(base);
+    expect(defaults.NODE_HEARTBEAT_TIMEOUT_MS).toBe(15000);
+    expect(defaults.NODE_HEARTBEAT_CHECK_INTERVAL_MS).toBe(5000);
+
+    const explicit = validateEnvironment({
+      ...base,
+      NODE_HEARTBEAT_TIMEOUT_MS: '30000',
+      NODE_HEARTBEAT_CHECK_INTERVAL_MS: '10000',
+    });
+    expect(explicit.NODE_HEARTBEAT_TIMEOUT_MS).toBe(30000);
+    expect(explicit.NODE_HEARTBEAT_CHECK_INTERVAL_MS).toBe(10000);
+  });
+
+  it.each(['', 'invalid', '0', '999', '-100', '86400001'])('rejects invalid NODE_HEARTBEAT_TIMEOUT_MS %p', (NODE_HEARTBEAT_TIMEOUT_MS) => {
+    expect(() => validateEnvironment({ ...base, NODE_HEARTBEAT_TIMEOUT_MS })).toThrow('NODE_HEARTBEAT_TIMEOUT_MS');
+  });
+
+  it.each(['', 'invalid', '0', '499', '-50', '86400001'])('rejects invalid NODE_HEARTBEAT_CHECK_INTERVAL_MS %p', (NODE_HEARTBEAT_CHECK_INTERVAL_MS) => {
+    expect(() => validateEnvironment({ ...base, NODE_HEARTBEAT_CHECK_INTERVAL_MS })).toThrow('NODE_HEARTBEAT_CHECK_INTERVAL_MS');
+  });
+
   it('requires the database URL', () => {
     expect(() => validateEnvironment({})).toThrow('DATABASE_URL');
   });

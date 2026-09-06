@@ -6,4 +6,7 @@ export interface RegisteredNodeResponse {
   readonly registered_at: string;
   readonly created_at: string;
   readonly updated_at: string;
+  readonly status?: string;
+  readonly last_activity_at?: string;
+  readonly error_reason?: string | null;
 }
