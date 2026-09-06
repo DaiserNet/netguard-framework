@@ -24,6 +24,7 @@
     "infra:down": "docker compose down",
     "verify:persistence": "node scripts/verify-postgres-persistence.cjs",
     "verify:nodes": "node scripts/verify-node-registration.cjs",
+    "verify:test-cases": "node scripts/verify-test-cases.cjs",
     "certs:dev": "node scripts/generate-dev-certs.cjs",
     "postinstall": "prisma generate",
     "mqtt:setup": "node scripts/setup-mqtt-lab.cjs",
