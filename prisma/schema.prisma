@@ -16,6 +16,8 @@ enum NodeStatus {
 }
 
 model Esp32Node {
+  topologySources TopologyEdge[] @relation("SourceNode")
+  topologyTargets TopologyEdge[] @relation("TargetNode")
   auditEvidence AuditEvidence[]
   executions TestExecution[]
   nodeId          String      @id @map("node_id") @db.VarChar(50)
@@ -115,6 +117,7 @@ model TestExecution {
   testCase TestCase @relation(fields: [testCaseId], references: [id], onDelete: Restrict)
   node Esp32Node @relation(fields: [nodeId], references: [nodeId], onDelete: Restrict)
 
+  @@index([evaluation, testCaseId], map: "idx_test_executions_evaluation_case")
   @@index([testCaseId], map: "idx_test_executions_test_case_id")
   @@index([nodeId, status], map: "idx_test_executions_node_status")
   @@map("test_executions")
@@ -167,4 +170,48 @@ model AuditEvidence {
 
   @@index([auditId, executionCreatedAt], map: "idx_audit_evidence_audit_time")
   @@map("audit_evidence")
+}
+
+// HU-006: configured logical resources; ESP32 identity and state remain in Esp32Node.
+model NetworkSegment {
+  id String @id @db.VarChar(100)
+  name String @unique @db.VarChar(100)
+  cidr String? @db.VarChar(50)
+  type String? @db.VarChar(50)
+  assets NetworkAsset[]
+  sources TopologyEdge[] @relation("SourceSegment")
+  targets TopologyEdge[] @relation("TargetSegment")
+  @@map("network_segments")
+}
+
+model NetworkAsset {
+  id String @id @db.VarChar(100)
+  name String @db.VarChar(100)
+  type String @db.VarChar(50)
+  ip String? @db.Inet
+  segmentId String @map("segment_id") @db.VarChar(100)
+  segment NetworkSegment @relation(fields: [segmentId], references: [id], onDelete: Restrict)
+  sources TopologyEdge[] @relation("SourceAsset")
+  targets TopologyEdge[] @relation("TargetAsset")
+  @@unique([segmentId, name], map: "uq_network_asset_segment_name")
+  @@map("network_assets")
+}
+
+// Exactly one FK per endpoint, and duplicate/self-edge checks, are enforced in SQL.
+model TopologyEdge {
+  id String @id @db.Uuid
+  sourceSegmentId String? @map("source_segment_id") @db.VarChar(100)
+  sourceAssetId String? @map("source_asset_id") @db.VarChar(100)
+  sourceNodeId String? @map("source_node_id") @db.VarChar(50)
+  targetSegmentId String? @map("target_segment_id") @db.VarChar(100)
+  targetAssetId String? @map("target_asset_id") @db.VarChar(100)
+  targetNodeId String? @map("target_node_id") @db.VarChar(50)
+  relation String @db.VarChar(50)
+  sourceSegment NetworkSegment? @relation("SourceSegment", fields: [sourceSegmentId], references: [id], onDelete: Restrict)
+  sourceAsset NetworkAsset? @relation("SourceAsset", fields: [sourceAssetId], references: [id], onDelete: Restrict)
+  sourceNode Esp32Node? @relation("SourceNode", fields: [sourceNodeId], references: [nodeId], onDelete: Restrict)
+  targetSegment NetworkSegment? @relation("TargetSegment", fields: [targetSegmentId], references: [id], onDelete: Restrict)
+  targetAsset NetworkAsset? @relation("TargetAsset", fields: [targetAssetId], references: [id], onDelete: Restrict)
+  targetNode Esp32Node? @relation("TargetNode", fields: [targetNodeId], references: [nodeId], onDelete: Restrict)
+  @@map("topology_edges")
 }
