@@ -183,6 +183,8 @@ model User {
 
   @@index([username], map: "idx_users_username")
   @@map("users")
+}
+
 // HU-006: configured logical resources; ESP32 identity and state remain in Esp32Node.
 model NetworkSegment {
   id String @id @db.VarChar(100)
