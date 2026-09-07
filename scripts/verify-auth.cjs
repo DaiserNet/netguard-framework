@@ -8,6 +8,9 @@ const root = resolve(__dirname, '..');
 require('dotenv').config({ path: resolve(root, '.env'), quiet: true });
 
 process.env.MQTT_ENABLED = 'false';
+// Ephemeral key used only by this isolated verification process.
+process.env.JWT_SECRET = randomBytes(32).toString('hex');
+process.env.JWT_EXPIRES_IN = '3600s';
 
 const { ValidationPipe } = require('@nestjs/common');
 const { NestFactory } = require('@nestjs/core');
@@ -24,8 +27,9 @@ function hashPassword(password) {
 
 async function run() {
   const testUsername = `hu018-op-${randomUUID().slice(0, 8)}`;
-  const testPassword = 'OperatorSecret987!';
-  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+  const testPassword = randomBytes(24).toString('hex');
+  const testNodeId = `esp-h18-${randomUUID().slice(0, 8)}`;
+  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
   const prisma = new PrismaClient({ adapter });
 
   let app;
@@ -112,9 +116,16 @@ async function run() {
     assert.equal(healthRes.status, 200, 'Health live must be public 200');
     console.log('PASS: Public health endpoint accessible without token.');
 
+    const readiness = await request('/health');
+    assert.equal(readiness.status, 200, 'Readiness remains public');
+    assert.equal((await request('/audits')).status, 401);
+    const history = await request('/audits', { headers: { Authorization: `Bearer ${token}` } });
+    assert.equal(history.status, 200);
+    assert.ok(Array.isArray(history.body.items));
+    console.log('PASS: GET /health public; GET /audits rejects missing JWT and accepts valid JWT.');
+
     // Step 7: Public endpoint /nodes/register without token -> preserves ESP32 registration
     console.log('[verify-auth] 7. Testing public endpoint POST /nodes/register (HU-003) without token...');
-    const testNodeId = `esp-h18-${randomUUID().slice(0, 8)}`;
     const registerNodeRes = await request('/nodes/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -174,9 +185,11 @@ async function run() {
     console.log('PASS: GET /audits/:id with Bearer token passed guard successfully.');
 
     console.log('\n=============================================');
-    console.log('ALL HU-018 INTEGRATION CHECKS PASSED (13/13)');
+    console.log('ALL HU-018 INTEGRATION CHECKS PASSED');
     console.log('=============================================');
   } finally {
+    if (app) await app.close();
+    await prisma.esp32Node.deleteMany({ where: { nodeId: testNodeId } });
     // Cleanup test user
     try {
       await prisma.user.deleteMany({ where: { username: testUsername } });
@@ -184,13 +197,11 @@ async function run() {
       // Ignore cleanup error
     }
     await prisma.$disconnect();
-    if (app) {
-      await app.close();
-    }
+
   }
 }
 
-run().catch((error) => {
-  console.error('[verify-auth] FAILURE:', error);
+run().catch(() => {
+  console.error('[verify-auth] FAILURE: check infrastructure and test assertions; sensitive details suppressed.');
   process.exit(1);
 });

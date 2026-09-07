@@ -1,6 +1,6 @@
 import { parseDurationToSeconds, parseOrigins, validateEnvironment } from '../../src/config/environment';
 
-const base = { DATABASE_URL: 'postgresql://user:password@localhost:5432/netguard' };
+const base = { JWT_SECRET: 'unit-test-only-secret-with-32-characters', JWT_EXPIRES_IN: '3600s', DATABASE_URL: 'postgresql://user:password@localhost:5432/netguard' };
 const mqtt = { MQTT_CA_PATH: 'ca.crt', MQTT_CERT_PATH: 'api.crt', MQTT_KEY_PATH: 'api.key', MQTT_USERNAME: 'netguard-api', MQTT_PASSWORD: 'unit-test-password' };
 
 describe('Environment validation', () => {
@@ -55,7 +55,7 @@ describe('Environment validation', () => {
   });
 
   it.each(['mysql://host/db', 'postgresql://host', 'invalid-secret'])('rejects invalid database URL without leaking it', (DATABASE_URL) => {
-    expect(() => validateEnvironment({ DATABASE_URL })).toThrow('DATABASE_URL');
+    expect(() => validateEnvironment({ ...base, DATABASE_URL })).toThrow('DATABASE_URL');
     try {
       validateEnvironment({ DATABASE_URL });
     } catch (error) {
@@ -109,7 +109,7 @@ describe('HU-004 required local authentication', () => {
 });
 
 describe('HU-018 JWT configuration', () => {
-  it('applies defaults for JWT_SECRET and JWT_EXPIRES_IN', () => {
+  it('uses explicit JWT_SECRET and JWT_EXPIRES_IN', () => {
     const config = validateEnvironment(base);
     expect(config.JWT_SECRET).toBeDefined();
     expect(config.JWT_SECRET.length).toBeGreaterThanOrEqual(16);
@@ -126,6 +126,15 @@ describe('HU-018 JWT configuration', () => {
     expect(parseDurationToSeconds('15m')).toBe(900);
     expect(parseDurationToSeconds('2h')).toBe(7200);
     expect(parseDurationToSeconds('1d')).toBe(86400);
-    expect(parseDurationToSeconds('invalid')).toBe(3600);
+    expect(() => parseDurationToSeconds('invalid')).toThrow('JWT_EXPIRES_IN');
+  });
+});
+
+describe('HU-018 fail-closed configuration', () => {
+  it.each([undefined, '', '   ', 'short'])('rejects missing or weak secret %p', JWT_SECRET => {
+    expect(() => validateEnvironment({ ...base, JWT_SECRET })).toThrow('JWT_SECRET');
+  });
+  it.each([undefined, '', '0', '-1', 'abc', '1.5h', '999999999999999999999d'])('rejects invalid expiration %p', JWT_EXPIRES_IN => {
+    expect(() => validateEnvironment({ ...base, JWT_EXPIRES_IN })).toThrow('JWT_EXPIRES_IN');
   });
 });

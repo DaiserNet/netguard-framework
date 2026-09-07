@@ -63,11 +63,11 @@ describe('AuthController (HU-018)', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('propagates unexpected internal error without swallowing', async () => {
+  it('sanitizes unexpected adapter errors', async () => {
     loginUseCase.execute.mockRejectedValue(new Error('Database crashed'));
 
     await expect(
       controller.login({ username: 'user', password: 'password' }),
-    ).rejects.toThrow('Database crashed');
+    ).rejects.toThrow('Internal Server Error');
   });
 });
