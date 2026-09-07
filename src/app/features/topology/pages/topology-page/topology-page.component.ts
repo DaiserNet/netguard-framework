@@ -111,7 +111,7 @@ import { TopologyFacade } from '../../facades/topology.facade';
       <!-- Main Canvas & Details Grid -->
       <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
         <!-- Canvas Area (3 cols on large) -->
-        <div class="lg:col-span-3 relative h-[600px] w-full">
+        <div class="lg:col-span-3 relative graph-canvas-container w-full">
           <app-topology-graph
             [nodes]="facade.nodes()"
             [edges]="facade.edges()"
@@ -254,8 +254,9 @@ import { TopologyFacade } from '../../facades/topology.facade';
       .w-full {
         width: 100%;
       }
-      .h-\\[600px\\] {
+      .graph-canvas-container {
         height: 600px;
+        min-height: 520px;
       }
       .max-w-xs {
         max-width: 20rem;

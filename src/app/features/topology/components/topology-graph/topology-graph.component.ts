@@ -9,7 +9,7 @@ import {
   output,
   viewChild,
 } from '@angular/core';
-import cytoscape, { Core, EdgeDefinition, NodeDefinition } from 'cytoscape';
+import cytoscape, { Core, EdgeDefinition, NodeDefinition, NodeSingular } from 'cytoscape';
 import {
   AuditPath,
   TopologyEdge,
@@ -21,8 +21,8 @@ import {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="relative w-full h-full min-h-[520px] bg-slate-50 rounded-lg overflow-hidden border border-slate-200">
-      <div #cyContainer class="w-full h-full min-h-[520px]"></div>
+    <div class="graph-container relative w-full h-full bg-slate-50 rounded-lg overflow-hidden border border-slate-200">
+      <div #cyContainer class="cy-canvas w-full h-full"></div>
 
       <!-- Canvas Quick Controls -->
       <div class="absolute bottom-4 right-4 flex items-center gap-1.5 bg-white/95 backdrop-blur p-1 rounded-md border border-slate-200 shadow-sm z-10">
@@ -59,6 +59,16 @@ import {
         display: block;
         width: 100%;
         height: 100%;
+      }
+      .graph-container {
+        width: 100%;
+        height: 100%;
+        min-height: 520px;
+      }
+      .cy-canvas {
+        width: 100%;
+        height: 100%;
+        min-height: 520px;
       }
       .relative {
         position: relative;
@@ -152,6 +162,7 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
 
   private cy: Core | null = null;
   private isInitialized = false;
+  private resizeObserver: ResizeObserver | null = null;
 
   constructor() {
     // Effect to synchronize graph data when nodes or edges change
@@ -181,6 +192,16 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
     this.isInitialized = true;
     this.renderGraph(this.nodes(), this.edges());
     this.applyHighlights(this.auditPath(), this.selectedElementId());
+
+    if (typeof ResizeObserver !== 'undefined' && container) {
+      this.resizeObserver = new ResizeObserver(() => {
+        if (this.cy && this.isInitialized) {
+          this.cy.resize();
+          this.fitGraph();
+        }
+      });
+      this.resizeObserver.observe(container);
+    }
   }
 
   fitGraph(): void {
@@ -379,6 +400,11 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
   private renderGraph(nodes: TopologyNode[], edges: TopologyEdge[]): void {
     if (!this.cy) return;
 
+    if (!nodes || nodes.length === 0) {
+      this.cy.elements().remove();
+      return;
+    }
+
     this.cy.batch(() => {
       this.cy?.elements().remove();
 
@@ -427,11 +453,42 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
       this.cy?.add([...segmentNodes, ...childNodes, ...edgeDefs]);
     });
 
-    this.cy.layout({
+    this.cy.resize();
+
+    const containerEl = this.cyContainer()?.nativeElement;
+    const w = containerEl && containerEl.clientWidth > 0 ? containerEl.clientWidth : 800;
+    const h = containerEl && containerEl.clientHeight > 0 ? containerEl.clientHeight : 600;
+
+    const layout = this.cy.layout({
       name: 'cose',
       animate: false,
       padding: 40,
-    }).run();
+      boundingBox: { x1: 0, y1: 0, w, h },
+      nodeRepulsion: () => 4096,
+      idealEdgeLength: () => 64,
+      edgeElasticity: () => 32,
+      gravity: 0.25,
+      numIter: 1000,
+    });
+    layout.run();
+
+    const hasNaN = this.cy.nodes().some((ele) => {
+      const node = ele as unknown as NodeSingular;
+      if (node.isParent()) return false;
+      const pos = node.position();
+      return isNaN(pos.x) || isNaN(pos.y);
+    });
+
+    if (hasNaN) {
+      this.cy.layout({
+        name: 'breadthfirst',
+        animate: false,
+        padding: 40,
+        directed: true,
+      }).run();
+    }
+
+    this.fitGraph();
   }
 
   private applyHighlights(path: AuditPath | null, selectedId: string | null): void {
@@ -469,6 +526,8 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     this.cy?.destroy();
     this.cy = null;
     this.isInitialized = false;
