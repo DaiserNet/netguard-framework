@@ -70,6 +70,28 @@ export class Environment {
   @IsOptional()
   @IsString()
   MQTT_PASSWORD?: string;
+
+  @IsString()
+  @IsNotEmpty()
+  JWT_SECRET = 'netguard-dev-secret-do-not-use-in-production-min32chars';
+
+  @IsString()
+  @IsNotEmpty()
+  JWT_EXPIRES_IN = '3600s';
+}
+
+export function parseDurationToSeconds(duration: string): number {
+  const match = duration.trim().match(/^(\d+)([smhd]?)$/);
+  if (!match || !match[1]) return 3600;
+  const val = parseInt(match[1], 10);
+  const unit = match[2];
+  switch (unit) {
+    case 's': return val;
+    case 'm': return val * 60;
+    case 'h': return val * 3600;
+    case 'd': return val * 86400;
+    default: return val;
+  }
 }
 
 export function parseOrigins(value: string): string[] {

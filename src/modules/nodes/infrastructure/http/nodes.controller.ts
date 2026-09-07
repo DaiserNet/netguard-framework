@@ -19,6 +19,7 @@ import type { RegisteredNodeResponse } from './dto/registered-node.response';
 import type { NodeDetailsResponse } from './dto/node-details.response';
 import { NODE_ACTIVITY_REPOSITORY, type NodeActivityRepository } from '../../application/ports/node-activity.repository';
 import { NodeStatus } from '../../domain/node-status';
+import { Public } from '../../../auth/infrastructure/decorators/public.decorator';
 
 @Controller('nodes')
 export class NodesController {
@@ -27,6 +28,7 @@ export class NodesController {
     @Optional() @Inject(NODE_ACTIVITY_REPOSITORY) private readonly nodes?: NodeActivityRepository,
   ) {}
 
+  @Public()
   @Post('register')
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
