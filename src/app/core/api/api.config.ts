@@ -6,7 +6,7 @@ export interface ApiConfig {
 }
 
 export const DEFAULT_API_CONFIG: ApiConfig = {
-  restBaseUrl: 'http://localhost:3000',
+  restBaseUrl: 'http://localhost:3000/api/v1',
   wsUrl: 'ws://localhost:3000/ws',
 };
 

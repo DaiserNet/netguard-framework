@@ -1,72 +1,60 @@
-<div class="min-h-screen bg-slate-100 flex flex-col font-sans text-slate-800">
-  <!-- Top Navigation Header -->
-  <header class="bg-slate-900 text-white border-b border-slate-800 shadow-sm">
-    <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="w-8 h-8 rounded bg-blue-600 flex items-center justify-center font-bold text-white tracking-wider">
-          NG
-        </div>
-        <div>
-          <h1 class="text-lg font-bold tracking-tight text-white leading-tight">NetGuard-ESP</h1>
-          <p class="text-xs text-slate-400">Auditoría Distribuida de Segmentación</p>
+<div class="netguard-app">
+  <header class="app-header">
+    <div class="header-container">
+      <div class="brand">
+        <div class="brand-logo">NG</div>
+        <div class="brand-text">
+          <h1>NetGuard-ESP</h1>
+          <p>Auditoría Distribuida de Segmentación</p>
         </div>
       </div>
 
-      <nav class="flex items-center gap-5 text-sm font-medium">
-        <a
-          routerLink="/dashboard"
-          routerLinkActive="text-blue-400 font-semibold"
-          class="text-slate-300 hover:text-white transition-colors"
-        >
+      <nav class="app-nav">
+        <a routerLink="/dashboard" routerLinkActive="active-link" class="nav-link">
           Dashboard
+          <span class="info-icon" data-tooltip="Panel general con métricas y estado global de la red.">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+          </span>
         </a>
-        <a
-          routerLink="/topology"
-          routerLinkActive="text-blue-400 font-semibold"
-          class="text-slate-300 hover:text-white transition-colors"
-        >
+        <a routerLink="/topology" routerLinkActive="active-link" class="nav-link">
           Topología Lógica
+          <span class="info-icon" data-tooltip="Mapa interactivo de segmentos y rutas del laboratorio.">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+          </span>
         </a>
-        <a
-          routerLink="/nodes"
-          routerLinkActive="text-blue-400 font-semibold"
-          class="text-slate-300 hover:text-white transition-colors"
-        >
+        <a routerLink="/nodes" routerLinkActive="active-link" class="nav-link">
           Nodos ESP32
+          <span class="info-icon" data-tooltip="Gestión y estado del hardware físico desplegado.">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+          </span>
         </a>
-        <a
-          routerLink="/test-cases"
-          routerLinkActive="text-blue-400 font-semibold"
-          class="text-slate-300 hover:text-white transition-colors"
-        >
+        <a routerLink="/test-cases" routerLinkActive="active-link" class="nav-link">
           Casos de Prueba
+          <span class="info-icon" data-tooltip="Configuración y disparo de ataques simulados (Zero Trust).">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+          </span>
         </a>
-        <a
-          routerLink="/realtime"
-          routerLinkActive="text-blue-400 font-semibold"
-          class="text-slate-300 hover:text-white transition-colors flex items-center gap-1.5"
-        >
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Eventos en Vivo</span>
+        <a routerLink="/realtime" routerLinkActive="active-link" class="nav-link live-indicator">
+          <span class="pulse-dot"></span> Eventos en Vivo
+          <span class="info-icon" data-tooltip="Telemetría MQTT y evaluación de brechas en tiempo real.">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+          </span>
         </a>
-        <a
-          routerLink="/audits"
-          routerLinkActive="text-blue-400 font-semibold"
-          class="text-slate-300 hover:text-white transition-colors"
-        >
+        <a routerLink="/audits" routerLinkActive="active-link" class="nav-link">
           Historial
+          <span class="info-icon" data-tooltip="Registro de resultados y exportación de reportes de auditoría.">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+          </span>
         </a>
       </nav>
     </div>
   </header>
 
-  <!-- Main Content Area -->
-  <main class="flex-1">
-    <router-outlet />
+  <main class="app-main">
+    <router-outlet></router-outlet>
   </main>
 
-  <!-- Footer -->
-  <footer class="bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500">
+  <footer class="app-footer">
     NetGuard-ESP &bull; Plataforma Académica de Auditoría de Red en Laboratorio Air-Gapped
   </footer>
 </div>
