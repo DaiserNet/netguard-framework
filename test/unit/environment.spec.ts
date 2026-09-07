@@ -1,4 +1,4 @@
-import { parseOrigins, validateEnvironment } from '../../src/config/environment';
+import { parseDurationToSeconds, parseOrigins, validateEnvironment } from '../../src/config/environment';
 
 const base = { DATABASE_URL: 'postgresql://user:password@localhost:5432/netguard' };
 const mqtt = { MQTT_CA_PATH: 'ca.crt', MQTT_CERT_PATH: 'api.crt', MQTT_KEY_PATH: 'api.key', MQTT_USERNAME: 'netguard-api', MQTT_PASSWORD: 'unit-test-password' };
@@ -105,5 +105,27 @@ describe('HU-004 required local authentication', () => {
       expect((error as Error).message).toContain('MQTT_PASSWORD');
       expect((error as Error).message).not.toContain('never-log-this');
     }
+  });
+});
+
+describe('HU-018 JWT configuration', () => {
+  it('applies defaults for JWT_SECRET and JWT_EXPIRES_IN', () => {
+    const config = validateEnvironment(base);
+    expect(config.JWT_SECRET).toBeDefined();
+    expect(config.JWT_SECRET.length).toBeGreaterThanOrEqual(16);
+    expect(config.JWT_EXPIRES_IN).toBe('3600s');
+  });
+
+  it('rejects empty or whitespace JWT_SECRET', () => {
+    expect(() => validateEnvironment({ ...base, JWT_SECRET: '' })).toThrow('JWT_SECRET');
+  });
+
+  it('parses duration formats to seconds correctly', () => {
+    expect(parseDurationToSeconds('3600')).toBe(3600);
+    expect(parseDurationToSeconds('60s')).toBe(60);
+    expect(parseDurationToSeconds('15m')).toBe(900);
+    expect(parseDurationToSeconds('2h')).toBe(7200);
+    expect(parseDurationToSeconds('1d')).toBe(86400);
+    expect(parseDurationToSeconds('invalid')).toBe(3600);
   });
 });

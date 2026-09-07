@@ -28,7 +28,9 @@
     "certs:dev": "node scripts/generate-dev-certs.cjs",
     "postinstall": "prisma generate",
     "mqtt:setup": "node scripts/setup-mqtt-lab.cjs",
-    "verify:mqtt": "node scripts/verify-mqtt.cjs"
+    "verify:mqtt": "node scripts/verify-mqtt.cjs",
+    "seed:operator": "node scripts/seed-operator.cjs",
+    "verify:auth": "node scripts/verify-auth.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.0",
