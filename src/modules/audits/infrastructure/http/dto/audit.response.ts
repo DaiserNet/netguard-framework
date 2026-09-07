@@ -7,8 +7,18 @@ export function toAuditResponse(audit: AuditRecord) {
       id: testCase.id, auditId: testCase.auditId, sourceNodeId: testCase.sourceNodeId,
       targetId: testCase.targetId, protocol: testCase.protocol, port: testCase.port,
       vector: testCase.vector, expectedResult: testCase.expectedResult, createdAt: testCase.createdAt.toISOString(),
-      executions: testCase.executions.map(execution => ({
+      executions: testCase.executions.map(execution => {
+        // Only the persisted HU-014 evidence reference identifies the evaluated observation.
+        // Do not infer an observation from the newest event or recalculate a verdict.
+        const selected = execution.evidence.find(evidence => evidence.telemetryId === execution.evaluationTelemetryId);
+        return ({
         executionId: execution.executionId, testCaseId: execution.testCaseId, nodeId: execution.nodeId,
+        sourceNodeId: selected?.sourceNodeId ?? testCase.sourceNodeId,
+        targetId: selected?.targetId ?? testCase.targetId,
+        expectedResult: selected?.expectedResult ?? testCase.expectedResult,
+        observedResult: selected?.observedResult ?? null,
+        durationMs: selected?.durationMs ?? null,
+        updatedAt: execution.updatedAt.toISOString(),
         evaluation: execution.evaluation ?? null,
         evaluatedAt: execution.evaluatedAt?.toISOString() ?? null,
         evaluationTelemetryId: execution.evaluationTelemetryId ?? null,
@@ -22,9 +32,8 @@ export function toAuditResponse(audit: AuditRecord) {
           sentAt: evidence.sentAt?.toISOString() ?? null, timestamp: evidence.timestamp.toISOString(),
           receivedAt: evidence.receivedAt.toISOString(), durationMs: evidence.durationMs, details: evidence.details,
         })),
-      })),
+      }); }),
     })),
   };
 }
 export type AuditResponse = ReturnType<typeof toAuditResponse>;
-
