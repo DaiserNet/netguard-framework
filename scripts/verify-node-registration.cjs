@@ -2,14 +2,17 @@
 // Run after build and migrations. Only randomly generated probe nodes are removed.
 require('reflect-metadata');
 const assert = require('node:assert/strict');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, randomBytes } = require('node:crypto');
 const { resolve } = require('node:path');
 require('dotenv').config({ path: resolve(__dirname, '..', '.env'), quiet: true });
 // This affects this verification process only; it does not change .env or a running backend.
 process.env.MQTT_ENABLED = 'false';
+process.env.JWT_SECRET = randomBytes(32).toString('hex');
+process.env.JWT_EXPIRES_IN = '3600s';
 
 const { ValidationPipe } = require('@nestjs/common');
 const { ConfigService } = require('@nestjs/config');
+const { WsAdapter } = require('@nestjs/platform-ws');
 const { NestFactory } = require('@nestjs/core');
 const { AppModule } = require('../dist/app.module');
 const { PrismaService } = require('../dist/shared/infrastructure/persistence/prisma.service');
@@ -27,6 +30,7 @@ async function run() {
 
   try {
     app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
+    app.useWebSocketAdapter(new WsAdapter(app));
     app.setGlobalPrefix('api/v1');
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
     await app.listen(0, '127.0.0.1');

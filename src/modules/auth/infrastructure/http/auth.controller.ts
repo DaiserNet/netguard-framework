@@ -4,6 +4,7 @@ import {
   Header,
   HttpCode,
   HttpStatus,
+  InternalServerErrorException,
   Post,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -41,7 +42,8 @@ export class AuthController {
       if (error instanceof InvalidCredentialsError || error instanceof UserInactiveError) {
         throw new UnauthorizedException('Invalid credentials');
       }
-      throw error;
+      // External adapter errors may contain credentials; do not forward or log them.
+      throw new InternalServerErrorException();
     }
   }
 }

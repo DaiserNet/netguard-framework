@@ -47,7 +47,7 @@ import { JwtAuthGuard } from './infrastructure/guards/jwt-auth.guard';
     JwtAuthGuard,
     {
       provide: APP_GUARD,
-      useClass: JwtAuthGuard,
+      useExisting: JwtAuthGuard,
     },
   ],
   exports: [

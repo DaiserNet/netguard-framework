@@ -43,8 +43,12 @@ function hashPassword(password) {
 }
 
 async function main() {
-  const username = (process.env.OPERATOR_USERNAME || 'auditor').trim();
-  const password = process.env.OPERATOR_PASSWORD || 'AuditorPass123!';
+  const username = (process.env.OPERATOR_USERNAME || '').trim();
+  const password = process.env.OPERATOR_PASSWORD || '';
+
+  if (username.length > 50 || password.length < 12 || password.length > 100) {
+    throw new Error('Provide OPERATOR_USERNAME (1-50 chars) and OPERATOR_PASSWORD (12-100 chars)');
+  }
 
   if (!username) {
     throw new Error('OPERATOR_USERNAME cannot be empty');
@@ -54,14 +58,13 @@ async function main() {
   const prisma = getPrismaClient();
 
   try {
+    if (await prisma.user.findUnique({ where: { username }, select: { id: true } })) {
+      console.log('[seed-operator] Operator already exists; credentials and active state unchanged.');
+      return;
+    }
     const passwordHash = hashPassword(password);
-    const user = await prisma.user.upsert({
-      where: { username },
-      update: {
-        passwordHash,
-        isActive: true,
-      },
-      create: {
+    const user = await prisma.user.create({
+      data: {
         username,
         passwordHash,
         isActive: true,
@@ -78,7 +81,7 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error('[seed-operator] Error:', err.message);
+main().catch(() => {
+  console.error('[seed-operator] Failed. Check explicit operator variables, build and database availability.');
   process.exit(1);
 });

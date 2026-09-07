@@ -16,6 +16,7 @@ jest.mock('node:fs', () => ({
 }));
 
 const settings = {
+  JWT_SECRET: 'unit-test-only-secret-with-32-characters', JWT_EXPIRES_IN: '3600s',
   DATABASE_URL: 'postgresql://test-user:database-secret@localhost/netguard',
   MQTT_ENABLED: true,
   MQTT_URL: 'mqtts://unit-broker.invalid:8883',

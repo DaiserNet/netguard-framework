@@ -3,7 +3,8 @@ import { createMqttOptions } from '../../src/shared/infrastructure/mqtt/mqtt.opt
 
 describe('MQTT TLS options', () => {
   const base = {
-    DATABASE_URL: 'postgresql://user:pass@localhost/db', MQTT_ENABLED: 'true',
+    JWT_SECRET: 'unit-test-only-secret-with-32-characters', JWT_EXPIRES_IN: '3600s',
+  DATABASE_URL: 'postgresql://user:pass@localhost/db', MQTT_ENABLED: 'true',
     MQTT_CA_PATH: 'ca.crt', MQTT_CERT_PATH: 'api.crt', MQTT_KEY_PATH: 'api.key',
     MQTT_USERNAME: 'netguard-api', MQTT_PASSWORD: 'unit-test-password',
   };

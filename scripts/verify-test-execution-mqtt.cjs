@@ -2,7 +2,7 @@
 require('reflect-metadata');
 const fs = require('node:fs');
 const path = require('node:path');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, randomBytes } = require('node:crypto');
 const { once } = require('node:events');
 const { connect } = require('mqtt');
 const { ConfigService } = require('@nestjs/config');
@@ -28,7 +28,7 @@ async function run() {
   for (const key of ['MQTT_CA_PATH', 'MQTT_CERT_PATH', 'MQTT_KEY_PATH']) config[key] = path.resolve(ROOT, config[key]);
   Logger.overrideLogger(false);
   const service = new MqttService(new ConfigService(validateEnvironment({
-    ...config, MQTT_ENABLED: 'true', MQTT_CLIENT_ID: 'hu008-api-' + randomUUID(),
+    ...config, JWT_SECRET: randomBytes(32).toString('hex'), JWT_EXPIRES_IN: '3600s', MQTT_ENABLED: 'true', MQTT_CLIENT_ID: 'hu008-api-' + randomUUID(),
   })));
   let client;
   try {

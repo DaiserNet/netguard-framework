@@ -11,10 +11,14 @@ interface JwtPayload {
 export class CryptoTokenService implements TokenServicePort {
   constructor(
     private readonly secret: string,
-    private readonly expiresInSeconds: number = 3600,
+    private readonly expiresInSeconds: number,
   ) {
     if (!secret || secret.trim() === '') {
       throw new Error('JWT secret must not be empty');
+    }
+    if (secret.trim().length < 32) throw new Error('JWT secret must contain at least 32 characters');
+    if (!Number.isSafeInteger(expiresInSeconds) || expiresInSeconds <= 0 || expiresInSeconds > 2147483647) {
+      throw new Error('Invalid JWT expiration');
     }
   }
 
@@ -54,7 +58,7 @@ export class CryptoTokenService implements TokenServicePort {
     const encodedHeader = parts[0];
     const encodedPayload = parts[1];
     const signature = parts[2];
-    if (!encodedHeader || !encodedPayload || !signature) {
+    if (!encodedHeader || !encodedPayload || !signature || !parts.every(part => /^[A-Za-z0-9_-]+$/.test(part))) {
       return Promise.reject(new Error('Invalid token structure'));
     }
 
@@ -70,19 +74,32 @@ export class CryptoTokenService implements TokenServicePort {
     }
 
     // Parse header and payload
-    let payload: JwtPayload;
+    let payload: Record<string, unknown>;
     try {
-      payload = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8')) as JwtPayload;
+      const header: unknown = JSON.parse(Buffer.from(encodedHeader, 'base64url').toString('utf8'));
+      const decoded: unknown = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8'));
+      if (!isRecord(header) || header.alg !== 'HS256' || header.typ !== 'JWT' ||
+          Object.keys(header).some(key => key !== 'alg' && key !== 'typ') || !isRecord(decoded)) {
+        throw new Error('Invalid JWT');
+      }
+      payload = decoded;
     } catch {
       return Promise.reject(new Error('Malformed token payload'));
     }
 
     const now = Math.floor(Date.now() / 1000);
-    if (typeof payload.exp !== 'number' || payload.exp <= now) {
+    if (typeof payload.exp !== 'number' || !Number.isSafeInteger(payload.exp) || payload.exp <= now) {
       return Promise.reject(new Error('Token expired'));
     }
 
-    if (!payload.sub || !payload.username) {
+    if (typeof payload.iat !== 'number' || !Number.isSafeInteger(payload.iat) || payload.iat > now ||
+        payload.iat < 0 || payload.exp <= payload.iat ||
+        (payload.nbf !== undefined && (typeof payload.nbf !== 'number' || !Number.isSafeInteger(payload.nbf) || payload.nbf > now))) {
+      return Promise.reject(new Error('Invalid token time claims'));
+    }
+
+    if (typeof payload.sub !== 'string' || !payload.sub.trim() ||
+        typeof payload.username !== 'string' || !payload.username.trim()) {
       return Promise.reject(new Error('Token payload missing required identity claims'));
     }
 
@@ -91,4 +108,8 @@ export class CryptoTokenService implements TokenServicePort {
       username: payload.username,
     });
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

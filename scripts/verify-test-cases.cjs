@@ -2,13 +2,16 @@
 // Run after build and migrations.
 require('reflect-metadata');
 const assert = require('node:assert/strict');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, randomBytes } = require('node:crypto');
 const { resolve } = require('node:path');
 require('dotenv').config({ path: resolve(__dirname, '..', '.env'), quiet: true });
 process.env.MQTT_ENABLED = 'false';
+process.env.JWT_SECRET = randomBytes(32).toString('hex');
+process.env.JWT_EXPIRES_IN = '3600s';
 
 const { ValidationPipe } = require('@nestjs/common');
 const { ConfigService } = require('@nestjs/config');
+const { WsAdapter } = require('@nestjs/platform-ws');
 const { NestFactory } = require('@nestjs/core');
 const { AppModule } = require('../dist/app.module');
 const { PrismaService } = require('../dist/shared/infrastructure/persistence/prisma.service');
@@ -23,11 +26,15 @@ async function run() {
 
   try {
     app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
+    app.useWebSocketAdapter(new WsAdapter(app));
     app.setGlobalPrefix('api/v1');
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
     await app.listen(0, '127.0.0.1');
 
     observer = new PrismaService(app.get(ConfigService));
+    const { TOKEN_SERVICE_PORT } = require('../dist/modules/auth/application/ports/token-service.port');
+    const token = await app.get(TOKEN_SERVICE_PORT).sign({ sub: randomUUID(), username: 'hu007-probe' });
+    const authorization = { Authorization: `Bearer ${token}` };
     const baseUrl = await app.getUrl();
     const registerUrl = `${baseUrl}/api/v1/nodes/register`;
     const testCasesUrl = `${baseUrl}/api/v1/test-cases`;
@@ -35,7 +42,7 @@ async function run() {
     phase = 'prerequisite node registration';
     const nodeRes = await fetch(registerUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authorization },
       body: JSON.stringify({
         node_id: probeNodeId,
         firmware_version: '1.0.0',
@@ -61,7 +68,7 @@ async function run() {
 
     const postRes = await fetch(testCasesUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authorization },
       body: JSON.stringify(testCasePayload),
       signal: AbortSignal.timeout(10000),
     });
@@ -94,7 +101,7 @@ async function run() {
     phase = 'GET /api/v1/test-cases/:id verification';
     const getRes = await fetch(`${testCasesUrl}/${createdTestCaseId}`, {
       method: 'GET',
-      headers: { 'Accept': 'application/json' },
+      headers: { 'Accept': 'application/json', ...authorization },
       signal: AbortSignal.timeout(10000),
     });
     assert.equal(getRes.status, 200);
@@ -108,7 +115,7 @@ async function run() {
     const nonExistentNodeId = `non-existent-${randomUUID()}`;
     const invalidNodeRes = await fetch(testCasesUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authorization },
       body: JSON.stringify({
         ...testCasePayload,
         sourceNodeId: nonExistentNodeId,
@@ -123,7 +130,7 @@ async function run() {
     phase = 'Invalid port rejection';
     const invalidPortRes = await fetch(testCasesUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authorization },
       body: JSON.stringify({
         ...testCasePayload,
         port: 70000,
@@ -136,7 +143,7 @@ async function run() {
     phase = 'Invalid expected result rejection (PASS/FAIL)';
     const passResultRes = await fetch(testCasesUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authorization },
       body: JSON.stringify({
         ...testCasePayload,
         expectedResult: 'PASS',

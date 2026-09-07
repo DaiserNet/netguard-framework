@@ -184,7 +184,7 @@ async function run() {
   Logger.overrideLogger(false);
   // Only the transport adapter is instantiated: no HTTP, Prisma or domain modules.
   const adapterClientId = 'hu004-adapter-' + randomBytes(10).toString('hex');
-  const service = new MqttService(new ConfigService(validateEnvironment({ ...config, NODE_ENV: 'test', MQTT_ENABLED: 'true',
+  const service = new MqttService(new ConfigService(validateEnvironment({ ...config, JWT_SECRET: randomBytes(32).toString('hex'), JWT_EXPIRES_IN: '3600s', NODE_ENV: 'test', MQTT_ENABLED: 'true',
     DATABASE_URL: config.DATABASE_URL || 'postgresql://unused:unused@localhost/unused',
     MQTT_CLIENT_ID: adapterClientId })));
   let testNode;

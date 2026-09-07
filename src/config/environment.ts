@@ -73,18 +73,22 @@ export class Environment {
 
   @IsString()
   @IsNotEmpty()
-  JWT_SECRET = 'netguard-dev-secret-do-not-use-in-production-min32chars';
+  JWT_SECRET!: string;
 
   @IsString()
   @IsNotEmpty()
-  JWT_EXPIRES_IN = '3600s';
+  JWT_EXPIRES_IN!: string;
 }
 
 export function parseDurationToSeconds(duration: string): number {
   const match = duration.trim().match(/^(\d+)([smhd]?)$/);
-  if (!match || !match[1]) return 3600;
+  if (!match || !match[1]) throw new Error('JWT_EXPIRES_IN must be a positive duration');
   const val = parseInt(match[1], 10);
   const unit = match[2];
+  const multiplier = unit === 'd' ? 86400 : unit === 'h' ? 3600 : unit === 'm' ? 60 : 1;
+  if (!Number.isSafeInteger(val * multiplier) || val <= 0 || val * multiplier > 2147483647) {
+    throw new Error('JWT_EXPIRES_IN must be between 1 and 2147483647 seconds');
+  }
   switch (unit) {
     case 's': return val;
     case 'm': return val * 60;
@@ -105,6 +109,11 @@ export function validateEnvironment(input: Record<string, unknown>): Environment
     // Never include environment values: they may contain credentials.
     throw new Error('Invalid environment variables: ' + invalid.join(', '));
   }
+
+  if (config.JWT_SECRET.trim().length < 32) {
+    throw new Error('JWT_SECRET must contain at least 32 characters');
+  }
+  parseDurationToSeconds(config.JWT_EXPIRES_IN);
 
   let database: URL;
   try {
