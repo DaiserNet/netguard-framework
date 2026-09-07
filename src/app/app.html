@@ -14,6 +14,13 @@
 
       <nav class="flex items-center gap-5 text-sm font-medium">
         <a
+          routerLink="/dashboard"
+          routerLinkActive="text-blue-400 font-semibold"
+          class="text-slate-300 hover:text-white transition-colors"
+        >
+          Dashboard
+        </a>
+        <a
           routerLink="/topology"
           routerLinkActive="text-blue-400 font-semibold"
           class="text-slate-300 hover:text-white transition-colors"
@@ -26,6 +33,28 @@
           class="text-slate-300 hover:text-white transition-colors"
         >
           Nodos ESP32
+        </a>
+        <a
+          routerLink="/test-cases"
+          routerLinkActive="text-blue-400 font-semibold"
+          class="text-slate-300 hover:text-white transition-colors"
+        >
+          Casos de Prueba
+        </a>
+        <a
+          routerLink="/realtime"
+          routerLinkActive="text-blue-400 font-semibold"
+          class="text-slate-300 hover:text-white transition-colors flex items-center gap-1.5"
+        >
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span>Eventos en Vivo</span>
+        </a>
+        <a
+          routerLink="/audits"
+          routerLinkActive="text-blue-400 font-semibold"
+          class="text-slate-300 hover:text-white transition-colors"
+        >
+          Historial
         </a>
       </nav>
     </div>
