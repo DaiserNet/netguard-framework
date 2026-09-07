@@ -8,123 +8,142 @@ import { RealtimeEventsFeedComponent } from '../../components/realtime-events-fe
   imports: [RouterLink, RealtimeEventsFeedComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="realtime-page max-w-7xl mx-auto p-6 space-y-6">
+    <div class="realtime-page">
       <!-- Page Header -->
-      <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <h1 class="text-2xl font-bold text-slate-900 tracking-tight">
+      <header class="page-header">
+        <div class="header-content">
+          <div class="header-breadcrumbs">
+            <span class="crumb">Auditoría Zero Trust</span>
+            <span class="crumb-separator">/</span>
+            <span class="crumb active">Telemetría en Vivo</span>
+          </div>
+          <h1 class="page-title">
             Monitoreo en Tiempo Real de Auditorías
           </h1>
-          <p class="text-xs text-slate-500 mt-1">
+          <p class="page-description">
             Supervisión continua de eventos de red, telemetría de nodos físicos ESP32 y verificación de políticas de contención.
           </p>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="header-actions">
           <a
             routerLink="/dashboard"
-            class="px-4 py-2 bg-slate-900 text-white rounded-md text-xs font-medium hover:bg-slate-800 transition-colors flex items-center gap-2"
+            class="btn-back"
           >
-            <span>&larr; Volver al Dashboard</span>
+            <svg class="back-icon" viewBox="0 0 20 20" fill="currentColor">
+              <path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd" />
+            </svg>
+            <span>Volver al Dashboard</span>
           </a>
         </div>
-      </div>
+      </header>
 
       <!-- Real-Time Feed Container -->
-      <div>
+      <main class="feed-wrapper">
         <app-realtime-events-feed />
-      </div>
+      </main>
     </div>
   `,
   styles: [
     `
       .realtime-page {
-        font-family: inherit;
-      }
-      .max-w-7xl {
         max-width: 80rem;
-      }
-      .mx-auto {
-        margin-left: auto;
-        margin-right: auto;
-      }
-      .p-6 {
-        padding: 1.5rem;
-      }
-      .pb-4 {
-        padding-bottom: 1rem;
-      }
-      .px-4 {
-        padding-left: 1rem;
-        padding-right: 1rem;
-      }
-      .py-2 {
-        padding-top: 0.5rem;
-        padding-bottom: 0.5rem;
-      }
-      .space-y-6 > * + * {
-        margin-top: 1.5rem;
-      }
-      .flex {
+        margin: 0 auto;
         display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
       }
-      .flex-wrap {
+
+      .page-header {
+        display: flex;
         flex-wrap: wrap;
-      }
-      .items-center {
         align-items: center;
-      }
-      .justify-between {
         justify-content: space-between;
+        gap: 1.25rem;
+        padding-bottom: 1.25rem;
+        border-bottom: 1px solid #e2e8f0;
       }
-      .gap-2 {
+
+      .header-content {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+
+      .header-breadcrumbs {
+        display: flex;
+        align-items: center;
         gap: 0.5rem;
-      }
-      .gap-3 {
-        gap: 0.75rem;
-      }
-      .gap-4 {
-        gap: 1rem;
-      }
-      .border-b {
-        border-bottom-width: 1px;
-        border-bottom-style: solid;
-      }
-      .border-slate-200 {
-        border-color: #e2e8f0;
-      }
-      .bg-slate-900 {
-        background-color: #0f172a;
-      }
-      .bg-slate-800:hover {
-        background-color: #1e293b;
-      }
-      .text-white {
-        color: #ffffff;
-      }
-      .text-slate-900 {
-        color: #0f172a;
-      }
-      .text-slate-500 {
+        font-size: 0.6875rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
         color: #64748b;
       }
-      .text-xs {
-        font-size: 0.75rem;
+
+      .crumb-separator {
+        color: #cbd5e1;
       }
-      .text-2xl {
+
+      .crumb.active {
+        color: #0284c7;
+      }
+
+      .page-title {
+        margin: 0;
         font-size: 1.5rem;
-      }
-      .font-bold {
-        font-weight: 700;
-      }
-      .font-medium {
-        font-weight: 500;
-      }
-      .tracking-tight {
+        font-weight: 800;
+        color: #0f172a;
         letter-spacing: -0.025em;
       }
-      .rounded-md {
-        border-radius: 0.375rem;
+
+      .page-description {
+        margin: 0;
+        font-size: 0.8125rem;
+        color: #64748b;
+        max-width: 48rem;
+        line-height: 1.4;
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+      }
+
+      .btn-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 1rem;
+        background-color: #0f172a;
+        color: #ffffff;
+        font-size: 0.75rem;
+        font-weight: 600;
+        border-radius: 0.5rem;
+        text-decoration: none;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+        transition: all 0.2s ease;
+
+        &:hover {
+          background-color: #1e293b;
+          transform: translateY(-1px);
+          box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .back-icon {
+          width: 0.875rem;
+          height: 0.875rem;
+          transition: transform 0.2s ease;
+        }
+
+        &:hover .back-icon {
+          transform: translateX(-2px);
+        }
+      }
+
+      .feed-wrapper {
+        width: 100%;
       }
     `,
   ],

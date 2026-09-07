@@ -7,7 +7,7 @@ import { EvaluationResult } from '../../models/realtime-event.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <span
-      class="inline-flex items-center gap-1.5 font-semibold rounded-full border transition-all"
+      class="eval-badge"
       [class]="badgeClasses()"
       [attr.data-evaluation]="evaluation() || 'PENDING'"
       [attr.aria-label]="ariaLabel()"
@@ -23,68 +23,64 @@ import { EvaluationResult } from '../../models/realtime-event.model';
   styles: [
     `
       :host {
-        display: inline-block;
-      }
-      .inline-flex {
         display: inline-flex;
-      }
-      .items-center {
-        align-items: center;
-      }
-      .gap-1\\.5 {
-        gap: 0.375rem;
-      }
-      .rounded-full {
-        border-radius: 9999px;
-      }
-      .border {
-        border-width: 1px;
-        border-style: solid;
-      }
-      .font-mono {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      }
-      .font-semibold {
-        font-weight: 600;
-      }
-      .transition-all {
-        transition-property: all;
-        transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-        transition-duration: 150ms;
+        vertical-align: middle;
       }
 
-      /* Sizes */
-      .badge-sm {
-        padding: 0.125rem 0.5rem;
-        font-size: 0.6875rem;
-        line-height: 0.875rem;
+      .eval-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        border-radius: 9999px;
+        border-width: 1px;
+        border-style: solid;
+        transition: all 150ms ease;
       }
+
+      .badge-sm {
+        padding: 0.15rem 0.5rem;
+        font-size: 0.6875rem;
+        line-height: 1;
+      }
+
       .badge-md {
         padding: 0.25rem 0.75rem;
         font-size: 0.75rem;
-        line-height: 1rem;
+        line-height: 1.1;
       }
 
-      /* Evaluation States */
+      .icon-indicator {
+        font-size: 0.85em;
+        line-height: 1;
+      }
+
       .badge-pass {
         background-color: #ecfdf5;
-        color: #047857;
-        border-color: #a7f3d0;
+        color: #065f46;
+        border-color: #6ee7b7;
+        box-shadow: 0 1px 2px rgba(5, 150, 105, 0.1);
       }
+
       .badge-fail {
         background-color: #fef2f2;
-        color: #b91c1c;
+        color: #991b1b;
         border-color: #f87171;
-        box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.2);
+        box-shadow: 0 1px 3px rgba(239, 68, 68, 0.18);
       }
+
       .badge-error {
         background-color: #fffbeb;
-        color: #b45309;
-        border-color: #fde68a;
+        color: #92400e;
+        border-color: #fcd34d;
+        box-shadow: 0 1px 2px rgba(217, 119, 6, 0.1);
       }
+
       .badge-pending {
         background-color: #f8fafc;
-        color: #64748b;
+        color: #475569;
         border-color: #cbd5e1;
       }
     `,

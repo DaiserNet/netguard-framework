@@ -1,75 +1,100 @@
 <div class="netguard-app">
   <header class="app-header">
     <div class="header-container">
-      <div class="brand">
-        <div class="brand-logo">NG</div>
+      <a routerLink="/" class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg class="brand-logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <circle cx="12" cy="11" r="2.5" fill="currentColor" stroke="none"></circle>
+            <path d="M12 8.5v-1.5M12 15.5v-2M9.5 11h-2M16.5 11h-2"></path>
+          </svg>
+        </div>
         <div class="brand-text">
-          <h1>NetGuard-ESP</h1>
+          <div class="brand-title-row">
+            <h1>NetGuard-ESP</h1>
+            <span class="brand-badge">Air-Gapped</span>
+          </div>
           <p>Auditoría Distribuida de Segmentación</p>
         </div>
-      </div>
+      </a>
 
       @if (authFacade.isAuthenticated()) {
         <nav class="app-nav">
           <a routerLink="/dashboard" routerLinkActive="active-link" class="nav-link">
-            Dashboard
+            <span>Dashboard</span>
             <span class="info-icon" data-tooltip="Panel general con métricas y estado global de la red.">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
             </span>
           </a>
           <a routerLink="/topology" routerLinkActive="active-link" class="nav-link">
-            Topología Lógica
+            <span>Topología Lógica</span>
             <span class="info-icon" data-tooltip="Mapa interactivo de segmentos y rutas del laboratorio.">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
             </span>
           </a>
           <a routerLink="/nodes" routerLinkActive="active-link" class="nav-link">
-            Nodos ESP32
+            <span>Nodos ESP32</span>
             <span class="info-icon" data-tooltip="Gestión y estado del hardware físico desplegado.">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
             </span>
           </a>
           <a routerLink="/test-cases" routerLinkActive="active-link" class="nav-link">
-            Casos de Prueba
+            <span>Casos de Prueba</span>
             <span class="info-icon" data-tooltip="Configuración y disparo de ataques simulados (Zero Trust).">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
             </span>
           </a>
           <a routerLink="/realtime" routerLinkActive="active-link" class="nav-link live-indicator">
-            <span class="pulse-dot"></span> Eventos en Vivo
+            <span class="pulse-dot"></span>
+            <span>Eventos en Vivo</span>
             <span class="info-icon" data-tooltip="Telemetría MQTT y evaluación de brechas en tiempo real.">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
             </span>
           </a>
           <a routerLink="/audits" routerLinkActive="active-link" class="nav-link">
-            Historial
+            <span>Historial</span>
             <span class="info-icon" data-tooltip="Registro de resultados y exportación de reportes de auditoría.">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
             </span>
           </a>
         </nav>
 
-        <div class="user-session flex items-center gap-3">
-          <div class="operator-tag flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300">
-            <span class="text-sm">👤</span>
-            <span class="font-mono font-bold text-white">{{ authFacade.currentUser()?.username }}</span>
+        <div class="user-session">
+          <div class="operator-tag">
+            <span class="operator-status-dot" aria-hidden="true"></span>
+            <svg class="operator-badge-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd" />
+            </svg>
+            <span class="operator-name">{{ authFacade.currentUser()?.username }}</span>
           </div>
           <button
             type="button"
             (click)="authFacade.logout()"
-            class="logout-button px-3 py-1 text-xs font-semibold rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition-colors"
+            class="logout-button"
             data-testid="logout-btn"
+            title="Cerrar sesión de operador"
           >
-            Cerrar Sesión
+            <svg class="logout-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 102 0V4a1 1 0 00-1-1zm10.293 9.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L14.586 9H7a1 1 0 100 2h7.586l-1.293 1.293z" clip-rule="evenodd" />
+            </svg>
+            <span>Cerrar Sesión</span>
           </button>
         </div>
       } @else {
         <div class="auth-action">
           <a
             routerLink="/login"
-            class="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded shadow transition-colors"
+            routerLinkActive="active-login"
+            class="login-button"
           >
-            Iniciar Sesión
+            <span class="login-pulse-dot" aria-hidden="true"></span>
+            <svg class="login-button-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd" />
+            </svg>
+            <span class="login-button-text">Iniciar Sesión</span>
+            <svg class="login-button-arrow" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" />
+            </svg>
           </a>
         </div>
       }

@@ -17,25 +17,40 @@ export type VectorFilter = 'ALL' | TestVector;
   imports: [FormsModule, TestCaseCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="test-case-list space-y-4">
+    <div class="test-case-list">
       <!-- Toolbar / Filters -->
-      <div class="flex flex-wrap items-center justify-between gap-3 p-3 bg-white rounded-lg border border-slate-200 text-xs">
-        <div class="flex-1 min-w-[200px]">
+      <div class="toolbar-card">
+        <!-- Search Field -->
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd" />
+          </svg>
           <input
             type="text"
             placeholder="Buscar por auditoría, nodo, objetivo o protocolo..."
             [ngModel]="searchTerm()"
             (ngModelChange)="searchTerm.set($event)"
-            class="w-full px-3 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-blue-500 text-xs"
+            class="search-input"
           />
+          @if (searchTerm()) {
+            <button
+              type="button"
+              (click)="searchTerm.set('')"
+              class="clear-btn"
+              title="Limpiar búsqueda"
+            >
+              &times;
+            </button>
+          }
         </div>
 
-        <div class="flex items-center gap-1">
+        <!-- Filter Segmented Tabs -->
+        <div class="filter-group">
           @for (filter of filterOptions; track filter.value) {
             <button
               type="button"
               (click)="selectedVector.set(filter.value)"
-              class="px-2.5 py-1 text-xs font-medium rounded transition-colors"
+              class="filter-pill"
               [class.active-filter]="selectedVector() === filter.value"
               [class.inactive-filter]="selectedVector() !== filter.value"
             >
@@ -45,16 +60,26 @@ export type VectorFilter = 'ALL' | TestVector;
         </div>
       </div>
 
-      <!-- List Cards Grid -->
+      <!-- List Cards Grid or Empty State -->
       @if (filteredCases().length > 0) {
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="cases-grid">
           @for (tc of filteredCases(); track tc.id) {
             <app-test-case-card [testCase]="tc" />
           }
         </div>
       } @else {
-        <div class="p-8 text-center bg-white rounded-lg border border-slate-200 text-slate-500 text-xs">
-          <p>No se encontraron casos de prueba registrados con los criterios seleccionados.</p>
+        <div class="empty-state-card">
+          <div class="empty-icon-box" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+              <line x1="8" y1="21" x2="16" y2="21"></line>
+              <line x1="12" y1="17" x2="12" y2="21"></line>
+              <path d="M7 8h10"></path>
+              <path d="M7 12h6"></path>
+            </svg>
+          </div>
+          <h4 class="empty-title">Sin casos de prueba</h4>
+          <p class="empty-text">No se encontraron casos de prueba registrados con los criterios seleccionados.</p>
         </div>
       }
     </div>
@@ -63,106 +88,146 @@ export type VectorFilter = 'ALL' | TestVector;
     `
       .test-case-list {
         font-family: inherit;
-      }
-      .space-y-4 > * + * {
-        margin-top: 1rem;
-      }
-      .flex {
         display: flex;
-      }
-      .flex-wrap {
-        flex-wrap: wrap;
-      }
-      .items-center {
-        align-items: center;
-      }
-      .justify-between {
-        justify-content: space-between;
-      }
-      .gap-1 {
-        gap: 0.25rem;
-      }
-      .gap-3 {
-        gap: 0.75rem;
-      }
-      .gap-4 {
+        flex-direction: column;
         gap: 1rem;
       }
-      .p-3 {
-        padding: 0.75rem;
-      }
-      .p-8 {
-        padding: 2rem;
-      }
-      .px-3 {
-        padding-left: 0.75rem;
-        padding-right: 0.75rem;
-      }
-      .px-2\\.5 {
-        padding-left: 0.625rem;
-        padding-right: 0.625rem;
-      }
-      .py-1 {
-        padding-top: 0.25rem;
-        padding-bottom: 0.25rem;
-      }
-      .py-1\\.5 {
-        padding-top: 0.375rem;
-        padding-bottom: 0.375rem;
-      }
-      .w-full {
-        width: 100%;
-      }
-      .min-w-\\[200px\\] {
-        min-width: 200px;
-      }
-      .rounded {
-        border-radius: 0.25rem;
-      }
-      .rounded-lg {
-        border-radius: 0.5rem;
-      }
-      .border {
+      .toolbar-card {
+        background: #ffffff;
         border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        padding: 0.75rem 1rem;
+        box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05);
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        @media (min-width: 768px) {
+          flex-direction: row;
+          align-items: center;
+          justify-content: space-between;
+        }
       }
-      .bg-white {
-        background-color: #ffffff;
+      .search-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+        flex: 1;
+        min-width: 0;
       }
-      .text-xs {
+      .search-icon {
+        position: absolute;
+        left: 0.75rem;
+        width: 1rem;
+        height: 1rem;
+        color: #94a3b8;
+        pointer-events: none;
+      }
+      .search-input {
+        width: 100%;
+        height: 2.25rem;
+        padding: 0.4rem 2rem 0.4rem 2.25rem;
+        font-size: 0.8125rem;
+        color: #0f172a;
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.5rem;
+        box-sizing: border-box;
+        transition: 0.15s ease;
+        &::placeholder {
+          color: #94a3b8;
+          text-overflow: ellipsis;
+        }
+        &:focus {
+          outline: none;
+          background: #ffffff;
+          border-color: #2563eb;
+          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+      }
+      .clear-btn {
+        position: absolute;
+        right: 0.625rem;
+        background: none;
+        border: none;
+        color: #94a3b8;
+        font-size: 1.125rem;
+        line-height: 1;
+        cursor: pointer;
+        &:hover { color: #0f172a; }
+      }
+      .filter-group {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        flex-wrap: wrap;
+        flex-shrink: 0;
+      }
+      .filter-pill {
+        padding: 0.35rem 0.75rem;
         font-size: 0.75rem;
+        font-weight: 600;
+        border-radius: 0.375rem;
+        border: 1px solid transparent;
+        cursor: pointer;
+        transition: all 0.15s ease;
       }
-      .text-center {
-        text-align: center;
+      .active-filter {
+        background: #0f172a;
+        color: #ffffff;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
       }
-      .text-slate-500 {
-        color: #64748b;
+      .inactive-filter {
+        background: #f1f5f9;
+        color: #475569;
+        border-color: #e2e8f0;
+        &:hover {
+          background: #e2e8f0;
+          color: #0f172a;
+        }
       }
-      .grid {
+      .cases-grid {
         display: grid;
-      }
-      .grid-cols-1 {
         grid-template-columns: repeat(1, minmax(0, 1fr));
-      }
-      @media (min-width: 768px) {
-        .md\\:grid-cols-2 {
+        gap: 1rem;
+        @media (min-width: 640px) {
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
       }
-      @media (min-width: 1024px) {
-        .lg\\:grid-cols-3 {
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-        }
+      .empty-state-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        padding: 3rem 1.5rem;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.03);
       }
-      .active-filter {
-        background-color: #0f172a;
-        color: #ffffff;
+      .empty-icon-box {
+        width: 3.5rem;
+        height: 3.5rem;
+        border-radius: 50%;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        color: #94a3b8;
+        display: grid;
+        place-items: center;
+        margin-bottom: 1rem;
+        svg { width: 1.75rem; height: 1.75rem; }
       }
-      .inactive-filter {
-        background-color: #f1f5f9;
-        color: #475569;
+      .empty-title {
+        margin: 0;
+        font-size: 0.9375rem;
+        font-weight: 700;
+        color: #334155;
       }
-      .inactive-filter:hover {
-        background-color: #e2e8f0;
+      .empty-text {
+        margin: 0.35rem 0 0;
+        font-size: 0.75rem;
+        color: #64748b;
+        max-width: 24rem;
+        line-height: 1.4;
       }
     `,
   ],

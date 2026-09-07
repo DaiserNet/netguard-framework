@@ -10,102 +10,102 @@ import { LoginCardComponent } from '../../components/login-card/login-card.compo
   imports: [LoginCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="login-page min-h-screen bg-slate-950 flex flex-col justify-center items-center p-4 relative overflow-hidden">
+    <div class="login-page">
       <!-- Background Ambient Grid Graphic -->
-      <div class="absolute inset-0 bg-grid opacity-20 pointer-events-none"></div>
+      <div class="bg-grid-layer" aria-hidden="true"></div>
+
+      <!-- Radial Ambient Glow -->
+      <div class="ambient-glow" aria-hidden="true"></div>
 
       <!-- Main Login Container -->
-      <div class="relative z-10 w-full max-w-md my-auto">
+      <main class="login-card-wrapper">
         <app-login-card
           [isLoading]="authFacade.isLoading()"
           [error]="authFacade.error()"
           (login)="onLogin($event)"
         />
-      </div>
+      </main>
 
       <!-- Footer Note -->
-      <div class="relative z-10 text-center py-4 text-[11px] text-slate-500">
-        NetGuard-ESP &bull; Plataforma de Auditoría de Segmentación en Laboratorio Air-Gapped
-      </div>
+      <footer class="login-footer">
+        <span class="footer-badge">
+          <span class="live-dot" aria-hidden="true"></span>
+          NetGuard-ESP &bull; Plataforma de Auditoría de Segmentación en Laboratorio Air-Gapped
+        </span>
+      </footer>
     </div>
   `,
   styles: [
     `
       .login-page {
         font-family: inherit;
-      }
-      .min-h-screen {
         min-height: 100vh;
-      }
-      .bg-slate-950 {
         background-color: #020617;
-      }
-      .flex {
         display: flex;
-      }
-      .flex-col {
         flex-direction: column;
-      }
-      .justify-center {
         justify-content: center;
-      }
-      .items-center {
         align-items: center;
+        padding: 1.5rem;
+        position: relative;
+        overflow: hidden;
       }
-      .p-4 {
-        padding: 1rem;
+
+      .bg-grid-layer {
+        position: absolute;
+        inset: 0;
+        background-size: 32px 32px;
+        background-image:
+          linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+        pointer-events: none;
       }
-      .py-4 {
+
+      .ambient-glow {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 32rem;
+        height: 32rem;
+        background: radial-gradient(circle, rgba(37, 99, 235, 0.15) 0%, rgba(6, 182, 212, 0.04) 50%, transparent 70%);
+        border-radius: 50%;
+        filter: blur(48px);
+        pointer-events: none;
+      }
+
+      .login-card-wrapper {
+        position: relative;
+        z-index: 10;
+        width: 100%;
+        max-width: 28rem;
+        margin-top: auto;
+        margin-bottom: auto;
         padding-top: 1rem;
         padding-bottom: 1rem;
       }
-      .relative {
+
+      .login-footer {
         position: relative;
-      }
-      .absolute {
-        position: absolute;
-      }
-      .inset-0 {
-        top: 0;
-        right: 0;
-        bottom: 0;
-        left: 0;
-      }
-      .z-10 {
         z-index: 10;
-      }
-      .w-full {
-        width: 100%;
-      }
-      .max-w-md {
-        max-width: 28rem;
-      }
-      .my-auto {
-        margin-top: auto;
-        margin-bottom: auto;
-      }
-      .overflow-hidden {
-        overflow: hidden;
-      }
-      .opacity-20 {
-        opacity: 0.2;
-      }
-      .pointer-events-none {
-        pointer-events: none;
-      }
-      .text-center {
         text-align: center;
+        padding: 1rem 0;
       }
-      .text-slate-500 {
+
+      .footer-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.6875rem;
         color: #64748b;
+        letter-spacing: 0.01em;
       }
-      .text-\\[11px\\] {
-        font-size: 11px;
-      }
-      .bg-grid {
-        background-size: 32px 32px;
-        background-image: linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-          linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+
+      .live-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background-color: #10b981;
+        box-shadow: 0 0 6px #10b981;
       }
     `,
   ],

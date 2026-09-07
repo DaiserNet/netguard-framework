@@ -11,27 +11,34 @@ import { CreateTestCaseRequest } from '../../models/test-case.model';
   imports: [TestCaseFormComponent, TestCaseListComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="test-cases-page max-w-7xl mx-auto p-6 space-y-6">
+    <div class="test-cases-page">
       <!-- Page Header -->
-      <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Definición de Casos de Prueba</h1>
-          <p class="text-sm text-slate-500 mt-1">
-            Configura el nodo origen, vector, objetivo y resultado esperado de la política de segmentación (HU-007)
+      <div class="page-header">
+        <div class="title-group">
+          <div class="badge-row">
+            <span class="page-badge">Control de Casos</span>
+            <span class="badge-hu">HU-007</span>
+          </div>
+          <h1 class="page-title">Definición de Casos de Prueba</h1>
+          <p class="page-subtitle">
+            Configura el nodo origen, vector, objetivo y resultado esperado de la política de segmentación
           </p>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="header-actions">
           <button
             type="button"
             (click)="reload()"
             [disabled]="testCasesFacade.isLoading()"
-            class="px-4 py-2 bg-slate-900 text-white rounded-md text-sm font-medium hover:bg-slate-800 transition-colors disabled:opacity-50 flex items-center gap-2"
+            class="reload-btn"
           >
             @if (testCasesFacade.isLoading()) {
-              <span class="inline-block animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></span>
-              <span>Cargando...</span>
+              <span class="spinner animate-spin"></span>
+              <span>Actualizando...</span>
             } @else {
+              <svg class="btn-icon" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd"/>
+              </svg>
               <span>Actualizar Casos</span>
             }
           </button>
@@ -40,15 +47,18 @@ import { CreateTestCaseRequest } from '../../models/test-case.model';
 
       <!-- Success Notification Banner -->
       @if (testCasesFacade.successMessage(); as successMsg) {
-        <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 flex items-center justify-between shadow-sm">
-          <div class="flex items-center gap-2">
-            <span class="font-bold text-emerald-600">&check;</span>
+        <div class="alert-banner alert-success" role="alert">
+          <div class="alert-content">
+            <svg class="alert-icon" viewBox="0 0 20 20" fill="currentColor">
+              <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+            </svg>
             <span>{{ successMsg }}</span>
           </div>
           <button
             type="button"
             (click)="testCasesFacade.clearMessages()"
-            class="text-emerald-700 hover:text-emerald-900 font-bold ml-4"
+            class="dismiss-btn"
+            title="Cerrar notificación"
           >
             &times;
           </button>
@@ -57,25 +67,28 @@ import { CreateTestCaseRequest } from '../../models/test-case.model';
 
       <!-- Error Notification Banner -->
       @if (testCasesFacade.error(); as errorMsg) {
-        <div class="p-4 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800 flex items-center justify-between shadow-sm">
-          <div class="flex items-center gap-2">
-            <span class="font-bold text-red-600">&excl;</span>
+        <div class="alert-banner alert-error" role="alert">
+          <div class="alert-content">
+            <svg class="alert-icon" viewBox="0 0 20 20" fill="currentColor">
+              <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+            </svg>
             <span>{{ errorMsg }}</span>
           </div>
           <button
             type="button"
             (click)="testCasesFacade.clearMessages()"
-            class="text-red-700 hover:text-red-900 font-bold ml-4"
+            class="dismiss-btn"
+            title="Cerrar notificación"
           >
             &times;
           </button>
         </div>
       }
 
-      <!-- Grid Layout: Form on Left, List on Right -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Main Columns Layout: Form (Left) & List (Right) -->
+      <div class="layout-grid">
         <!-- Form Component -->
-        <div class="lg:col-span-5">
+        <div class="form-column">
           <app-test-case-form
             [availableNodes]="nodesFacade.nodes()"
             [isSubmitting]="testCasesFacade.isSubmitting()"
@@ -84,13 +97,15 @@ import { CreateTestCaseRequest } from '../../models/test-case.model';
         </div>
 
         <!-- Defined Cases List -->
-        <div class="lg:col-span-7 space-y-4">
-          <div class="flex items-center justify-between pb-2 border-b border-slate-200">
-            <h3 class="text-base font-bold text-slate-800">
-              Casos Registrados
-              <span class="ml-1 text-xs font-normal text-slate-500">({{ testCasesFacade.totalCount() }})</span>
-            </h3>
-            <span class="text-xs text-slate-400">Listos para ordenar ejecución (HU-008)</span>
+        <div class="list-column">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <h3 class="section-title">
+                Casos Registrados
+                <span class="count-badge">({{ testCasesFacade.totalCount() }})</span>
+              </h3>
+            </div>
+            <span class="section-subtext">Listos para ordenar ejecución (HU-008)</span>
           </div>
 
           <app-test-case-list [testCases]="testCasesFacade.testCases()" />
@@ -100,201 +115,179 @@ import { CreateTestCaseRequest } from '../../models/test-case.model';
   `,
   styles: [
     `
-      .max-w-7xl {
+      .test-cases-page {
+        font-family: inherit;
         max-width: 80rem;
-      }
-      .mx-auto {
-        margin-left: auto;
-        margin-right: auto;
-      }
-      .p-6 {
+        margin: 0 auto;
         padding: 1.5rem;
-      }
-      .p-4 {
-        padding: 1rem;
-      }
-      .pb-4 {
-        padding-bottom: 1rem;
-      }
-      .pb-2 {
-        padding-bottom: 0.5rem;
-      }
-      .px-4 {
-        padding-left: 1rem;
-        padding-right: 1rem;
-      }
-      .py-2 {
-        padding-top: 0.5rem;
-        padding-bottom: 0.5rem;
-      }
-      .space-y-6 > * + * {
-        margin-top: 1.5rem;
-      }
-      .space-y-4 > * + * {
-        margin-top: 1rem;
-      }
-      .flex {
         display: flex;
-      }
-      .flex-wrap {
-        flex-wrap: wrap;
-      }
-      .items-center {
-        align-items: center;
-      }
-      .items-start {
-        align-items: flex-start;
-      }
-      .justify-between {
-        justify-content: space-between;
-      }
-      .gap-2 {
-        gap: 0.5rem;
-      }
-      .gap-3 {
-        gap: 0.75rem;
-      }
-      .gap-4 {
-        gap: 1rem;
-      }
-      .gap-6 {
+        flex-direction: column;
         gap: 1.5rem;
       }
-      .grid {
-        display: grid;
+      .page-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        padding-bottom: 1.25rem;
+        border-bottom: 1px solid #e2e8f0;
       }
-      .grid-cols-1 {
-        grid-template-columns: repeat(1, minmax(0, 1fr));
+      .title-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
       }
-      @media (min-width: 1024px) {
-        .lg\\:grid-cols-12 {
-          grid-template-columns: repeat(12, minmax(0, 1fr));
-        }
-        .lg\\:col-span-5 {
-          grid-column: span 5 / span 5;
-        }
-        .lg\\:col-span-7 {
-          grid-column: span 7 / span 7;
-        }
+      .badge-row {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
       }
-      .rounded-lg {
-        border-radius: 0.5rem;
-      }
-      .rounded-md {
-        border-radius: 0.375rem;
-      }
-      .rounded-full {
+      .page-badge {
+        font-size: 0.6875rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #2563eb;
+        background: #eff6ff;
+        border: 1px solid #dbeafe;
+        padding: 0.15rem 0.5rem;
         border-radius: 9999px;
       }
-      .border {
-        border-width: 1px;
-        border-style: solid;
-      }
-      .border-b {
-        border-bottom-width: 1px;
-        border-bottom-style: solid;
-      }
-      .border-slate-200 {
-        border-color: #e2e8f0;
-      }
-      .border-emerald-200 {
-        border-color: #a7f3d0;
-      }
-      .border-red-200 {
-        border-color: #fecaca;
-      }
-      .bg-white {
-        background-color: #ffffff;
-      }
-      .bg-slate-900 {
-        background-color: #0f172a;
-      }
-      .bg-slate-800 {
-        background-color: #1e293b;
-      }
-      .bg-emerald-50 {
-        background-color: #ecfdf5;
-      }
-      .bg-red-50 {
-        background-color: #fef2f2;
-      }
-      .text-white {
-        color: #ffffff;
-      }
-      .text-slate-900 {
-        color: #0f172a;
-      }
-      .text-slate-800 {
-        color: #1e293b;
-      }
-      .text-slate-500 {
+      .badge-hu {
+        font-size: 0.6875rem;
+        font-weight: 600;
         color: #64748b;
+        background: #f1f5f9;
+        padding: 0.15rem 0.45rem;
+        border-radius: 0.25rem;
       }
-      .text-slate-400 {
-        color: #94a3b8;
-      }
-      .text-emerald-800 {
-        color: #065f46;
-      }
-      .text-emerald-700 {
-        color: #047857;
-      }
-      .text-emerald-600 {
-        color: #059669;
-      }
-      .text-red-800 {
-        color: #991b1b;
-      }
-      .text-red-700 {
-        color: #b91c1c;
-      }
-      .text-red-600 {
-        color: #dc2626;
-      }
-      .text-xs {
-        font-size: 0.75rem;
-      }
-      .text-sm {
-        font-size: 0.875rem;
-      }
-      .text-base {
-        font-size: 1rem;
-      }
-      .text-2xl {
+      .page-title {
+        margin: 0;
         font-size: 1.5rem;
-      }
-      .font-bold {
-        font-weight: 700;
-      }
-      .font-medium {
-        font-weight: 500;
-      }
-      .font-normal {
-        font-weight: 400;
-      }
-      .tracking-tight {
+        font-weight: 800;
+        color: #0f172a;
         letter-spacing: -0.025em;
       }
-      .ml-1 {
-        margin-left: 0.25rem;
+      .page-subtitle {
+        margin: 0;
+        font-size: 0.8125rem;
+        color: #64748b;
+        line-height: 1.4;
       }
-      .ml-4 {
-        margin-left: 1rem;
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
       }
-      .shadow-sm {
-        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-      }
-      @keyframes spin {
-        from {
-          transform: rotate(0deg);
+      .reload-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.55rem 1rem;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: #ffffff;
+        background: #0f172a;
+        border: 1px solid #334155;
+        border-radius: 0.5rem;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        &:hover:not(:disabled) {
+          background: #1e293b;
+          border-color: #475569;
         }
-        to {
-          transform: rotate(360deg);
+        &:disabled { opacity: 0.5; cursor: not-allowed; }
+      }
+      .btn-icon { width: 0.9375rem; height: 0.9375rem; }
+      .spinner {
+        width: 0.875rem;
+        height: 0.875rem;
+        border: 2px solid #ffffff;
+        border-top-color: transparent;
+        border-radius: 50%;
+      }
+      .alert-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.75rem 1rem;
+        border-radius: 0.5rem;
+        font-size: 0.8125rem;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      }
+      .alert-content {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .alert-icon {
+        width: 1.125rem;
+        height: 1.125rem;
+        flex-shrink: 0;
+      }
+      .alert-success {
+        background: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        color: #065f46;
+        .alert-icon { color: #059669; }
+      }
+      .alert-error {
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #991b1b;
+        .alert-icon { color: #dc2626; }
+      }
+      .dismiss-btn {
+        background: none;
+        border: none;
+        font-size: 1.125rem;
+        font-weight: 700;
+        color: inherit;
+        opacity: 0.7;
+        cursor: pointer;
+        &:hover { opacity: 1; }
+      }
+      .layout-grid {
+        display: grid;
+        grid-template-columns: repeat(1, minmax(0, 1fr));
+        gap: 1.5rem;
+        align-items: flex-start;
+        @media (min-width: 1024px) {
+          grid-template-columns: 5fr 7fr;
         }
       }
-      .animate-spin {
-        animation: spin 1s linear infinite;
+      .form-column, .list-column {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
       }
+      .section-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 0.625rem;
+        border-bottom: 1px solid #e2e8f0;
+      }
+      .section-title {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 700;
+        color: #1e293b;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+      }
+      .count-badge {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: #64748b;
+      }
+      .section-subtext {
+        font-size: 0.75rem;
+        color: #94a3b8;
+      }
+      .animate-spin { animation: spin 0.8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
     `,
   ],
 })

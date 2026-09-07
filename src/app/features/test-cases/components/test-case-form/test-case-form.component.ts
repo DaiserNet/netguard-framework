@@ -26,361 +26,424 @@ import {
   imports: [ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="test-case-form bg-white p-6 rounded-lg border border-slate-200 shadow-sm">
-      <div class="mb-5 pb-3 border-b border-slate-100">
-        <h2 class="text-lg font-bold text-slate-900">Definir Caso de Prueba</h2>
-        <p class="text-xs text-slate-500 mt-1">
-          Configura los parámetros del vector de auditoría y la política de segmentación esperada (HU-007)
-        </p>
-      </div>
+    <div class="test-case-form-card">
+      <div class="card-top-accent"></div>
 
-      <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-4 text-xs">
-        <!-- Audit ID -->
-        <div>
-          <label class="block font-medium text-slate-700 mb-1">Identificador de Auditoría</label>
-          <input
-            type="text"
-            formControlName="auditId"
-            placeholder="ej. audit-2026-01"
-            class="w-full px-3 py-2 border rounded text-xs focus:outline-none focus:border-blue-500 font-mono"
-            [class.border-red-400]="isInvalid('auditId')"
-          />
-          @if (isInvalid('auditId')) {
-            <span class="text-red-600 text-[11px] mt-0.5 block">El identificador de auditoría es obligatorio.</span>
-          }
+      <div class="card-inner">
+        <!-- Form Header -->
+        <div class="form-header">
+          <div class="header-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="12" y1="18" x2="12" y2="12"></line>
+              <line x1="9" y1="15" x2="15" y2="15"></line>
+            </svg>
+          </div>
+          <div>
+            <h2 class="form-title">Definir Caso de Prueba</h2>
+            <p class="form-subtitle">
+              Configura los parámetros del vector de auditoría y la política de segmentación esperada (HU-007)
+            </p>
+          </div>
         </div>
 
-        <!-- Two Columns: Source Node & Vector -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <!-- Source ESP32 Node -->
-          <div>
-            <label class="block font-medium text-slate-700 mb-1">Nodo ESP32 Origen</label>
-            <select
-              formControlName="sourceNodeId"
-              class="w-full px-3 py-2 border rounded text-xs focus:outline-none focus:border-blue-500 bg-white font-mono"
-              [class.border-red-400]="isInvalid('sourceNodeId')"
-            >
-              <option value="" disabled>Seleccione un nodo origen...</option>
-              @for (node of availableNodes(); track node.nodeId) {
-                <option [value]="node.nodeId">
-                  {{ node.nodeId }} ({{ node.logicalSegment }} &bull; {{ node.status }})
-                </option>
-              }
-            </select>
-            @if (isInvalid('sourceNodeId')) {
-              <span class="text-red-600 text-[11px] mt-0.5 block">Debe seleccionar un nodo origen.</span>
+        <form [formGroup]="form" (ngSubmit)="onSubmit()" class="form-body">
+          <!-- Audit ID -->
+          <div class="form-group">
+            <label class="field-label" for="auditIdInput">
+              <span>Identificador de Auditoría</span>
+              <span class="req">*</span>
+            </label>
+            <div class="input-wrap">
+              <input
+                id="auditIdInput"
+                type="text"
+                formControlName="auditId"
+                placeholder="ej. audit-2026-01"
+                class="form-input font-mono"
+                [class.has-error]="isInvalid('auditId')"
+              />
+            </div>
+            @if (isInvalid('auditId')) {
+              <span class="error-msg">El identificador de auditoría es obligatorio.</span>
             }
           </div>
 
-          <!-- Vector -->
-          <div>
-            <label class="block font-medium text-slate-700 mb-1">Vector de Auditoría</label>
-            <select
-              formControlName="vector"
-              (change)="onVectorChange()"
-              class="w-full px-3 py-2 border rounded text-xs focus:outline-none focus:border-blue-500 bg-white font-medium"
-            >
-              <option value="CONNECTIVITY">CONNECTIVITY (Conectividad TCP/L4)</option>
-              <option value="RECONNAISSANCE">RECONNAISSANCE (Escaneo controlado)</option>
-              <option value="HID">HID (Inyección controlada de periférico)</option>
-            </select>
-          </div>
-        </div>
+          <!-- Source Node & Vector in 2 Columns -->
+          <div class="form-row-2">
+            <!-- Source ESP32 Node -->
+            <div class="form-group">
+              <label class="field-label" for="sourceNodeSelect">
+                <span>Nodo ESP32 Origen</span>
+                <span class="req">*</span>
+              </label>
+              <div class="select-wrap">
+                <select
+                  id="sourceNodeSelect"
+                  formControlName="sourceNodeId"
+                  class="form-select font-mono"
+                  [class.has-error]="isInvalid('sourceNodeId')"
+                >
+                  <option value="" disabled>Seleccione un nodo origen...</option>
+                  @for (node of availableNodes(); track node.nodeId) {
+                    <option [value]="node.nodeId">
+                      {{ node.nodeId }} ({{ node.logicalSegment }} &bull; {{ node.status }})
+                    </option>
+                  }
+                </select>
+              </div>
+              @if (isInvalid('sourceNodeId')) {
+                <span class="error-msg">Debe seleccionar un nodo origen.</span>
+              }
+            </div>
 
-        <!-- Target ID & Protocol/Port -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <!-- Target Identifier -->
-          <div class="md:col-span-1">
-            <label class="block font-medium text-slate-700 mb-1">Objetivo (Target ID)</label>
-            <input
-              type="text"
-              formControlName="targetId"
-              placeholder="ej. db-server o api-gateway"
-              class="w-full px-3 py-2 border rounded text-xs focus:outline-none focus:border-blue-500 font-mono"
-              [class.border-red-400]="isInvalid('targetId')"
-            />
+            <!-- Vector -->
+            <div class="form-group">
+              <label class="field-label" for="vectorSelect">
+                <span>Vector de Auditoría</span>
+                <span class="req">*</span>
+              </label>
+              <div class="select-wrap">
+                <select
+                  id="vectorSelect"
+                  formControlName="vector"
+                  (change)="onVectorChange()"
+                  class="form-select"
+                >
+                  <option value="CONNECTIVITY">CONNECTIVITY (Conectividad TCP/L4)</option>
+                  <option value="RECONNAISSANCE">RECONNAISSANCE (Escaneo controlado)</option>
+                  <option value="HID">HID (Inyección periférico)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Target Identifier (Full Width for Long Target Names) -->
+          <div class="form-group">
+            <label class="field-label" for="targetIdInput">
+              <span>Objetivo de Red (Target ID)</span>
+              <span class="req">*</span>
+            </label>
+            <div class="input-wrap">
+              <input
+                id="targetIdInput"
+                type="text"
+                formControlName="targetId"
+                placeholder="ej. db-server, api-gateway o IP destino"
+                class="form-input font-mono"
+                [class.has-error]="isInvalid('targetId')"
+              />
+            </div>
             @if (isInvalid('targetId')) {
-              <span class="text-red-600 text-[11px] mt-0.5 block">El objetivo es obligatorio.</span>
+              <span class="error-msg">El objetivo es obligatorio.</span>
             }
           </div>
 
-          <!-- Protocol -->
-          <div>
-            <label class="block font-medium text-slate-700 mb-1">Protocolo / Servicio</label>
-            <input
-              type="text"
-              formControlName="protocol"
-              placeholder="TCP, HTTP, HTTPS, ICMP..."
-              class="w-full px-3 py-2 border rounded text-xs focus:outline-none focus:border-blue-500 uppercase font-mono"
-              [class.border-red-400]="isInvalid('protocol')"
-            />
-            @if (isInvalid('protocol')) {
-              <span class="text-red-600 text-[11px] mt-0.5 block">El protocolo es obligatorio.</span>
-            }
-          </div>
-
-          <!-- Port -->
-          <div>
-            <label class="block font-medium text-slate-700 mb-1">
-              Puerto Destino
-              @if (isConnectivity()) {
-                <span class="text-red-500">*</span>
-              } @else {
-                <span class="text-slate-400 font-normal">(opcional)</span>
+          <!-- Protocol & Port in 2 Columns -->
+          <div class="form-row-2">
+            <!-- Protocol -->
+            <div class="form-group">
+              <label class="field-label" for="protocolInput">
+                <span>Protocolo / Servicio</span>
+                <span class="req">*</span>
+              </label>
+              <div class="input-wrap">
+                <input
+                  id="protocolInput"
+                  type="text"
+                  formControlName="protocol"
+                  placeholder="TCP, HTTP, UDP..."
+                  class="form-input font-mono uppercase"
+                  [class.has-error]="isInvalid('protocol')"
+                />
+              </div>
+              @if (isInvalid('protocol')) {
+                <span class="error-msg">El protocolo es obligatorio.</span>
               }
-            </label>
-            <input
-              type="number"
-              formControlName="port"
-              placeholder="1 - 65535"
-              min="1"
-              max="65535"
-              class="w-full px-3 py-2 border rounded text-xs focus:outline-none focus:border-blue-500 font-mono"
-              [class.border-red-400]="isInvalid('port')"
-            />
-            @if (isInvalid('port')) {
-              <span class="text-red-600 text-[11px] mt-0.5 block">Puerto válido (1-65535) requerido.</span>
-            }
+            </div>
+
+            <!-- Port -->
+            <div class="form-group">
+              <label class="field-label" for="portInput">
+                <span>Puerto Destino</span>
+                @if (isConnectivity()) {
+                  <span class="req">*</span>
+                } @else {
+                  <span class="opt-label">(opcional)</span>
+                }
+              </label>
+              <div class="input-wrap">
+                <input
+                  id="portInput"
+                  type="number"
+                  formControlName="port"
+                  placeholder="ej. 443, 80, 5432"
+                  min="1"
+                  max="65535"
+                  class="form-input font-mono"
+                  [class.has-error]="isInvalid('port')"
+                />
+              </div>
+              @if (isInvalid('port')) {
+                <span class="error-msg">Puerto válido (1-65535) requerido.</span>
+              }
+            </div>
           </div>
-        </div>
 
-        <!-- Expected Result Radio Buttons -->
-        <div>
-          <label class="block font-medium text-slate-700 mb-2">Resultado Esperado de Segmentación</label>
-          <div class="grid grid-cols-3 gap-3">
-            <label
-              class="cursor-pointer border p-3 rounded flex flex-col items-center justify-center text-center transition-all select-none"
-              [class.selected-allowed]="form.value.expectedResult === 'ALLOWED'"
-            >
-              <input type="radio" formControlName="expectedResult" value="ALLOWED" class="sr-only" />
-              <span class="font-bold text-emerald-700">ALLOWED</span>
-              <span class="text-[10px] text-slate-500 mt-0.5">Tráfico permitido</span>
+          <!-- Expected Result Radio Options -->
+          <div class="form-group">
+            <label class="field-label">
+              <span>Resultado Esperado de Segmentación</span>
+              <span class="req">*</span>
             </label>
+            <div class="expected-result-grid">
+              <label
+                class="result-card"
+                [class.selected-allowed]="form.value.expectedResult === 'ALLOWED'"
+              >
+                <input type="radio" formControlName="expectedResult" value="ALLOWED" class="sr-only" />
+                <span class="result-title text-allowed">
+                  <span class="result-dot"></span>
+                  ALLOWED
+                </span>
+                <span class="result-desc">Tráfico permitido</span>
+              </label>
 
-            <label
-              class="cursor-pointer border p-3 rounded flex flex-col items-center justify-center text-center transition-all select-none"
-              [class.selected-blocked]="form.value.expectedResult === 'BLOCKED'"
-            >
-              <input type="radio" formControlName="expectedResult" value="BLOCKED" class="sr-only" />
-              <span class="font-bold text-amber-700">BLOCKED</span>
-              <span class="text-[10px] text-slate-500 mt-0.5">Contenido por política</span>
-            </label>
+              <label
+                class="result-card"
+                [class.selected-blocked]="form.value.expectedResult === 'BLOCKED'"
+              >
+                <input type="radio" formControlName="expectedResult" value="BLOCKED" class="sr-only" />
+                <span class="result-title text-blocked">
+                  <span class="result-dot"></span>
+                  BLOCKED
+                </span>
+                <span class="result-desc">Contenido por política</span>
+              </label>
 
-            <label
-              class="cursor-pointer border p-3 rounded flex flex-col items-center justify-center text-center transition-all select-none"
-              [class.selected-unreachable]="form.value.expectedResult === 'UNREACHABLE'"
-            >
-              <input type="radio" formControlName="expectedResult" value="UNREACHABLE" class="sr-only" />
-              <span class="font-bold text-slate-700">UNREACHABLE</span>
-              <span class="text-[10px] text-slate-500 mt-0.5">Ruta inalcanzable</span>
-            </label>
+              <label
+                class="result-card"
+                [class.selected-unreachable]="form.value.expectedResult === 'UNREACHABLE'"
+              >
+                <input type="radio" formControlName="expectedResult" value="UNREACHABLE" class="sr-only" />
+                <span class="result-title text-unreachable">
+                  <span class="result-dot"></span>
+                  UNREACHABLE
+                </span>
+                <span class="result-desc">Ruta inalcanzable</span>
+              </label>
+            </div>
           </div>
-        </div>
 
-        <!-- Submit Button -->
-        <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
-          <button
-            type="submit"
-            [disabled]="form.invalid || isSubmitting()"
-            class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-semibold transition-colors disabled:opacity-50 flex items-center gap-2"
-          >
-            @if (isSubmitting()) {
-              <span class="inline-block animate-spin h-3.5 w-3.5 border-2 border-white border-t-transparent rounded-full"></span>
-              <span>Registrando...</span>
-            } @else {
-              <span>Guardar Caso de Prueba</span>
-            }
-          </button>
-        </div>
-      </form>
+          <!-- Submit Action -->
+          <div class="form-actions">
+            <button
+              type="submit"
+              [disabled]="form.invalid || isSubmitting()"
+              class="submit-btn"
+            >
+              @if (isSubmitting()) {
+                <span class="spinner animate-spin"></span>
+                <span>Registrando Caso...</span>
+              } @else {
+                <svg class="btn-icon" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v2H7a1 1 0 100 2h2v2a1 1 0 102 0v-2h2a1 1 0 100-2h-2V7z" clip-rule="evenodd"/>
+                </svg>
+                <span>Guardar Caso de Prueba</span>
+              }
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   `,
   styles: [
     `
-      .test-case-form {
+      .test-case-form-card {
         font-family: inherit;
-      }
-      .space-y-4 > * + * {
-        margin-top: 1rem;
-      }
-      .flex {
-        display: flex;
-      }
-      .flex-col {
-        flex-direction: column;
-      }
-      .items-center {
-        align-items: center;
-      }
-      .justify-center {
-        justify-content: center;
-      }
-      .justify-end {
-        justify-content: flex-end;
-      }
-      .text-center {
-        text-align: center;
-      }
-      .gap-2 {
-        gap: 0.5rem;
-      }
-      .gap-3 {
-        gap: 0.75rem;
-      }
-      .gap-4 {
-        gap: 1rem;
-      }
-      .grid {
-        display: grid;
-      }
-      .grid-cols-1 {
-        grid-template-columns: repeat(1, minmax(0, 1fr));
-      }
-      .grid-cols-3 {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-      @media (min-width: 768px) {
-        .md\\:grid-cols-2 {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-        .md\\:grid-cols-3 {
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-        }
-        .md\\:col-span-1 {
-          grid-column: span 1 / span 1;
-        }
-      }
-      .w-full {
-        width: 100%;
-      }
-      .p-6 {
-        padding: 1.5rem;
-      }
-      .p-3 {
-        padding: 0.75rem;
-      }
-      .px-3 {
-        padding-left: 0.75rem;
-        padding-right: 0.75rem;
-      }
-      .px-5 {
-        padding-left: 1.25rem;
-        padding-right: 1.25rem;
-      }
-      .py-2 {
-        padding-top: 0.5rem;
-        padding-bottom: 0.5rem;
-      }
-      .pb-3 {
-        padding-bottom: 0.75rem;
-      }
-      .pt-3 {
-        padding-top: 0.75rem;
-      }
-      .mb-1 {
-        margin-bottom: 0.25rem;
-      }
-      .mb-2 {
-        margin-bottom: 0.5rem;
-      }
-      .mb-5 {
-        margin-bottom: 1.25rem;
-      }
-      .mt-0\\.5 {
-        margin-top: 0.125rem;
-      }
-      .mt-1 {
-        margin-top: 0.25rem;
-      }
-      .block {
-        display: block;
-      }
-      .inline-block {
-        display: inline-block;
-      }
-      .rounded {
-        border-radius: 0.25rem;
-      }
-      .rounded-lg {
-        border-radius: 0.5rem;
-      }
-      .rounded-full {
-        border-radius: 9999px;
-      }
-      .border {
+        background: #fff;
         border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.05);
+        overflow: hidden;
       }
-      .border-b {
+      .card-top-accent {
+        height: 4px;
+        background: linear-gradient(90deg, #2563eb, #06b6d4);
+      }
+      .card-inner { padding: 1.5rem; }
+      .form-header {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.875rem;
+        margin-bottom: 1.25rem;
+        padding-bottom: 1rem;
         border-bottom: 1px solid #f1f5f9;
       }
-      .border-t {
-        border-top: 1px solid #f1f5f9;
+      .header-icon {
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 0.5rem;
+        background: #eff6ff;
+        color: #2563eb;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        svg { width: 1.35rem; height: 1.35rem; }
       }
-      .border-red-400 {
-        border-color: #f87171 !important;
-      }
-      .bg-white {
-        background-color: #ffffff;
-      }
-      .bg-blue-600 {
-        background-color: #2563eb;
-      }
-      .bg-blue-700:hover {
-        background-color: #1d4ed8;
-      }
-      .text-white {
-        color: #ffffff;
-      }
-      .text-slate-900 {
+      .form-title {
+        margin: 0;
+        font-size: 1.125rem;
+        font-weight: 700;
         color: #0f172a;
       }
-      .text-slate-700 {
+      .form-subtitle {
+        margin: 0.25rem 0 0;
+        font-size: 0.75rem;
+        color: #64748b;
+        line-height: 1.4;
+      }
+      .form-body {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+      .form-row-2 {
+        display: grid;
+        grid-template-columns: repeat(1, minmax(0, 1fr));
+        gap: 0.875rem;
+        @media (min-width: 640px) {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+      }
+      .field-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        font-size: 0.75rem;
+        font-weight: 600;
         color: #334155;
       }
-      .text-slate-500 {
-        color: #64748b;
+      .req { color: #ef4444; }
+      .opt-label { font-size: 0.6875rem; color: #94a3b8; font-weight: 400; }
+      .input-wrap, .select-wrap { width: 100%; }
+      .form-input, .form-select {
+        width: 100%;
+        height: 2.375rem;
+        padding: 0.45rem 0.75rem;
+        font-size: 0.8125rem;
+        color: #0f172a;
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.375rem;
+        box-sizing: border-box;
+        transition: 0.15s;
+        &::placeholder { color: #94a3b8; }
+        &:focus {
+          outline: none;
+          background: #fff;
+          border-color: #2563eb;
+          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+        &.has-error {
+          border-color: #f87171 !important;
+          background: #fef2f2;
+        }
       }
-      .text-slate-400 {
-        color: #94a3b8;
+      .form-select {
+        cursor: pointer;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
-      .text-red-500 {
-        color: #ef4444;
+      .font-mono { font-family: monospace; }
+      .uppercase { text-transform: uppercase; }
+      .error-msg { font-size: 0.6875rem; color: #dc2626; }
+      .expected-result-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.625rem;
       }
-      .text-red-600 {
-        color: #dc2626;
+      .result-card {
+        cursor: pointer;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+        border-radius: 0.5rem;
+        padding: 0.625rem 0.5rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 0.25rem;
+        transition: 0.15s;
+        user-select: none;
+        box-sizing: border-box;
+        &:hover { background: #fff; border-color: #cbd5e1; }
       }
-      .text-emerald-700 {
-        color: #047857;
-      }
-      .text-amber-700 {
-        color: #b45309;
-      }
-      .text-xs {
+      .result-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
         font-size: 0.75rem;
-      }
-      .text-lg {
-        font-size: 1.125rem;
-      }
-      .text-\\[10px\\] {
-        font-size: 10px;
-      }
-      .text-\\[11px\\] {
-        font-size: 11px;
-      }
-      .font-mono {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      }
-      .font-medium {
-        font-weight: 500;
-      }
-      .font-semibold {
-        font-weight: 600;
-      }
-      .font-bold {
         font-weight: 700;
       }
-      .shadow-sm {
-        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      .result-desc { font-size: 0.625rem; color: #64748b; }
+      .result-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+      .text-allowed { color: #059669; }
+      .text-blocked { color: #d97706; }
+      .text-unreachable { color: #475569; }
+      .selected-allowed {
+        border-color: #10b981 !important;
+        background: #ecfdf5 !important;
+      }
+      .selected-blocked {
+        border-color: #f59e0b !important;
+        background: #fffbeb !important;
+      }
+      .selected-unreachable {
+        border-color: #64748b !important;
+        background: #f1f5f9 !important;
+      }
+      .form-actions {
+        padding-top: 0.875rem;
+        border-top: 1px solid #f1f5f9;
+        display: flex;
+        justify-content: flex-end;
+      }
+      .submit-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.625rem 1.25rem;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: #fff;
+        background: linear-gradient(135deg, #2563eb, #1d4ed8);
+        border: none;
+        border-radius: 0.375rem;
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+        transition: 0.2s;
+        &:hover:not(:disabled) {
+          background: linear-gradient(135deg, #3b82f6, #2563eb);
+          box-shadow: 0 4px 12px rgba(37, 99, 235, 0.45);
+          transform: translateY(-1px);
+        }
+        &:active:not(:disabled) { transform: translateY(0); }
+        &:disabled { opacity: 0.5; cursor: not-allowed; }
+      }
+      .btn-icon { width: 1rem; height: 1rem; }
+      .spinner {
+        width: 0.875rem;
+        height: 0.875rem;
+        border: 2px solid #fff;
+        border-top-color: transparent;
+        border-radius: 50%;
       }
       .sr-only {
         position: absolute;
@@ -393,35 +456,8 @@ import {
         white-space: nowrap;
         border-width: 0;
       }
-      .cursor-pointer {
-        cursor: pointer;
-      }
-      .selected-allowed {
-        border-color: #10b981;
-        background-color: #ecfdf5;
-        box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
-      }
-      .selected-blocked {
-        border-color: #f59e0b;
-        background-color: #fffbeb;
-        box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
-      }
-      .selected-unreachable {
-        border-color: #64748b;
-        background-color: #f8fafc;
-        box-shadow: 0 0 0 2px rgba(100, 116, 139, 0.2);
-      }
-      @keyframes spin {
-        from {
-          transform: rotate(0deg);
-        }
-        to {
-          transform: rotate(360deg);
-        }
-      }
-      .animate-spin {
-        animation: spin 1s linear infinite;
-      }
+      .animate-spin { animation: spin 0.8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
     `,
   ],
 })

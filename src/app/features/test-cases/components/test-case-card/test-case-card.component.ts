@@ -8,51 +8,51 @@ import { ExpectedResult, TestCase, TestVector } from '../../models/test-case.mod
   imports: [TimeAgoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="test-case-card p-4 bg-white rounded-lg border border-slate-200 shadow-sm text-xs">
+    <div class="test-case-card">
       <!-- Top Badges -->
-      <div class="flex items-center justify-between gap-2 mb-3">
-        <span class="px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase font-mono" [class]="vectorBadgeClass(testCase().vector)">
+      <div class="card-header-row">
+        <span class="badge font-mono" [class]="vectorBadgeClass(testCase().vector)">
           {{ testCase().vector }}
         </span>
 
-        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase" [class]="expectedBadgeClass(testCase().expectedResult)">
+        <span class="badge-pill font-bold" [class]="expectedBadgeClass(testCase().expectedResult)">
           Exp: {{ testCase().expectedResult }}
         </span>
       </div>
 
       <!-- Route Flow: Source -> Target -->
-      <div class="flex items-center justify-between gap-2 p-2.5 bg-slate-50 rounded border border-slate-100 mb-3">
-        <div class="flex-1">
-          <span class="text-[10px] text-slate-400 block font-medium">ORIGEN</span>
-          <span class="font-mono font-semibold text-slate-800">{{ testCase().sourceNodeId }}</span>
+      <div class="route-box">
+        <div class="route-col">
+          <span class="route-label">ORIGEN</span>
+          <span class="route-val font-mono">{{ testCase().sourceNodeId }}</span>
         </div>
 
-        <span class="text-slate-300 font-bold">&rarr;</span>
+        <div class="route-arrow" aria-hidden="true">&rarr;</div>
 
-        <div class="flex-1 text-right">
-          <span class="text-[10px] text-slate-400 block font-medium">OBJETIVO</span>
-          <span class="font-mono font-semibold text-slate-800">{{ testCase().targetId }}</span>
+        <div class="route-col text-right">
+          <span class="route-label">OBJETIVO</span>
+          <span class="route-val font-mono">{{ testCase().targetId }}</span>
         </div>
       </div>
 
       <!-- Protocol & Port Details -->
-      <div class="flex items-center justify-between text-slate-600 mb-2">
-        <div class="flex items-center gap-1.5">
-          <span class="text-slate-400 font-medium">Protocolo:</span>
-          <span class="font-mono font-semibold text-slate-700 uppercase">{{ testCase().protocol }}</span>
+      <div class="details-row">
+        <div class="protocol-wrap">
+          <span class="label-dim">Protocolo:</span>
+          <span class="font-mono uppercase font-bold text-slate-700">{{ testCase().protocol }}</span>
           @if (testCase().port) {
             <span class="font-mono text-slate-500">:{{ testCase().port }}</span>
           }
         </div>
 
-        <div class="text-[10px] text-slate-400 font-mono">
+        <div class="id-tag font-mono">
           ID: {{ testCase().id.slice(0, 8) }}...
         </div>
       </div>
 
-      <!-- Footer: Creation Time -->
-      <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-        <span>Auditoría: <strong class="text-slate-600">{{ testCase().auditId }}</strong></span>
+      <!-- Footer: Audit ID & Timestamp -->
+      <div class="card-footer-row">
+        <span>Auditoría: <strong class="text-slate-700 font-mono">{{ testCase().auditId }}</strong></span>
         <span>{{ testCase().createdAt | timeAgo }}</span>
       </div>
     </div>
@@ -61,136 +61,113 @@ import { ExpectedResult, TestCase, TestVector } from '../../models/test-case.mod
     `
       .test-case-card {
         font-family: inherit;
-      }
-      .flex {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.625rem;
+        padding: 1rem;
+        box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05);
+        font-size: 0.75rem;
         display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        &:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 8px 16px -4px rgba(15, 23, 42, 0.08);
+          border-color: #cbd5e1;
+        }
       }
-      .flex-1 {
-        flex: 1 1 0%;
-      }
-      .items-center {
+      .card-header-row {
+        display: flex;
         align-items: center;
-      }
-      .justify-between {
         justify-content: space-between;
-      }
-      .text-right {
-        text-align: right;
-      }
-      .gap-1\\.5 {
-        gap: 0.375rem;
-      }
-      .gap-2 {
         gap: 0.5rem;
       }
-      .p-4 {
-        padding: 1rem;
-      }
-      .p-2\\.5 {
-        padding: 0.625rem;
-      }
-      .pt-2 {
-        padding-top: 0.5rem;
-      }
-      .px-2 {
-        padding-left: 0.5rem;
-        padding-right: 0.5rem;
-      }
-      .py-0\\.5 {
-        padding-top: 0.125rem;
-        padding-bottom: 0.125rem;
-      }
-      .mb-2 {
-        margin-bottom: 0.5rem;
-      }
-      .mb-3 {
-        margin-bottom: 0.75rem;
-      }
-      .block {
-        display: block;
-      }
-      .rounded {
+      .badge {
+        padding: 0.2rem 0.5rem;
         border-radius: 0.25rem;
+        font-size: 0.625rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
       }
-      .rounded-lg {
-        border-radius: 0.5rem;
-      }
-      .rounded-full {
+      .badge-pill {
+        padding: 0.2rem 0.55rem;
         border-radius: 9999px;
+        font-size: 0.625rem;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
       }
-      .border {
-        border-width: 1px;
-        border-style: solid;
+      .route-box {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.625rem 0.75rem;
+        background: #f8fafc;
+        border: 1px solid #f1f5f9;
+        border-radius: 0.375rem;
       }
-      .border-t {
-        border-top-width: 1px;
-        border-top-style: solid;
+      .route-col {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
       }
-      .border-slate-200 {
-        border-color: #e2e8f0;
+      .text-right { text-align: right; }
+      .route-label {
+        font-size: 0.5625rem;
+        font-weight: 600;
+        color: #94a3b8;
+        letter-spacing: 0.05em;
       }
-      .border-slate-100 {
-        border-color: #f1f5f9;
-      }
-      .bg-white {
-        background-color: #ffffff;
-      }
-      .bg-slate-50 {
-        background-color: #f8fafc;
-      }
-      .text-xs {
+      .route-val {
         font-size: 0.75rem;
+        font-weight: 600;
+        color: #0f172a;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
-      .text-\\[10px\\] {
-        font-size: 10px;
+      .route-arrow {
+        color: #94a3b8;
+        font-weight: 700;
+        font-size: 0.875rem;
+        flex-shrink: 0;
       }
-      .text-\\[11px\\] {
-        font-size: 11px;
+      .details-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: #475569;
       }
+      .protocol-wrap {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+      }
+      .label-dim { color: #94a3b8; font-weight: 500; }
       .font-mono {
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       }
-      .font-semibold {
-        font-weight: 600;
-      }
-      .font-bold {
-        font-weight: 700;
-      }
-      .font-medium {
-        font-weight: 500;
-      }
-      .uppercase {
-        text-transform: uppercase;
-      }
-      .tracking-wider {
-        letter-spacing: 0.05em;
-      }
-      .tracking-wide {
-        letter-spacing: 0.025em;
-      }
-      .shadow-sm {
-        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-      }
-      .text-slate-800 {
-        color: #1e293b;
-      }
-      .text-slate-700 {
-        color: #334155;
-      }
-      .text-slate-600 {
-        color: #475569;
-      }
-      .text-slate-500 {
-        color: #64748b;
-      }
-      .text-slate-400 {
+      .font-bold { font-weight: 700; }
+      .uppercase { text-transform: uppercase; }
+      .text-slate-700 { color: #334155; }
+      .text-slate-500 { color: #64748b; }
+      .id-tag {
+        font-size: 0.625rem;
         color: #94a3b8;
       }
-      .text-slate-300 {
-        color: #cbd5e1;
+      .card-footer-row {
+        padding-top: 0.5rem;
+        border-top: 1px solid #f1f5f9;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 0.6875rem;
+        color: #94a3b8;
       }
 
-      /* Vector badge classes */
+      /* Vector badge styles */
       .vec-connectivity {
         background-color: #eff6ff;
         color: #1d4ed8;
@@ -207,7 +184,7 @@ import { ExpectedResult, TestCase, TestVector } from '../../models/test-case.mod
         border: 1px solid #fed7aa;
       }
 
-      /* Expected result badge classes */
+      /* Expected result badge styles */
       .exp-allowed {
         background-color: #ecfdf5;
         color: #047857;
