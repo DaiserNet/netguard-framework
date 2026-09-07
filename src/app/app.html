@@ -9,44 +9,70 @@
         </div>
       </div>
 
-      <nav class="app-nav">
-        <a routerLink="/dashboard" routerLinkActive="active-link" class="nav-link">
-          Dashboard
-          <span class="info-icon" data-tooltip="Panel general con métricas y estado global de la red.">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-          </span>
-        </a>
-        <a routerLink="/topology" routerLinkActive="active-link" class="nav-link">
-          Topología Lógica
-          <span class="info-icon" data-tooltip="Mapa interactivo de segmentos y rutas del laboratorio.">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-          </span>
-        </a>
-        <a routerLink="/nodes" routerLinkActive="active-link" class="nav-link">
-          Nodos ESP32
-          <span class="info-icon" data-tooltip="Gestión y estado del hardware físico desplegado.">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-          </span>
-        </a>
-        <a routerLink="/test-cases" routerLinkActive="active-link" class="nav-link">
-          Casos de Prueba
-          <span class="info-icon" data-tooltip="Configuración y disparo de ataques simulados (Zero Trust).">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-          </span>
-        </a>
-        <a routerLink="/realtime" routerLinkActive="active-link" class="nav-link live-indicator">
-          <span class="pulse-dot"></span> Eventos en Vivo
-          <span class="info-icon" data-tooltip="Telemetría MQTT y evaluación de brechas en tiempo real.">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-          </span>
-        </a>
-        <a routerLink="/audits" routerLinkActive="active-link" class="nav-link">
-          Historial
-          <span class="info-icon" data-tooltip="Registro de resultados y exportación de reportes de auditoría.">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-          </span>
-        </a>
-      </nav>
+      @if (authFacade.isAuthenticated()) {
+        <nav class="app-nav">
+          <a routerLink="/dashboard" routerLinkActive="active-link" class="nav-link">
+            Dashboard
+            <span class="info-icon" data-tooltip="Panel general con métricas y estado global de la red.">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            </span>
+          </a>
+          <a routerLink="/topology" routerLinkActive="active-link" class="nav-link">
+            Topología Lógica
+            <span class="info-icon" data-tooltip="Mapa interactivo de segmentos y rutas del laboratorio.">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            </span>
+          </a>
+          <a routerLink="/nodes" routerLinkActive="active-link" class="nav-link">
+            Nodos ESP32
+            <span class="info-icon" data-tooltip="Gestión y estado del hardware físico desplegado.">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            </span>
+          </a>
+          <a routerLink="/test-cases" routerLinkActive="active-link" class="nav-link">
+            Casos de Prueba
+            <span class="info-icon" data-tooltip="Configuración y disparo de ataques simulados (Zero Trust).">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            </span>
+          </a>
+          <a routerLink="/realtime" routerLinkActive="active-link" class="nav-link live-indicator">
+            <span class="pulse-dot"></span> Eventos en Vivo
+            <span class="info-icon" data-tooltip="Telemetría MQTT y evaluación de brechas en tiempo real.">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            </span>
+          </a>
+          <a routerLink="/audits" routerLinkActive="active-link" class="nav-link">
+            Historial
+            <span class="info-icon" data-tooltip="Registro de resultados y exportación de reportes de auditoría.">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            </span>
+          </a>
+        </nav>
+
+        <div class="user-session flex items-center gap-3">
+          <div class="operator-tag flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300">
+            <span class="text-sm">👤</span>
+            <span class="font-mono font-bold text-white">{{ authFacade.currentUser()?.username }}</span>
+          </div>
+          <button
+            type="button"
+            (click)="authFacade.logout()"
+            class="logout-button px-3 py-1 text-xs font-semibold rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition-colors"
+            data-testid="logout-btn"
+          >
+            Cerrar Sesión
+          </button>
+        </div>
+      } @else {
+        <div class="auth-action">
+          <a
+            routerLink="/login"
+            class="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded shadow transition-colors"
+          >
+            Iniciar Sesión
+          </a>
+        </div>
+      }
     </div>
   </header>
 
