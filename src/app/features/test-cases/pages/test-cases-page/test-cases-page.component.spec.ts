@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NodesFacade } from '../../../nodes/facades/nodes.facade';
 import { Esp32Node } from '../../../nodes/models/node.model';
@@ -54,6 +55,8 @@ describe('TestCasesPageComponent', () => {
   let mockNodesFacade: {
     loadNodes: ReturnType<typeof vi.fn>;
     nodes: ReturnType<typeof signal<Esp32Node[]>>;
+    isLoading: ReturnType<typeof signal<boolean>>;
+    error: ReturnType<typeof signal<string | null>>;
   };
 
   beforeEach(async () => {
@@ -72,11 +75,14 @@ describe('TestCasesPageComponent', () => {
     mockNodesFacade = {
       loadNodes: vi.fn(),
       nodes: signal(mockNodes),
+      isLoading: signal(false),
+      error: signal(null),
     };
 
     await TestBed.configureTestingModule({
       imports: [TestCasesPageComponent],
       providers: [
+        provideRouter([]),
         { provide: TestCasesFacade, useValue: mockTestCasesFacade },
         { provide: NodesFacade, useValue: mockNodesFacade },
       ],
@@ -94,9 +100,9 @@ describe('TestCasesPageComponent', () => {
 
   it('should render page title and case count', () => {
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Definición de Casos de Prueba');
-    expect(el.textContent).toContain('Casos Registrados');
-    expect(el.textContent).toContain('(1)');
+    expect(el.textContent).toContain('Casos de prueba');
+    expect(el.textContent).toContain('Casos registrados');
+    expect(el.textContent).toContain('1 casos');
   });
 
   it('should delegate formSubmit to facade.createTestCase', () => {
@@ -128,5 +134,31 @@ describe('TestCasesPageComponent', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Error de validación');
+  });
+
+  it('disables refresh while either nodes or cases are loading', () => {
+    mockNodesFacade.isLoading.set(true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('.refresh-button') as HTMLButtonElement).disabled).toBe(true);
+    mockNodesFacade.isLoading.set(false);
+    mockTestCasesFacade.isLoading.set(true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('.refresh-button') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('shows node loading errors with a dedicated retry', () => {
+    mockNodesFacade.error.set('Sin conexión');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('No se pudieron cargar los nodos: Sin conexión');
+    const button = fixture.nativeElement.querySelector('.retry-button') as HTMLButtonElement;
+    mockNodesFacade.loadNodes.mockClear();
+    button.click();
+    expect(mockNodesFacade.loadNodes).toHaveBeenCalledOnce();
+  });
+
+  it('consumes submission errors already displayed by the facade', () => {
+    mockTestCasesFacade.createTestCase.mockReturnValue(throwError(() => new Error('Error de validación')));
+    component.onFormSubmit({ auditId: 'audit-01', sourceNodeId: 'esp32-01', targetId: 'db-server', protocol: 'TCP', port: 5432, vector: 'CONNECTIVITY', expectedResult: 'BLOCKED' });
+    expect(mockTestCasesFacade.createTestCase).toHaveBeenCalledOnce();
   });
 });

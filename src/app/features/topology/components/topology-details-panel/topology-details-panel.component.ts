@@ -30,6 +30,7 @@ import { TopologyNode } from '../../models/topology.model';
             (click)="close.emit()"
             class="text-slate-400 hover:text-slate-600 text-lg leading-none p-1"
             title="Cerrar panel"
+            aria-label="Cerrar panel de detalles"
           >
             &times;
           </button>

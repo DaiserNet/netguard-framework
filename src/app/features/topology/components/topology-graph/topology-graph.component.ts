@@ -21,7 +21,7 @@ import {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="graph-container relative w-full h-full bg-slate-50 rounded-lg overflow-hidden border border-slate-200">
+    <div class="graph-container relative w-full h-full bg-slate-50 rounded-lg overflow-hidden border border-slate-200" [class.dark-graph]="darkMode()">
       <div #cyContainer class="cy-canvas w-full h-full"></div>
 
       <!-- Canvas Quick Controls -->
@@ -39,6 +39,7 @@ import {
           (click)="zoomIn()"
           class="w-6 h-6 flex items-center justify-center text-xs font-bold text-slate-700 hover:bg-slate-100 rounded transition-colors"
           title="Acercar"
+          aria-label="Acercar mapa"
         >
           +
         </button>
@@ -47,6 +48,7 @@ import {
           (click)="zoomOut()"
           class="w-6 h-6 flex items-center justify-center text-xs font-bold text-slate-700 hover:bg-slate-100 rounded transition-colors"
           title="Alejar"
+          aria-label="Alejar mapa"
         >
           -
         </button>
@@ -70,6 +72,11 @@ import {
         height: 100%;
         min-height: 520px;
       }
+      .graph-container.dark-graph { min-height: 0; background: #192a3d; border-color: #2a3b50; border-radius: 8px; }
+      .dark-graph .cy-canvas { min-height: 0; }
+      .dark-graph .absolute { background: #111e30; border-color: #2a3b50; }
+      .dark-graph button { color: #a7b7ca; background: transparent; border: none; border-radius: 4px; min-width: 32px; min-height: 32px; cursor: pointer; }
+      .dark-graph button:hover { color: #67ddeb; }
       .relative {
         position: relative;
       }
@@ -157,6 +164,7 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
   readonly edges = input.required<TopologyEdge[]>();
   readonly selectedElementId = input<string | null>(null);
   readonly auditPath = input<AuditPath | null>(null);
+  readonly darkMode = input(false);
 
   readonly elementSelected = output<string | null>();
 
@@ -250,9 +258,9 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
             'text-valign': 'top',
             'text-halign': 'center',
             'text-margin-y': -8,
-            'color': '#334155',
-            'background-color': '#f8fafc',
-            'border-color': '#cbd5e1',
+            'color': this.darkMode() ? '#a7b7ca' : '#334155',
+            'background-color': this.darkMode() ? '#192a3d' : '#f8fafc',
+            'border-color': this.darkMode() ? '#415a73' : '#cbd5e1',
             'border-width': 2,
             'border-style': 'dashed',
             'shape': 'round-rectangle',
@@ -270,9 +278,9 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
             'text-valign': 'bottom',
             'text-halign': 'center',
             'text-margin-y': 4,
-            'color': '#1e293b',
-            'background-color': '#6366f1',
-            'border-color': '#4338ca',
+            'color': this.darkMode() ? '#eaf1f8' : '#1e293b',
+            'background-color': this.darkMode() ? '#3b839b' : '#6366f1',
+            'border-color': this.darkMode() ? '#67ddeb' : '#4338ca',
             'border-width': 2,
             'shape': 'round-rectangle',
             'width': 36,
@@ -289,7 +297,7 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
             'text-valign': 'bottom',
             'text-halign': 'center',
             'text-margin-y': 4,
-            'color': '#0f172a',
+            'color': this.darkMode() ? '#eaf1f8' : '#0f172a',
             'shape': 'ellipse',
             'width': 34,
             'height': 34,
@@ -301,7 +309,7 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
           selector: 'node[kind = "ESP32"][status = "ACTIVE"]',
           style: {
             'background-color': '#10b981',
-            'border-color': '#059669',
+            'border-color': this.darkMode() ? '#67ddeb' : '#059669',
           },
         },
         {
@@ -316,7 +324,7 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
           selector: 'node[kind = "ESP32"][status = "INACTIVE"]',
           style: {
             'background-color': '#94a3b8',
-            'border-color': '#64748b',
+            'border-color': this.darkMode() ? '#a7b7ca' : '#64748b',
           },
         },
         {
@@ -338,16 +346,16 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
             'label': 'data(relation)',
             'font-size': '9px',
             'text-background-opacity': 0.8,
-            'text-background-color': '#ffffff',
+            'text-background-color': this.darkMode() ? '#192a3d' : '#ffffff',
             'text-background-padding': '2px',
-            'color': '#64748b',
+            'color': this.darkMode() ? '#a7b7ca' : '#64748b',
           },
         },
         // Selection State
         {
           selector: ':selected',
           style: {
-            'border-color': '#2563eb',
+            'border-color': this.darkMode() ? '#67ddeb' : '#2563eb',
             'border-width': 4,
           },
         },
@@ -355,7 +363,7 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
         {
           selector: '.highlight-origin',
           style: {
-            'border-color': '#059669',
+            'border-color': this.darkMode() ? '#67ddeb' : '#059669',
             'border-width': 4,
             'border-style': 'solid',
           },
@@ -363,7 +371,7 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
         {
           selector: '.highlight-target',
           style: {
-            'border-color': '#4f46e5',
+            'border-color': this.darkMode() ? '#67ddeb' : '#4f46e5',
             'border-width': 4,
             'border-style': 'solid',
           },
@@ -372,8 +380,8 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
           selector: '.highlight-path-edge',
           style: {
             'width': 4,
-            'line-color': '#f59e0b',
-            'target-arrow-color': '#f59e0b',
+            'line-color': this.darkMode() ? '#67ddeb' : '#f59e0b',
+            'target-arrow-color': this.darkMode() ? '#67ddeb' : '#f59e0b',
           },
         },
       ],

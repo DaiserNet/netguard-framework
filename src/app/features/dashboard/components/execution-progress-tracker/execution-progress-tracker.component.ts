@@ -9,9 +9,9 @@ import { ExecutionStatus, ExecutionTimelineStep } from '../../models/execution.m
     <div class="progress-tracker bg-white p-5 rounded-lg border border-slate-200 shadow-sm">
       <div class="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
         <div>
-          <h3 class="text-sm font-bold text-slate-900">Ciclo de Ejecución en Tiempo Real</h3>
+          <h3 class="text-sm font-bold text-slate-900">Seguimiento de ejecución</h3>
           <p class="text-[11px] text-slate-500">
-            Supervisión del despacho REST &rarr; MQTT y telemetría de respuesta
+            Consulta el avance de la prueba y la respuesta del nodo.
           </p>
         </div>
 
@@ -23,7 +23,7 @@ import { ExecutionStatus, ExecutionTimelineStep } from '../../models/execution.m
             Estado: {{ status }}
           </span>
         } @else {
-          <span class="text-xs text-slate-400 italic">En espera de orden...</span>
+          <span class="text-xs text-slate-400 italic">Sin ejecución en curso</span>
         }
       </div>
 

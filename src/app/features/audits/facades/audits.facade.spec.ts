@@ -66,6 +66,15 @@ describe('AuditsFacade', () => {
     expect(facade.hasActiveFilters()).toBe(false);
   });
 
+  it('removes cleared fields when filters are applied again', () => {
+    facade.setFilters({ nodeId: 'esp32-01', from: '2026-09-06T12:00:00Z', to: '2026-09-07T12:00:00Z' });
+    facade.setFilters({ nodeId: '', from: '', to: '', evaluation: 'ALL' });
+    expect(facade.hasActiveFilters()).toBe(false);
+    expect(mockApiService.getAuditHistory).toHaveBeenLastCalledWith({
+      page: 1, pageSize: 20, nodeId: undefined, from: undefined, to: undefined, evaluation: undefined,
+    });
+  });
+
   it('should load history and update signals', () => {
     facade.loadHistory();
 

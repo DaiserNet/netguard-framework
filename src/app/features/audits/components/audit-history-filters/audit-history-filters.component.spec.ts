@@ -62,4 +62,30 @@ describe('AuditHistoryFiltersComponent', () => {
     component.onPageSizeChange(50);
     expect(newSize).toBe(50);
   });
+
+  it('emits empty strings to remove previously applied node and date filters', () => {
+    const changes: unknown[] = [];
+    component.filtersChanged.subscribe((value) => changes.push(value));
+    component.applyFilters();
+    expect(changes).toEqual([{ nodeId: '', evaluation: 'ALL', from: '', to: '' }]);
+  });
+
+  it('rejects a reversed date range without sending filters', () => {
+    let emitted = false;
+    component.filtersChanged.subscribe(() => emitted = true);
+    component.from = '2026-09-07T12:00';
+    component.to = '2026-09-06T12:00';
+    component.applyFilters();
+    expect(emitted).toBe(false);
+    expect(component.validationError).toContain('fecha de inicio');
+    component.onReset();
+    expect(component.validationError).toBe('');
+  });
+
+  it('restores saved UTC dates into the local date controls without changing the instant', () => {
+    fixture.componentRef.setInput('initialFrom', '2026-09-06T10:00:00.000Z');
+    component.ngOnInit();
+    expect(component.from).toMatch(/^2026-09-06T\d{2}:00$/);
+    expect(new Date(component.from).toISOString()).toBe('2026-09-06T10:00:00.000Z');
+  });
 });

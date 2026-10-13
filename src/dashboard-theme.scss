@@ -1,0 +1,71 @@
+// Shared palette for the feature pages using the dark design.
+.netguard-app:has(app-dashboard-page, app-topology-page, app-nodes-page, app-test-cases-page, app-realtime-page, app-audits-page) {
+  --ng-bg: #0b1423;
+  --ng-surface: #111e30;
+  --ng-soft: #192a3d;
+  --ng-text: #eaf1f8;
+  --ng-muted: #a7b7ca;
+  --ng-line: #2a3b50;
+  --ng-accent: #67ddeb;
+  --ng-warning: #f2b66d;
+  --ng-danger: #fda4af;
+  color-scheme: dark;
+  color: var(--ng-text);
+  background: var(--ng-bg);
+  .app-main { max-width: 1440px; padding: 32px 40px; }
+  .app-footer { background: var(--ng-bg); border-color: var(--ng-line); color: var(--ng-muted); }
+  :is(button, a, select, input, [role='button']):focus-visible { outline: 2px solid var(--ng-accent); outline-offset: 4px; }
+  @media (max-width: 800px) { .app-main { padding: 24px 20px; } }
+  @media (max-width: 480px) { .app-main { padding: 24px 16px; } }
+}
+
+app-dashboard-page .dashboard-page {
+  app-order-test-panel, app-execution-progress-tracker, app-node-card { display: block; min-width: 0; }
+  h2, h3, p { margin-top: 0; }
+  :is(.bg-white, .node-card, .order-test-panel, .progress-tracker, .realtime-feed) { background: var(--ng-surface); color: var(--ng-text); border-color: var(--ng-line); box-shadow: none; }
+  :is(.bg-slate-50, .bg-slate-100, .bg-slate-200) { background: var(--ng-soft); }
+  :is(.border-slate-100, .border-slate-200, .border-slate-300) { border-color: var(--ng-line); }
+  :is(.text-slate-900, .text-slate-800, .text-slate-700) { color: var(--ng-text); }
+  :is(.text-slate-600, .text-slate-500, .text-slate-400) { color: var(--ng-muted); }
+  :is(.text-amber-600, .text-amber-800) { color: var(--ng-warning); }
+  :is(.text-red-700, .text-red-800) { color: var(--ng-danger); }
+  :is(.bg-red-50, .bg-red-100) { background: #3c2434; }
+  :is(.bg-blue-100, .bg-emerald-50, .bg-emerald-100, .bg-green-100) { background: #1f3c4b; }
+  :is(.text-blue-800, .text-green-800, .text-emerald-800) { color: var(--ng-accent); }
+  :is(.order-test-panel, .progress-tracker, .realtime-feed) { padding: 24px; border-radius: 10px; }
+  :is(.order-test-panel h2, .progress-tracker h3, .feed-title) { font-size: 18px; font-weight: 600; color: var(--ng-text); }
+  .node-card { padding: 14px; border-radius: 7px; }
+  .node-card:hover, .node-card.selected { border-color: var(--ng-accent); background: var(--ng-soft); box-shadow: none; transform: none; }
+  .node-card h3 { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+  .node-card p { margin: 5px 0 0; }
+  .node-card .font-mono { font-family: inherit; }
+  .node-card .text-xs { font-size: 11px; }
+  .node-card .block { display: block; margin-bottom: 4px; }
+  .node-card .grid > div { min-width: 0; overflow-wrap: anywhere; }
+  .node-card [data-status] { border-radius: 5px; font-size: 10px; padding: 4px 8px; }
+  .node-card .badge-inactive { background: #372e26; color: var(--ng-warning); border-color: #644d37; }
+  .node-card :is(.badge-active, .badge-executing) { background: #1f3c4b; color: var(--ng-accent); border-color: #326171; }
+  .node-card .badge-error { color: var(--ng-danger); background: #3c2434; border-color: #713745; }
+  .order-test-panel .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .order-test-panel .text-xs { font-size: 13px; }
+  .order-test-panel select { padding: 12px; font-family: inherit; background: var(--ng-soft); color: var(--ng-text); border-color: var(--ng-line); width: 100%; box-sizing: border-box; }
+  .order-test-panel select:disabled { opacity: .65; }
+  .order-test-panel label { font-size: 12px; margin-bottom: 8px; }
+  .order-test-panel button { background: var(--ng-accent); color: #0b2736; padding: 12px 18px; border: 1px solid transparent; border-radius: 7px; box-shadow: none; }
+  .order-test-panel button:hover:not(:disabled) { background: #96eaf3; }
+  .order-test-panel button:disabled { color: var(--ng-muted); background: var(--ng-soft); border-color: var(--ng-line); opacity: 1; }
+  .progress-tracker > .flex { flex-direction: column; align-items: start; border: none; gap: 12px; margin-bottom: 16px; padding: 0; }
+  .progress-tracker > .flex p { font-size: 12px; line-height: 1.5; margin: 8px 0 0; }
+  .progress-tracker > .grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .progress-tracker .step-item { border: none; background: transparent; padding: 4px 0; color: var(--ng-muted); }
+  .progress-tracker .step-item > p { margin: 5px 0 0 28px; font-size: 11px; line-height: 1.5; }
+  .progress-tracker .step-item > span { margin-left: 28px; }
+  .progress-tracker .badge-pending { background: var(--ng-soft); color: var(--ng-muted); }
+  .progress-tracker :is(.badge-current, .badge-completed) { background: #1f3c4b; color: var(--ng-accent); }
+  .progress-tracker .step-current { color: var(--ng-accent); }
+  .progress-tracker .step-failed { color: var(--ng-danger); }
+  .progress-tracker .badge-failed { color: var(--ng-danger); background: #3c2434; }
+  @media (max-width: 640px) { .order-test-panel .grid { grid-template-columns: minmax(0, 1fr); } :is(.order-test-panel, .progress-tracker, .realtime-feed) { padding: 18px; } .order-test-panel > .flex:last-child { flex-direction: column; align-items: stretch; gap: 16px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+}
+

@@ -1,0 +1,49 @@
+
+    <div class="test-case-card">
+      <!-- Top Badges -->
+      <div class="card-header-row">
+        <span class="badge font-mono" [class]="vectorBadgeClass(testCase().vector)">
+          {{ testCase().vector }}
+        </span>
+
+        <span class="badge-pill font-bold" [class]="expectedBadgeClass(testCase().expectedResult)">
+          Esperado: {{ testCase().expectedResult }}
+        </span>
+      </div>
+
+      <!-- Route Flow: Source -> Target -->
+      <div class="route-box">
+        <div class="route-col">
+          <span class="route-label">ORIGEN</span>
+          <span class="route-val font-mono">{{ testCase().sourceNodeId }}</span>
+        </div>
+
+        <div class="route-arrow" aria-hidden="true">&rarr;</div>
+
+        <div class="route-col text-right">
+          <span class="route-label">OBJETIVO</span>
+          <span class="route-val font-mono">{{ testCase().targetId }}</span>
+        </div>
+      </div>
+
+      <!-- Protocol & Port Details -->
+      <div class="details-row">
+        <div class="protocol-wrap">
+          <span class="label-dim">Protocolo:</span>
+          <span class="font-mono uppercase font-bold text-slate-700">{{ testCase().protocol }}</span>
+          @if (testCase().port) {
+            <span class="font-mono text-slate-500">:{{ testCase().port }}</span>
+          }
+        </div>
+
+        <div class="id-tag font-mono" [title]="testCase().id">
+          ID: {{ testCase().id.slice(0, 8) }}...
+        </div>
+      </div>
+
+      <!-- Footer: Audit ID & Timestamp -->
+      <div class="card-footer-row">
+        <span>Auditoría: <strong class="text-slate-700 font-mono">{{ testCase().auditId }}</strong></span>
+        <span>{{ testCase().createdAt | timeAgo }}</span>
+      </div>
+    </div>

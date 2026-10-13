@@ -18,6 +18,7 @@ export class RealtimeEventsFacade implements OnDestroy {
 
   // State Signals
   private readonly recordsState = signal<RealtimeAuditRecord[]>([]);
+  readonly filterSearch = signal<string>('');
   readonly filterAuditId = signal<string>('');
   readonly filterNodeId = signal<string>('');
   readonly filterEvaluation = signal<'ALL' | EvaluationResult>('ALL');
@@ -44,6 +45,7 @@ export class RealtimeEventsFacade implements OnDestroy {
   // Filtered Events
   readonly filteredRecords = computed(() => {
     const all = this.recordsState();
+    const searchTerm = this.filterSearch().toLowerCase().trim();
     const auditTerm = this.filterAuditId().toLowerCase().trim();
     const nodeTerm = this.filterNodeId().toLowerCase().trim();
     const evalFilter = this.filterEvaluation();
@@ -56,6 +58,10 @@ export class RealtimeEventsFacade implements OnDestroy {
     else if (timeRange === '24h') maxAgeMs = 24 * 60 * 60 * 1000;
 
     return all.filter((record) => {
+      if (searchTerm && ![record.auditId, record.nodeId, record.sourceNodeId]
+        .some((value) => value.toLowerCase().includes(searchTerm))) {
+        return false;
+      }
       // Audit filter
       if (auditTerm && !record.auditId.toLowerCase().includes(auditTerm)) {
         return false;
@@ -166,6 +172,10 @@ export class RealtimeEventsFacade implements OnDestroy {
     this.filterAuditId.set(auditId);
   }
 
+  setSearchFilter(term: string): void {
+    this.filterSearch.set(term);
+  }
+
   setNodeFilter(nodeId: string): void {
     this.filterNodeId.set(nodeId);
   }
@@ -179,6 +189,7 @@ export class RealtimeEventsFacade implements OnDestroy {
   }
 
   clearFilters(): void {
+    this.filterSearch.set('');
     this.filterAuditId.set('');
     this.filterNodeId.set('');
     this.filterEvaluation.set('ALL');

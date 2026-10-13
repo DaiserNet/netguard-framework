@@ -1,0 +1,27 @@
+<div class="node-list-container" [attr.aria-busy]="isLoading()">
+  <div class="filters-toolbar">
+    <div class="search-field"><label for="nodes-search">Buscar nodos</label><input id="nodes-search" type="search" placeholder="Buscar por ID, IP o segmento…" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" /></div>
+    <div class="status-filters" role="group" aria-label="Filtrar nodos por estado">
+      @for (filter of filterOptions; track filter.value) {
+        <button type="button" (click)="selectedFilter.set(filter.value)" [class.active-filter]="selectedFilter() === filter.value" [attr.aria-pressed]="selectedFilter() === filter.value">{{ filter.label }}</button>
+      }
+    </div>
+  </div>
+  <div class="results-bar">
+    <span role="status">{{ isLoading() ? 'Actualizando inventario…' : filteredNodes().length + ' de ' + nodes().length + ' nodos' }}</span>
+    @if (hasFilters()) { <button type="button" (click)="resetFilters()">Restablecer filtros</button> }
+  </div>
+  @if (filteredNodes().length > 0) {
+    <div class="nodes-grid">
+      @for (node of filteredNodes(); track node.nodeId) { <app-node-card [node]="node" [isSelected]="selectedNodeId() === node.nodeId" (selectNode)="selectNode.emit($event)" /> }
+    </div>
+  } @else {
+    <div class="empty-state">
+      <app-icon name="cpu" />
+      @if (isLoading()) { <h3>Cargando nodos ESP32…</h3><p>Consultando el inventario del laboratorio.</p> }
+      @else if (loadFailed() && !nodes().length) { <h3>Inventario no disponible</h3><p>Reintenta la carga para consultar los nodos.</p> }
+      @else if (!nodes().length) { <h3>Aún no hay nodos registrados</h3><p>Los ESP32 aparecerán aquí cuando se registren en el laboratorio.</p> }
+      @else { <h3>Sin resultados</h3><p>No se encontraron nodos ESP32 con los criterios seleccionados.</p><button type="button" (click)="resetFilters()">Mostrar todos los nodos</button> }
+    </div>
+  }
+</div>

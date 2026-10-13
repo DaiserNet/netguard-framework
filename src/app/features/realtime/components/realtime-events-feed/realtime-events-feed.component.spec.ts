@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { EMPTY } from 'rxjs';
+import { WebSocketService } from '../../../../core/realtime/websocket.service';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { RealtimeAuditRecord } from '../../models/realtime-event.model';
 import { RealtimeEventsFacade } from '../../facades/realtime-events.facade';
@@ -8,6 +11,7 @@ describe('RealtimeEventsFeedComponent', () => {
   let component: RealtimeEventsFeedComponent;
   let fixture: ComponentFixture<RealtimeEventsFeedComponent>;
   let facade: RealtimeEventsFacade;
+  const connected = signal(true);
 
   const sampleRecords: RealtimeAuditRecord[] = [
     {
@@ -52,8 +56,10 @@ describe('RealtimeEventsFeedComponent', () => {
   ];
 
   beforeEach(async () => {
+    connected.set(true);
     await TestBed.configureTestingModule({
       imports: [RealtimeEventsFeedComponent],
+      providers: [{ provide: WebSocketService, useValue: { isConnected: connected, onEvent: () => EMPTY } }],
     }).compileComponents();
 
     facade = TestBed.inject(RealtimeEventsFacade);
@@ -67,7 +73,7 @@ describe('RealtimeEventsFeedComponent', () => {
 
   it('should render empty state when there are no events', () => {
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Esperando telemetría en tiempo real...');
+    expect(el.textContent).toContain('Esperando eventos');
 
     const totalEl = el.querySelector('[data-testid="total-count"]');
     expect(totalEl?.textContent?.trim()).toBe('0');
@@ -110,7 +116,7 @@ describe('RealtimeEventsFeedComponent', () => {
     facade.setEvaluationFilter('PASS');
     fixture.detectChanges();
 
-    expect(facade.filterAuditId()).toBe('audit-100');
+    expect(facade.filterSearch()).toBe('audit-100');
     expect(facade.filterEvaluation()).toBe('PASS');
 
     component.resetFilters();
@@ -119,5 +125,39 @@ describe('RealtimeEventsFeedComponent', () => {
     expect(facade.filterAuditId()).toBe('');
     expect(facade.filterEvaluation()).toBe('ALL');
     expect(component.searchQuery).toBe('');
+  });
+
+  it('searches audit or node independently and combines the search with evaluation', () => {
+    sampleRecords.forEach((r) => facade.addManualRecord(r));
+    component.onSearchChange(' AUDIT-100 ');
+    expect(facade.filteredRecords().map((r) => r.executionId)).toEqual(['exec-2', 'exec-1']);
+    component.onSearchChange('node-01');
+    expect(facade.filteredRecords().map((r) => r.executionId)).toEqual(['exec-3', 'exec-1']);
+    facade.setEvaluationFilter('PASS');
+    expect(facade.filteredRecords().map((r) => r.executionId)).toEqual(['exec-1']);
+  });
+
+  it('reports disconnection truthfully and retains captured events', () => {
+    connected.set(false);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Esperando conexión');
+    expect(el.textContent).not.toContain('Conexión activa');
+    facade.addManualRecord(sampleRecords[0]);
+    fixture.detectChanges();
+    expect(el.querySelectorAll('app-realtime-event-card')).toHaveLength(1);
+    expect(el.textContent).toContain('Intentando reconectar automáticamente');
+    connected.set(true);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('En vivo');
+    expect(el.querySelector('.connection-notice')).toBeNull();
+  });
+
+  it('reports the visible limit without hiding the matching event count', () => {
+    fixture.componentRef.setInput('maxDisplayItems', 2);
+    sampleRecords.forEach((r) => facade.addManualRecord(r));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('app-realtime-event-card')).toHaveLength(2);
+    expect(fixture.nativeElement.textContent).toContain('Mostrando 2 de 3 eventos coincidentes');
   });
 });

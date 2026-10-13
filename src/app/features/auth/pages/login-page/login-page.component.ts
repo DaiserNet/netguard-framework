@@ -11,104 +11,61 @@ import { LoginCardComponent } from '../../components/login-card/login-card.compo
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="login-page">
-      <!-- Background Ambient Grid Graphic -->
-      <div class="bg-grid-layer" aria-hidden="true"></div>
-
-      <!-- Radial Ambient Glow -->
-      <div class="ambient-glow" aria-hidden="true"></div>
-
-      <!-- Main Login Container -->
-      <main class="login-card-wrapper">
+      <section class="login-context" aria-labelledby="login-context-title">
+        <p class="eyebrow">Proyecto de tesina</p>
+        <h2 id="login-context-title">Auditoría<br /><span>de red.</span></h2>
+        <p class="context-description">Framework experimental para evaluar la segmentación de red mediante nodos ESP32 en un laboratorio air-gapped.</p>
+        <ul class="capabilities">
+          <li><span aria-hidden="true">01</span> Modelado de topología y segmentos</li>
+          <li><span aria-hidden="true">02</span> Pruebas de aislamiento y conectividad</li>
+          <li><span aria-hidden="true">03</span> Registro de resultados y evidencias</li>
+        </ul>
+        <p class="environment-label">Laboratorio air-gapped <span aria-hidden="true">/</span> Entorno experimental</p>
+      </section>
+      <section class="login-card-wrapper" aria-label="Acceso de operador">
         <app-login-card
           [isLoading]="authFacade.isLoading()"
           [error]="authFacade.error()"
           (login)="onLogin($event)"
         />
-      </main>
-
-      <!-- Footer Note -->
-      <footer class="login-footer">
-        <span class="footer-badge">
-          <span class="live-dot" aria-hidden="true"></span>
-          NetGuard-ESP &bull; Plataforma de Auditoría de Segmentación en Laboratorio Air-Gapped
-        </span>
-      </footer>
+      </section>
     </div>
   `,
-  styles: [
-    `
-      .login-page {
-        font-family: inherit;
-        min-height: 100vh;
-        background-color: #020617;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-        padding: 1.5rem;
-        position: relative;
-        overflow: hidden;
-      }
-
-      .bg-grid-layer {
-        position: absolute;
-        inset: 0;
-        background-size: 32px 32px;
-        background-image:
-          linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-          linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-        pointer-events: none;
-      }
-
-      .ambient-glow {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        width: 32rem;
-        height: 32rem;
-        background: radial-gradient(circle, rgba(37, 99, 235, 0.15) 0%, rgba(6, 182, 212, 0.04) 50%, transparent 70%);
-        border-radius: 50%;
-        filter: blur(48px);
-        pointer-events: none;
-      }
-
-      .login-card-wrapper {
-        position: relative;
-        z-index: 10;
-        width: 100%;
-        max-width: 28rem;
-        margin-top: auto;
-        margin-bottom: auto;
-        padding-top: 1rem;
-        padding-bottom: 1rem;
-      }
-
-      .login-footer {
-        position: relative;
-        z-index: 10;
-        text-align: center;
-        padding: 1rem 0;
-      }
-
-      .footer-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        font-size: 0.6875rem;
-        color: #64748b;
-        letter-spacing: 0.01em;
-      }
-
-      .live-dot {
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background-color: #10b981;
-        box-shadow: 0 0 6px #10b981;
-      }
-    `,
-  ],
+  styles: [`
+    :host { display: block; }
+    .login-page {
+      box-sizing: border-box;
+      min-height: calc(100dvh - 9rem);
+      max-width: 75rem;
+      margin: auto;
+      padding: 4rem 3rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 26.5rem);
+      align-items: center;
+      gap: clamp(3rem, 7vw, 7rem);
+      color: #f4f7fb;
+    }
+    .eyebrow { color: #67ddeb; font-size: .75rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; margin: 0 0 1.5rem; }
+    h2 { font-size: clamp(2.5rem, 4.6vw, 4rem); line-height: 1.08; font-weight: 600; letter-spacing: -.045em; margin: 0; }
+    h2 span { color: #b9d7e2; }
+    .context-description { font-size: 1.0625rem; line-height: 1.7; color: #a5b4c8; max-width: 28rem; margin: 1.5rem 0 2rem; }
+    .capabilities { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.125rem; }
+    .capabilities li { display: flex; align-items: center; gap: 1rem; font-size: .875rem; color: #c8d3e2; }
+    .capabilities span { font-family: monospace; font-size: .6875rem; color: #67ddeb; }
+    .environment-label { margin: 3rem 0 0; font-size: .75rem; line-height: 1.6; color: #a5b4c8; }
+    .environment-label span { margin: 0 .5rem; color: #67ddeb; }
+    .login-card-wrapper { min-width: 0; width: 100%; }
+    @media (max-width: 800px) {
+      .login-page { grid-template-columns: minmax(0, 26.5rem); justify-content: center; gap: 1.75rem; padding: 2.5rem 1.25rem; }
+      .login-context { text-align: center; }
+      .eyebrow { margin-bottom: .75rem; font-size: .6875rem; }
+      h2 { font-size: 2.25rem; }
+      h2 br { display: none; }
+      h2 span::before { content: ' '; }
+      .context-description, .capabilities, .environment-label { display: none; }
+    }
+    @media (max-width: 380px) { .login-page { padding: 2rem 1rem; } h2 { font-size: 2rem; } }
+  `],
 })
 export class LoginPageComponent implements OnInit {
   readonly authFacade = inject(AuthFacade);

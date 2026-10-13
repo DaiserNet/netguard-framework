@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { EMPTY, of } from 'rxjs';
+import { provideRouter } from '@angular/router';
+import { WebSocketService } from '../../../../core/realtime/websocket.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Esp32Node } from '../../../nodes/models/node.model';
 import { AuditPath, TopologyEdge, TopologyNode } from '../../../topology/models/topology.model';
@@ -90,7 +92,7 @@ describe('DashboardPageComponent', () => {
     dispatchSuccess: ReturnType<typeof signal<string | null>>;
     dispatchError: ReturnType<typeof signal<string | null>>;
     executionTimeline: ReturnType<typeof signal<ExecutionTimelineStep[]>>;
-    nodesFacade: { nodes: ReturnType<typeof signal<Esp32Node[]>> };
+    nodesFacade: { nodes: ReturnType<typeof signal<Esp32Node[]>>; isLoading: ReturnType<typeof signal<boolean>>; error: ReturnType<typeof signal<string | null>> };
   };
 
   let mockTopologyFacade: {
@@ -101,6 +103,8 @@ describe('DashboardPageComponent', () => {
     edges: ReturnType<typeof signal<TopologyEdge[]>>;
     selectedElementId: ReturnType<typeof signal<string | null>>;
     auditPath: ReturnType<typeof signal<AuditPath>>;
+    isLoading: ReturnType<typeof signal<boolean>>;
+    error: ReturnType<typeof signal<string | null>>;
   };
 
   beforeEach(async () => {
@@ -122,11 +126,13 @@ describe('DashboardPageComponent', () => {
       dispatchSuccess: signal(null),
       dispatchError: signal(null),
       executionTimeline: signal(mockTimeline),
-      nodesFacade: { nodes: signal([mockNode]) },
+      nodesFacade: { nodes: signal([mockNode]), isLoading: signal(false), error: signal(null) },
     };
 
     mockTopologyFacade = {
       loadTopology: vi.fn(),
+      isLoading: signal(false),
+      error: signal(null),
       setAuditPath: vi.fn(),
       selectElement: vi.fn(),
       nodes: signal([]),
@@ -143,6 +149,8 @@ describe('DashboardPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [DashboardPageComponent],
       providers: [
+        provideRouter([]),
+        { provide: WebSocketService, useValue: { isConnected: signal(false), onEvent: () => EMPTY } },
         { provide: DashboardFacade, useValue: mockDashboardFacade },
         { provide: TopologyFacade, useValue: mockTopologyFacade },
       ],
@@ -160,10 +168,10 @@ describe('DashboardPageComponent', () => {
 
   it('should render page title, topology container, and progress tracker', () => {
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Centro de Control de Auditoría');
-    expect(el.textContent).toContain('Topología Lógica del Escenario');
-    expect(el.textContent).toContain('Nodos Físicos ESP32');
-    expect(el.textContent).toContain('Ciclo de Ejecución en Tiempo Real');
+    expect(el.textContent).toContain('Centro de control');
+    expect(el.textContent).toContain('Topología de red');
+    expect(el.textContent).toContain('Nodos ESP32');
+    expect(el.textContent).toContain('Seguimiento de ejecución');
   });
 
   it('should trigger dispatchCurrentTest when onDispatch is invoked', () => {
@@ -173,6 +181,32 @@ describe('DashboardPageComponent', () => {
 
   it('should select node when onNodeCardSelected is invoked', () => {
     component.onNodeCardSelected('esp32-01');
+    expect(mockDashboardFacade.selectNode).toHaveBeenCalledWith('esp32-01');
+  });
+
+  it('shows an honest disconnected channel and no evaluation before telemetry arrives', () => {
+    const summary = fixture.nativeElement.querySelector('.operational-summary') as HTMLElement;
+    expect(summary.textContent).toContain('Reconectando');
+    expect(summary.textContent).toContain('Sin resultados');
+    expect(summary.textContent).not.toContain('Conforme');
+  });
+
+  it('disables refresh while node data is loading and displays the loading state', () => {
+    mockDashboardFacade.nodesFacade.isLoading.set(true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('.refresh-button') as HTMLButtonElement).disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Actualizando nodos');
+  });
+
+  it('clears the highlighted audit route when the test case selection is removed', () => {
+    mockDashboardFacade.selectedTestCase.set(null);
+    fixture.detectChanges();
+    expect(mockTopologyFacade.setAuditPath).toHaveBeenLastCalledWith(null, null);
+  });
+
+  it('updates map selection and selects the corresponding physical node', () => {
+    component.onTopologyElementSelected('ESP32:esp32-01');
+    expect(mockTopologyFacade.selectElement).toHaveBeenCalledWith('ESP32:esp32-01');
     expect(mockDashboardFacade.selectNode).toHaveBeenCalledWith('esp32-01');
   });
 });

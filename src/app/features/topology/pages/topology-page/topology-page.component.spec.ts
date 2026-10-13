@@ -110,8 +110,8 @@ describe('TopologyPageComponent', () => {
 
   it('should render page title and path selector', () => {
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Topología Lógica Auditada');
-    expect(el.textContent).toContain('Ruta de Auditoría:');
+    expect(el.textContent).toContain('Topología de red');
+    expect(el.textContent).toContain('Ruta de auditoría');
     expect(el.textContent).toContain('Origen:');
     expect(el.textContent).toContain('Destino:');
   });
@@ -127,8 +127,9 @@ describe('TopologyPageComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('esp32-01');
     expect(el.textContent).toContain('VLAN Users');
-    expect(el.textContent).toContain('db-server');
-    expect(el.textContent).toContain('Limpiar Ruta');
+    expect((el.querySelector('#topology-target') as HTMLSelectElement).value).toBe('db-server');
+    expect(el.textContent).toContain('Database Server');
+    expect(el.textContent).toContain('Limpiar ruta');
   });
 
   it('should display error message when facade.error is set', () => {
@@ -137,5 +138,43 @@ describe('TopologyPageComponent', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Fallo de conexión');
+  });
+
+  it('allows selecting an origin while keeping the current target', () => {
+    mockFacade.targetAssetId.set('db-server');
+    fixture.detectChanges();
+    const select = fixture.nativeElement.querySelector('#topology-origin') as HTMLSelectElement;
+    select.value = 'esp32-01';
+    select.dispatchEvent(new Event('change'));
+    expect(mockFacade.setAuditPath).toHaveBeenCalledWith('esp32-01', 'db-server');
+  });
+
+  it('allows selecting a target while keeping the current origin', () => {
+    mockFacade.originNodeId.set('esp32-01');
+    fixture.detectChanges();
+    const select = fixture.nativeElement.querySelector('#topology-target') as HTMLSelectElement;
+    select.value = 'db-server';
+    select.dispatchEvent(new Event('change'));
+    expect(mockFacade.setAuditPath).toHaveBeenCalledWith('esp32-01', 'db-server');
+  });
+
+  it('allows inspecting a network element without using the canvas', () => {
+    const select = fixture.nativeElement.querySelector('#topology-element') as HTMLSelectElement;
+    select.value = 'SEGMENT:vlan-users';
+    select.dispatchEvent(new Event('change'));
+    expect(mockFacade.selectElement).toHaveBeenCalledWith('SEGMENT:vlan-users');
+  });
+
+  it('disables selectors while loading and distinguishes empty topology from loading', () => {
+    mockFacade.nodes.set([]);
+    mockFacade.isLoading.set(true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect((el.querySelector('#topology-origin') as HTMLSelectElement).disabled).toBe(true);
+    expect(el.textContent).toContain('Actualizando el mapa');
+    expect(el.textContent).not.toContain('Aún no hay elementos');
+    mockFacade.isLoading.set(false);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Aún no hay elementos');
   });
 });

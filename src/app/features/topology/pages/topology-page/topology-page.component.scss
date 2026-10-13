@@ -1,0 +1,53 @@
+:host { display: block; }
+.topology-page { display: flex; flex-direction: column; gap: 24px; }
+h1, h2, h3, p { margin: 0; }
+.page-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.eyebrow { font-size: 11px; font-weight: 500; text-transform: uppercase; color: var(--ng-muted); margin-bottom: 12px; }
+h1 { font-size: clamp(24px, 3vw, 30px); font-weight: 600; letter-spacing: -.025em; }
+.page-description { margin-top: 8px; color: var(--ng-muted); font-size: 14px; line-height: 1.6; }
+button, select { font: inherit; font-size: 13px; }
+button { cursor: pointer; }
+.refresh-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; padding: 12px 16px; border: 1px solid var(--ng-line); border-radius: 8px; background: var(--ng-surface); color: var(--ng-text); }
+.refresh-button:hover { border-color: var(--ng-accent); }
+.refresh-button:disabled { opacity: .6; cursor: wait; }
+.spinning { animation: spin 1s linear infinite; }
+.panel { background: var(--ng-surface); border: 1px solid var(--ng-line); border-radius: 10px; padding: 24px; min-width: 0; }
+.panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; }
+.panel-heading h2 { font-size: 18px; font-weight: 600; }
+.panel-heading p { font-size: 12px; color: var(--ng-muted); margin-top: 8px; line-height: 1.5; }
+.text-button { border: none; background: transparent; color: var(--ng-accent); padding: 8px 0; flex-shrink: 0; }
+.text-button:hover { text-decoration: underline; }
+.route-fields { display: grid; grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr); align-items: center; gap: 16px; }
+.route-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+label { display: block; font-size: 12px; font-weight: 500; margin-bottom: 8px; }
+.route-field label { margin: 0; }
+select { width: 100%; min-width: 0; box-sizing: border-box; background: var(--ng-soft); color: var(--ng-text); border: 1px solid var(--ng-line); border-radius: 7px; padding: 12px; text-overflow: ellipsis; }
+select:disabled { opacity: .6; }
+.route-field small { color: var(--ng-muted); font-size: 11px; overflow-wrap: anywhere; }
+.route-arrow { color: var(--ng-accent); font-size: 24px; text-align: center; }
+.workspace-grid { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(320px, 1fr); align-items: start; gap: 24px; }
+.graph-canvas-container { position: relative; height: 520px; }
+.status-chip { padding: 6px 10px; border-radius: 5px; background: var(--ng-soft); color: var(--ng-muted); font-size: 12px; white-space: nowrap; }
+.map-state { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: var(--ng-soft); color: var(--ng-muted); border-radius: 8px; padding: 24px; text-align: center; font-size: 13px; }
+.map-state h3 { color: var(--ng-text); font-size: 16px; }
+.map-state p { max-width: 340px; line-height: 1.6; }
+app-topology-legend { display: block; margin-top: 18px; }
+app-topology-details-panel { display: block; margin-top: 20px; }
+.inspection-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 32px 4px; color: var(--ng-muted); }
+.inspection-empty app-icon { color: var(--ng-accent); padding: 12px; background: #1f3c4b; border-radius: 10px; }
+.inspection-empty h3 { color: var(--ng-text); font-size: 15px; font-weight: 600; }
+.inspection-empty p, .inspection-note { color: var(--ng-muted); font-size: 12px; line-height: 1.6; }
+.inspection-note { border-top: 1px solid var(--ng-line); padding-top: 16px; margin-top: 20px; }
+.error-notice { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; border: 1px solid #713745; background: #3c2434; color: var(--ng-danger); border-radius: 8px; font-size: 13px; }
+.error-notice button { color: inherit; background: none; border: none; text-decoration: underline; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 1050px) { .workspace-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .page-heading { align-items: start; flex-direction: column; gap: 16px; }
+  .panel { padding: 18px; }
+  .panel-heading { flex-wrap: wrap; }
+  .route-fields { grid-template-columns: minmax(0, 1fr); }
+  .route-arrow { display: none; }
+  .graph-canvas-container { height: 380px; }
+}
+@media (prefers-reduced-motion: reduce) { .spinning { animation: none; } }

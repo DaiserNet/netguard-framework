@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { EvaluationResult, RealtimeTimeRange } from '../../models/realtime-event.model';
+import { WebSocketService } from '../../../../core/realtime/websocket.service';
 import { RealtimeEventsFacade } from '../../facades/realtime-events.facade';
 import { RealtimeEventCardComponent } from '../realtime-event-card/realtime-event-card.component';
 
@@ -10,7 +10,7 @@ import { RealtimeEventCardComponent } from '../realtime-event-card/realtime-even
   imports: [FormsModule, RealtimeEventCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="realtime-feed">
+    <div class="realtime-feed" [class.disconnected]="!isConnected()">
       <!-- Feed Header with Live Pulse -->
       <div class="feed-header">
         <div class="header-info">
@@ -19,11 +19,11 @@ import { RealtimeEventCardComponent } from '../realtime-event-card/realtime-even
               <span class="pulse-ring"></span>
               <span class="pulse-core"></span>
             </div>
-            <h2 class="feed-title">Eventos de Auditoría en Tiempo Real</h2>
-            <span class="socket-badge font-mono">/ws</span>
+            <h2 class="feed-title">Registro de la sesión</h2>
+            <span class="socket-badge" role="status">{{ isConnected() ? 'En vivo' : 'Reconectando' }}</span>
           </div>
           <p class="feed-subtitle">
-            Transmisión en vivo vía WebSocket (/ws) desde nodos ESP32 y motor de evaluación
+            Sigue las ejecuciones y sus resultados a medida que llegan desde los nodos ESP32.
           </p>
         </div>
 
@@ -33,12 +33,12 @@ import { RealtimeEventCardComponent } from '../realtime-event-card/realtime-even
               type="button"
               (click)="facade.clearRecords()"
               class="btn-clear"
-              title="Limpiar registro actual de eventos"
+              title="Borrar los eventos capturados en esta sesión"
             >
               <svg class="action-icon" viewBox="0 0 20 20" fill="currentColor">
                 <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
               </svg>
-              <span>Limpiar Registro</span>
+              <span>Limpiar sesión</span>
             </button>
           }
         </div>
@@ -49,7 +49,7 @@ import { RealtimeEventCardComponent } from '../realtime-event-card/realtime-even
         <!-- Total -->
         <div class="kpi-card card-total">
           <div class="kpi-header">
-            <span class="kpi-title">Total Eventos</span>
+            <span class="kpi-title">Eventos recibidos</span>
             <div class="kpi-icon-wrap total-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
@@ -99,7 +99,7 @@ import { RealtimeEventCardComponent } from '../realtime-event-card/realtime-even
             <span class="kpi-value font-mono" data-testid="fail-count">
               {{ facade.failCount() }}
             </span>
-            <span class="kpi-hint">Contención violada</span>
+            <span class="kpi-hint">Políticas incumplidas</span>
           </div>
         </div>
 
@@ -119,7 +119,7 @@ import { RealtimeEventCardComponent } from '../realtime-event-card/realtime-even
             <span class="kpi-value font-mono" data-testid="error-count">
               {{ facade.errorCount() }}
             </span>
-            <span class="kpi-hint">Fallo en prueba/nodo</span>
+            <span class="kpi-hint">Pruebas con error</span>
           </div>
         </div>
       </div>
@@ -135,12 +135,12 @@ import { RealtimeEventCardComponent } from '../realtime-event-card/realtime-even
             type="text"
             [ngModel]="searchQuery"
             (ngModelChange)="onSearchChange($event)"
-            placeholder="Filtrar por ID de Auditoría o Nodo..."
+            placeholder="Buscar auditoría o nodo..." aria-label="Buscar por auditoría o nodo"
             class="search-input font-mono"
             data-testid="search-input"
           />
           @if (searchQuery) {
-            <button type="button" (click)="onSearchChange('')" class="clear-search-btn" title="Limpiar búsqueda">
+            <button type="button" (click)="onSearchChange('')" class="clear-search-btn" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">
               &times;
             </button>
           }
@@ -151,10 +151,10 @@ import { RealtimeEventCardComponent } from '../realtime-event-card/realtime-even
           <!-- Evaluation Filter Buttons -->
           <div class="filter-group">
             <span class="filter-label">Resultado:</span>
-            <div class="pills-container">
+            <div class="pills-container" role="group" aria-label="Filtrar por resultado">
               <button
                 type="button"
-                (click)="facade.setEvaluationFilter('ALL')"
+                (click)="facade.setEvaluationFilter('ALL')" [attr.aria-pressed]="facade.filterEvaluation() === 'ALL'"
                 [class.active-filter]="facade.filterEvaluation() === 'ALL'"
                 class="filter-pill"
               >
@@ -162,7 +162,7 @@ import { RealtimeEventCardComponent } from '../realtime-event-card/realtime-even
               </button>
               <button
                 type="button"
-                (click)="facade.setEvaluationFilter('PASS')"
+                (click)="facade.setEvaluationFilter('PASS')" [attr.aria-pressed]="facade.filterEvaluation() === 'PASS'"
                 [class.active-pass]="facade.filterEvaluation() === 'PASS'"
                 class="filter-pill"
               >
@@ -170,7 +170,7 @@ import { RealtimeEventCardComponent } from '../realtime-event-card/realtime-even
               </button>
               <button
                 type="button"
-                (click)="facade.setEvaluationFilter('FAIL')"
+                (click)="facade.setEvaluationFilter('FAIL')" [attr.aria-pressed]="facade.filterEvaluation() === 'FAIL'"
                 [class.active-fail]="facade.filterEvaluation() === 'FAIL'"
                 class="filter-pill"
               >
@@ -178,7 +178,7 @@ import { RealtimeEventCardComponent } from '../realtime-event-card/realtime-even
               </button>
               <button
                 type="button"
-                (click)="facade.setEvaluationFilter('ERROR')"
+                (click)="facade.setEvaluationFilter('ERROR')" [attr.aria-pressed]="facade.filterEvaluation() === 'ERROR'"
                 [class.active-error]="facade.filterEvaluation() === 'ERROR'"
                 class="filter-pill"
               >
@@ -197,7 +197,7 @@ import { RealtimeEventCardComponent } from '../realtime-event-card/realtime-even
               [ngModel]="facade.filterTimeRange()"
               (ngModelChange)="facade.setTimeRangeFilter($event)"
               class="time-select"
-              data-testid="timerange-select"
+              data-testid="timerange-select" aria-label="Rango de tiempo"
             >
               <option value="all">Todo</option>
               <option value="15m">Últimos 15m</option>
@@ -207,7 +207,7 @@ import { RealtimeEventCardComponent } from '../realtime-event-card/realtime-even
           </div>
 
           <!-- Clear Filters Button -->
-          @if (facade.filterAuditId() || facade.filterNodeId() || facade.filterEvaluation() !== 'ALL' || facade.filterTimeRange() !== 'all') {
+          @if (facade.filterSearch() || facade.filterAuditId() || facade.filterNodeId() || facade.filterEvaluation() !== 'ALL' || facade.filterTimeRange() !== 'all') {
             <button
               type="button"
               (click)="resetFilters()"
@@ -223,6 +223,13 @@ import { RealtimeEventCardComponent } from '../realtime-event-card/realtime-even
         </div>
       </div>
 
+      @if (!isConnected()) {
+        <p class="connection-notice" role="status">Conexión interrumpida. Intentando reconectar automáticamente. Los eventos recibidos se conservan en esta sesión.</p>
+      }
+      <div class="results-summary" aria-live="polite" aria-atomic="true">
+        <span>Mostrando {{ displayedRecords().length }} de {{ facade.filteredRecords().length }} eventos coincidentes</span>
+        <span>Registro de esta sesión</span>
+      </div>
       <!-- Events List Feed -->
       <div class="events-feed-list" [style.maxHeight]="maxHeight()" [class.overflow-scroll]="maxHeight() !== 'none'">
         @for (record of displayedRecords(); track record.executionId) {
@@ -251,11 +258,11 @@ import { RealtimeEventCardComponent } from '../realtime-event-card/realtime-even
 
                 <div class="live-status-pill">
                   <span class="ping-dot"></span>
-                  <span>Canal WebSocket Conectado</span>
+                  <span>{{ isConnected() ? 'Conexión activa' : 'Esperando conexión' }}</span>
                 </div>
-                <h3 class="empty-title">Esperando telemetría en tiempo real...</h3>
+                <h3 class="empty-title">{{ isConnected() ? 'Esperando eventos' : 'Reconectando al canal de eventos' }}</h3>
                 <p class="empty-description">
-                  Los eventos de prueba ordenados desde el Dashboard aparecerán aquí automáticamente al ser recibidos y evaluados por el Backend.
+                  {{ isConnected() ? 'Ejecuta una prueba desde el dashboard. Sus avances y resultados aparecerán aquí automáticamente.' : 'Los eventos nuevos aparecerán cuando se restablezca la conexión.' }}
                 </p>
               </div>
             } @else {
@@ -293,11 +300,14 @@ import { RealtimeEventCardComponent } from '../realtime-event-card/realtime-even
 })
 export class RealtimeEventsFeedComponent {
   readonly facade = inject(RealtimeEventsFacade);
+  readonly isConnected = inject(WebSocketService).isConnected;
 
   readonly maxHeight = input<string>('none');
   readonly maxDisplayItems = input<number>(50);
 
-  searchQuery = '';
+  get searchQuery(): string {
+    return this.facade.filterSearch();
+  }
 
   displayedRecords() {
     const list = this.facade.filteredRecords();
@@ -306,13 +316,10 @@ export class RealtimeEventsFeedComponent {
   }
 
   onSearchChange(val: string): void {
-    this.searchQuery = val;
-    this.facade.setAuditFilter(val);
-    this.facade.setNodeFilter(val);
+    this.facade.setSearchFilter(val);
   }
 
   resetFilters(): void {
-    this.searchQuery = '';
     this.facade.clearFilters();
   }
 }

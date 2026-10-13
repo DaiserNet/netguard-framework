@@ -24,7 +24,7 @@ describe('RealtimePageComponent', () => {
 
   it('should render page title and link to dashboard', () => {
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Monitoreo en Tiempo Real de Auditorías');
+    expect(el.querySelector('h1')?.textContent).toBe('Eventos en vivo');
 
     const link = el.querySelector('a[href="/dashboard"]');
     expect(link).not.toBeNull();

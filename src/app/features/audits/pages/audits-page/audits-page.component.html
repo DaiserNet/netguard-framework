@@ -1,0 +1,39 @@
+<div class="audits-page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">Laboratorio / Historial</p>
+      <h1>Historial de auditorías</h1>
+      <p class="page-description">Consulta las pruebas guardadas y compara los resultados con las políticas de segmentación.</p>
+    </div>
+    <button type="button" class="refresh-button" (click)="facade.loadHistory()" [disabled]="facade.isLoadingHistory()">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 6.1A8 8 0 0 1 20 12M4 12a8 8 0 0 0 13.9 5.9"/></svg>
+      {{ facade.isLoadingHistory() ? 'Actualizando…' : 'Actualizar' }}
+    </button>
+  </header>
+  @if (facade.error(); as err) {
+    <div class="alert-banner" role="alert">
+      <span>{{ err }}</span>
+      <button type="button" (click)="facade.loadHistory()" [disabled]="facade.isLoadingHistory()">Actualizar historial</button>
+    </div>
+  }
+  <app-audit-history-filters
+    [initialFrom]="facade.filterFrom()" [initialTo]="facade.filterTo()"
+    [initialNodeId]="facade.filterNodeId()" [initialEvaluation]="facade.filterEvaluation()"
+    [initialPageSize]="facade.pageSize()" [hasActiveFilters]="facade.hasActiveFilters()"
+    [isLoading]="facade.isLoadingHistory()" (filtersChanged)="facade.setFilters($event)"
+    (pageSizeChanged)="facade.changePageSize($event)" (reset)="facade.resetFilters()" />
+  @if (facade.isLoadingDetail()) {
+    <p class="detail-loading" role="status">Cargando el detalle de la auditoría…</p>
+  }
+  @if (facade.selectedAudit(); as detail) {
+    <section aria-label="Detalle de la auditoría" [attr.aria-busy]="facade.isLoadingDetail()">
+      <app-audit-detail-view [audit]="detail" (close)="facade.clearSelectedAudit()" />
+    </section>
+  }
+  <app-audit-history-table
+    [items]="facade.historyItems()" [selectedAuditId]="facade.selectedAudit()?.auditId ?? null"
+    [currentPage]="facade.page()" [totalPages]="facade.totalPages()" [totalItems]="facade.total()"
+    [hasNextPage]="facade.hasNextPage()" [hasPreviousPage]="facade.hasPreviousPage()"
+    [isLoading]="facade.isLoadingHistory()" [isLoadingDetail]="facade.isLoadingDetail()"
+    (selectAudit)="facade.selectAudit($event)" (pageChange)="facade.changePage($event)" />
+</div>

@@ -103,4 +103,25 @@ describe('NodeListComponent', () => {
       'No se encontraron nodos ESP32 con los criterios seleccionados.'
     );
   });
+
+  it('restores all nodes when resetting both search and status filters', () => {
+    const listComponent = fixture.debugElement.children[0].componentInstance as NodeListComponent;
+    listComponent.searchTerm.set('VLAN_DB');
+    listComponent.selectedFilter.set('ACTIVE');
+    fixture.detectChanges();
+    const button = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(el => el.textContent?.includes('Restablecer filtros'))!;
+    button.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('app-node-card').length).toBe(3);
+    expect(listComponent.searchTerm()).toBe('');
+    expect(listComponent.selectedFilter()).toBe('ALL');
+  });
+
+  it('distinguishes an unregistered inventory from an unmatched search', () => {
+    hostComponent.nodes = [];
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Aún no hay nodos registrados');
+    expect(fixture.nativeElement.textContent).not.toContain('Sin resultados');
+  });
 });

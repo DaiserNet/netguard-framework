@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NodesFacade } from '../../facades/nodes.facade';
 import { Esp32Node } from '../../models/node.model';
@@ -63,7 +64,7 @@ describe('NodesPageComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [NodesPageComponent],
-      providers: [{ provide: NodesFacade, useValue: mockFacade }],
+      providers: [provideRouter([]), { provide: NodesFacade, useValue: mockFacade }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(NodesPageComponent);
@@ -77,11 +78,11 @@ describe('NodesPageComponent', () => {
 
   it('should render metrics header correctly', () => {
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Total Nodos');
+    expect(el.textContent).toContain('Total de nodos');
     expect(el.textContent).toContain('Activos');
     expect(el.textContent).toContain('Ejecutando');
     expect(el.textContent).toContain('Inactivos');
-    expect(el.textContent).toContain('Con Error');
+    expect(el.textContent).toContain('Con error');
   });
 
   it('should render node list with nodes from facade', () => {
@@ -95,5 +96,27 @@ describe('NodesPageComponent', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Error al conectar con el servidor');
+  });
+
+  it('shows selected node details and its availability', () => {
+    mockFacade.selectedNodeId.set('esp32-01');
+    fixture.detectChanges();
+    const panel = fixture.nativeElement.querySelector('.node-inspection') as HTMLElement;
+    expect(panel.textContent).toContain('192.168.10.2');
+    expect(panel.textContent).toContain('VLAN_USERS');
+    expect(panel.textContent).toContain('Disponible para auditoría');
+    mockFacade.selectedNodeId.set('esp32-02');
+    fixture.detectChanges();
+    expect(panel.textContent).toContain('Prueba en curso');
+  });
+
+  it('does not display a misleading empty inventory while loading', () => {
+    mockFacade.nodes.set([]);
+    mockFacade.isLoading.set(true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Cargando nodos ESP32');
+    expect(el.textContent).not.toContain('Aún no hay nodos registrados');
+    expect((el.querySelector('.refresh-button') as HTMLButtonElement).disabled).toBe(true);
   });
 });

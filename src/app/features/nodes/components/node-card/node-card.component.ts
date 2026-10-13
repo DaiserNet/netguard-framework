@@ -13,7 +13,13 @@ import { NodeStatusBadgeComponent } from '../node-status-badge/node-status-badge
       class="node-card p-4 rounded-lg border transition-all cursor-pointer select-none"
       [class.selected]="isSelected()"
       [attr.data-node-id]="node().nodeId"
+      role="button"
+      tabindex="0"
+      [attr.aria-pressed]="isSelected()"
+      [attr.aria-label]="'Seleccionar nodo ' + node().nodeId + ', estado ' + node().status"
       (click)="selectNode.emit(node().nodeId)"
+      (keydown.enter)="selectNode.emit(node().nodeId)"
+      (keydown.space)="$event.preventDefault(); selectNode.emit(node().nodeId)"
     >
       <div class="flex items-start justify-between gap-2 mb-3">
         <div>

@@ -1,0 +1,25 @@
+:host { display: block; min-width: 0; }
+.filter-panel { padding: 24px; background: var(--ng-surface); border: 1px solid var(--ng-line); border-radius: 10px; }
+h2, p { margin: 0; }
+.panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+h2 { font-size: 18px; font-weight: 600; }
+.panel-heading p { color: var(--ng-muted); font-size: 12px; line-height: 1.6; margin-top: 8px; }
+button, input, select { font: inherit; box-sizing: border-box; }
+button { cursor: pointer; }
+button:disabled { opacity: .6; cursor: wait; }
+.reset-button { background: transparent; color: var(--ng-accent); border: none; padding: 8px 0; font-size: 12px; white-space: nowrap; }
+.reset-button:hover { text-decoration: underline; }
+.filter-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; }
+.filter-grid > div { min-width: 0; }
+label { display: block; color: var(--ng-muted); font-size: 12px; margin-bottom: 8px; }
+input, select { width: 100%; min-width: 0; min-height: 42px; border: 1px solid var(--ng-line); border-radius: 7px; padding: 10px 12px; background: var(--ng-soft); color: var(--ng-text); font-size: 13px; }
+input::placeholder { color: var(--ng-muted); }
+.filter-footer { display: flex; justify-content: space-between; align-items: end; gap: 16px; border-top: 1px solid var(--ng-line); margin-top: 24px; padding-top: 18px; }
+.page-size { display: flex; gap: 12px; align-items: center; }
+.page-size label { margin: 0; }
+.page-size select { width: 80px; }
+.apply-button { min-height: 42px; padding: 10px 18px; background: var(--ng-accent); color: #0b2736; border: 1px solid transparent; border-radius: 7px; font-size: 13px; font-weight: 600; }
+.apply-button:hover:not(:disabled) { background: #96eaf3; }
+.validation-error { margin-top: 16px; color: var(--ng-danger); font-size: 13px; }
+@media (max-width:1100px) { .filter-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width:640px) { .filter-panel { padding: 18px; } .panel-heading { align-items: start; flex-wrap: wrap; } .filter-grid { grid-template-columns: minmax(0,1fr); } .filter-footer { align-items: stretch; flex-direction: column; } .page-size { justify-content: space-between; } }

@@ -75,4 +75,23 @@ describe('TestCaseListComponent', () => {
     expect(cards.length).toBe(1);
     expect(fixture.nativeElement.textContent).toContain('web-server');
   });
+
+  it('restores the catalog when both search and vector filters are reset', () => {
+    const listComp = fixture.debugElement.children[0].componentInstance as TestCaseListComponent;
+    listComp.searchTerm.set('web-server');
+    listComp.selectedVector.set('CONNECTIVITY');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Sin resultados');
+    const button = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(el => el.textContent?.includes('Restablecer filtros'))!;
+    button.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('app-test-case-card').length).toBe(2);
+  });
+
+  it('distinguishes an empty catalog from filtered results', () => {
+    host.cases.set([]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Aún no hay casos registrados');
+    expect(fixture.nativeElement.textContent).not.toContain('Sin resultados');
+  });
 });

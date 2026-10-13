@@ -44,6 +44,42 @@ describe('LoginCardComponent', () => {
       username: 'op-netguard',
       password: 'superSecret123!',
     });
+    expect(component.usernameError).toBeNull();
+    expect(component.passwordError).toBeNull();
+  });
+
+  it('should show inline errors and not emit when submitting an empty form', () => {
+    let emitted = false;
+    component.login.subscribe(() => (emitted = true));
+
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(emitted).toBe(false);
+    expect(component.usernameError).toBe('Ingresa tu nombre de usuario.');
+    expect(component.passwordError).toBe('Ingresa tu contraseña.');
+
+    const usernameErrorEl = fixture.nativeElement.querySelector('[data-testid="username-error"]');
+    const passwordErrorEl = fixture.nativeElement.querySelector('[data-testid="password-error"]');
+    expect(usernameErrorEl).not.toBeNull();
+    expect(passwordErrorEl).not.toBeNull();
+  });
+
+  it('should clear the username error once the user types a value', () => {
+    component.onSubmit();
+    expect(component.usernameError).not.toBeNull();
+
+    component.onUsernameChange('op-netguard');
+    expect(component.usernameError).toBeNull();
+  });
+
+  it('should mark fields as invalid with aria attributes while errors are present', () => {
+    component.onSubmit();
+    fixture.detectChanges();
+
+    const usernameInput = fixture.nativeElement.querySelector('[data-testid="username-input"]');
+    expect(usernameInput.getAttribute('aria-invalid')).toBe('true');
+    expect(usernameInput.getAttribute('aria-describedby')).toBe('username-error');
   });
 
   it('should display error alert when error input is provided', () => {
@@ -64,5 +100,12 @@ describe('LoginCardComponent', () => {
     const btn = fixture.nativeElement.querySelector('[data-testid="submit-login-btn"]') as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
     expect(btn.textContent).toContain('Iniciando sesión...');
+  });
+
+  it('should keep submit enabled when the form is incomplete so validation can run on submit', () => {
+    fixture.detectChanges();
+
+    const btn = fixture.nativeElement.querySelector('[data-testid="submit-login-btn"]') as HTMLButtonElement;
+    expect(btn.disabled).toBe(false);
   });
 });

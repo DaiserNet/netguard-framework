@@ -1,0 +1,86 @@
+<div class="dashboard-page">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Laboratorio / Dashboard</p>
+      <h1>Centro de control</h1>
+      <p class="page-description">Supervisa la red y ejecuta pruebas de segmentación desde un solo lugar.</p>
+    </div>
+    <button type="button" class="refresh-button" (click)="reloadAll()" [disabled]="isRefreshing()">
+      <app-icon name="refresh" [class.spinning]="isRefreshing()" />
+      {{ isRefreshing() ? 'Actualizando…' : 'Actualizar datos' }}
+    </button>
+  </div>
+
+  <section class="operational-summary" aria-label="Resumen operativo" aria-live="polite">
+    <div class="metric">
+      <span>Nodos disponibles</span>
+      <strong>{{ dashboardFacade.activeNodes().length }} / {{ dashboardFacade.nodesFacade.nodes().length }}</strong>
+      <small>{{ dashboardFacade.nodesFacade.nodes().length - dashboardFacade.activeNodes().length }} no disponibles para pruebas</small>
+    </div>
+    <div class="metric">
+      <span>Casos de prueba</span>
+      <strong class="neutral">{{ dashboardFacade.availableTestCases().length }}</strong>
+      <small>{{ dashboardFacade.selectedNode() ? 'Para el nodo seleccionado' : 'Registrados en el laboratorio' }}</small>
+    </div>
+    <div class="metric">
+      <span>Última evaluación</span>
+      <strong [class.warning]="latestEvaluation() === 'ERROR'" [class.danger]="latestEvaluation() === 'FAIL'">{{ evaluationLabel() }}</strong>
+      <small>{{ latestEvaluation() ? 'Último resultado recibido en esta sesión' : 'Aún no hay una evaluación recibida' }}</small>
+    </div>
+    <div class="metric">
+      <span>Canal en tiempo real</span>
+      <strong [class.warning]="!wsService.isConnected()">{{ wsService.isConnected() ? 'Conectado' : 'Reconectando' }}</strong>
+      <small>{{ wsService.isConnected() ? 'Esperando o recibiendo telemetría' : 'Intentando restablecer el canal' }}</small>
+    </div>
+  </section>
+
+  @if (dashboardFacade.dispatchSuccess(); as msg) {
+    <div class="notification success" role="status"><span>{{ msg }}</span><button type="button" (click)="dashboardFacade.resetExecution()" aria-label="Cerrar confirmación">×</button></div>
+  }
+  @if (dashboardFacade.dispatchError(); as err) {
+    <div class="notification error" role="alert"><span>{{ err }}</span><button type="button" (click)="dashboardFacade.resetExecution()" aria-label="Cerrar error de ejecución">×</button></div>
+  }
+
+  <div class="infrastructure-grid">
+    <section class="panel topology-panel" aria-labelledby="topology-title">
+      <div class="panel-heading">
+        <div><h2 id="topology-title">Topología de red</h2><p>Selecciona un nodo para preparar una prueba.</p></div>
+        <span class="status-chip">{{ dashboardFacade.selectedTestCase() ? 'Ruta seleccionada' : 'Sin prueba seleccionada' }}</span>
+      </div>
+      @if (topologyFacade.error(); as error) {
+        <div class="inline-state error" role="alert">{{ error }}</div>
+      }
+      <div class="topology-canvas" [attr.aria-busy]="topologyFacade.isLoading()">
+        <app-topology-graph [darkMode]="true" [nodes]="topologyFacade.nodes()" [edges]="topologyFacade.edges()" [selectedElementId]="topologyFacade.selectedElementId()" [auditPath]="topologyFacade.auditPath()" (elementSelected)="onTopologyElementSelected($event)" />
+        @if (topologyFacade.isLoading()) { <div class="map-state" role="status">Cargando topología…</div> }
+        @else if (topologyFacade.nodes().length === 0 && !topologyFacade.error()) { <div class="map-state">No hay elementos en la topología.</div> }
+      </div>
+      <div class="panel-footer">
+        <span>@if (dashboardFacade.selectedTestCase(); as tc) { {{ tc.sourceNodeId }} → {{ tc.targetId }} } @else { Selecciona un caso para resaltar su ruta. }</span>
+        <a routerLink="/topology">Abrir topología ↗</a>
+      </div>
+    </section>
+
+    <section class="panel nodes-panel" aria-labelledby="nodes-title">
+      <div class="panel-heading"><h2 id="nodes-title">Nodos ESP32</h2><span>{{ dashboardFacade.nodesFacade.nodes().length }} nodos</span></div>
+      @if (dashboardFacade.nodesFacade.error(); as error) {
+        <div class="inline-state error" role="alert">{{ error }}</div>
+      }
+      @if (dashboardFacade.nodesFacade.isLoading()) { <p class="inline-state" role="status">Actualizando nodos…</p> }
+      <div class="node-list">
+        @for (node of dashboardFacade.nodesFacade.nodes(); track node.nodeId) {
+          <app-node-card [node]="node" [isSelected]="dashboardFacade.selectedNodeId() === node.nodeId" (selectNode)="onNodeCardSelected($event)" />
+        } @empty {
+          @if (!dashboardFacade.nodesFacade.isLoading() && !dashboardFacade.nodesFacade.error()) { <p class="inline-state">No hay nodos registrados. Conecta un ESP32 al laboratorio para comenzar.</p> }
+        }
+      </div>
+      <a routerLink="/nodes" class="section-link">Ver todos los nodos ↗</a>
+    </section>
+  </div>
+
+  <div class="execution-grid">
+    <app-order-test-panel [activeNodes]="dashboardFacade.activeNodes()" [selectedNode]="dashboardFacade.selectedNode()" [availableTestCases]="dashboardFacade.availableTestCases()" [selectedTestCase]="dashboardFacade.selectedTestCase()" [canDispatch]="dashboardFacade.canDispatch()" [isDispatching]="dashboardFacade.isDispatching()" (selectNode)="dashboardFacade.selectNode($event)" (selectTestCase)="dashboardFacade.selectTestCase($event)" (dispatch)="onDispatch()" />
+    <app-execution-progress-tracker [timeline]="dashboardFacade.executionTimeline()" [currentStatus]="dashboardFacade.currentStatus()" />
+  </div>
+  <app-realtime-events-feed maxHeight="450px" />
+</div>

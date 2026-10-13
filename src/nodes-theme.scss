@@ -1,0 +1,28 @@
+app-nodes-page .nodes-page {
+  .nodes-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; padding: 22px 24px; border: 1px solid var(--ng-line); border-radius: 10px; background: var(--ng-surface); }
+  .metric { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .metric > span, .metric small { color: var(--ng-muted); font-size: 12px; line-height: 1.5; }
+  .metric strong { color: var(--ng-text); font-size: 24px; font-weight: 600; }
+  .metric .accent { color: var(--ng-accent); }
+  .metric .warning { color: var(--ng-warning); }
+  .metric .danger { color: var(--ng-danger); }
+  .node-card { background: var(--ng-surface); color: var(--ng-text); border-color: var(--ng-line); padding: 18px; border-radius: 8px; box-shadow: none; }
+  .node-card:hover, .node-card.selected { border-color: var(--ng-accent); background: var(--ng-soft); transform: none; box-shadow: none; }
+  .node-card h3 { font-size: 14px; margin: 0; overflow-wrap: anywhere; }
+  .node-card p { margin: 6px 0 0; }
+  .node-card .font-mono { font-family: inherit; }
+  .node-card .block { display: block; margin-bottom: 6px; }
+  .node-card .grid { gap: 14px; }
+  .node-card .grid > div { min-width: 0; overflow-wrap: anywhere; }
+  .node-card .text-xs { font-size: 11px; }
+  .node-card :is(.text-slate-800, .text-slate-700) { color: var(--ng-text); }
+  .node-card :is(.text-slate-600, .text-slate-500, .text-slate-400) { color: var(--ng-muted); }
+  .node-card .border-slate-100 { border-color: var(--ng-line); }
+  [data-status] { display: inline-flex; align-items: center; gap: 6px; border-radius: 5px; font-size: 10px; padding: 4px 8px; }
+  .badge-inactive { background: #372e26; color: var(--ng-warning); border-color: #644d37; }
+  :is(.badge-active, .badge-executing) { background: #1f3c4b; color: var(--ng-accent); border-color: #326171; }
+  .badge-error, .node-card .error-box { color: var(--ng-danger); background: #3c2434; border-color: #713745; }
+  @media (max-width: 800px) { .nodes-summary { gap: 16px; padding: 20px; } }
+  @media (max-width: 640px) { .nodes-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; padding: 18px; } .metric strong { font-size: 20px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+}

@@ -1,4 +1,10 @@
-/* Global Styles */
+@use './dashboard-theme';
+@use './realtime-theme';
+@use './audits-theme';
+@use './topology-theme';
+@use './nodes-theme.scss';
+
+/* Global styles and shared feature palettes. */
 body {
   margin: 0;
   padding: 0;
@@ -296,10 +302,10 @@ body {
     transition: background 150ms ease;
     &:hover { background: #f1f5f9; color: #1e293b; }
   }
-  .active-filter { background: #0f172a !important; color: #ffffff !important; }
-  .active-pass { background: #059669 !important; color: #ffffff !important; }
-  .active-fail { background: #dc2626 !important; color: #ffffff !important; }
-  .active-error { background: #d97706 !important; color: #ffffff !important; }
+  .active-filter { background: #0f172a; color: #ffffff; }
+  .active-pass { background: #059669; color: #ffffff; }
+  .active-fail { background: #dc2626; color: #ffffff; }
+  .active-error { background: #d97706; color: #ffffff; }
 
   .time-group {
     display: flex;

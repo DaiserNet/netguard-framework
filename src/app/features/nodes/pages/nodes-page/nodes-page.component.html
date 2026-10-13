@@ -1,0 +1,53 @@
+<div class="nodes-page">
+  <header class="page-heading">
+    <div><p class="eyebrow">Laboratorio / Nodos ESP32</p><h1>Nodos ESP32</h1><p class="page-description">Supervisa las sondas de auditoría y consulta su disponibilidad en la red.</p></div>
+    <button type="button" class="refresh-button" (click)="facade.loadNodes()" [disabled]="facade.isLoading()"><app-icon name="refresh" [class.spinning]="facade.isLoading()" />{{ facade.isLoading() ? 'Actualizando…' : 'Actualizar nodos' }}</button>
+  </header>
+
+  <section class="nodes-summary" aria-label="Resumen de nodos" [attr.aria-busy]="facade.isLoading()">
+    <div class="metric"><span>Total de nodos</span><strong>{{ facade.totalCount() }}</strong><small>Registrados en el laboratorio</small></div>
+    <div class="metric"><span>Activos</span><strong class="accent">{{ facade.activeNodes().length }}</strong><small>Disponibles para pruebas</small></div>
+    <div class="metric"><span>Ejecutando</span><strong class="accent">{{ facade.executingNodes().length }}</strong><small>Con una prueba en curso</small></div>
+    <div class="metric"><span>Inactivos</span><strong class="warning">{{ facade.inactiveNodes().length }}</strong><small>No disponibles para pruebas</small></div>
+    <div class="metric"><span>Con error</span><strong class="danger">{{ facade.errorNodes().length }}</strong><small>Requieren atención</small></div>
+  </section>
+
+  @if (facade.error(); as errorMessage) {
+    <div class="error-notice" role="alert"><span>{{ errorMessage }}</span><button type="button" (click)="facade.loadNodes()">Reintentar</button></div>
+  }
+
+  <div class="workspace-grid">
+    <section class="inventory-panel panel" aria-labelledby="inventory-title">
+      <div class="panel-heading"><div><h2 id="inventory-title">Inventario de nodos</h2><p>Busca por identificador, dirección IP o segmento. Selecciona una tarjeta para ver sus detalles.</p></div><span class="status-chip">{{ facade.totalCount() }} nodos</span></div>
+      <app-node-list [nodes]="facade.nodes()" [isLoading]="facade.isLoading()" [loadFailed]="!!facade.error()" [selectedNodeId]="facade.selectedNodeId()" (selectNode)="facade.selectNode($event)" />
+    </section>
+
+    <aside class="node-inspection panel" aria-labelledby="node-details-title">
+      <div class="panel-heading"><div><h2 id="node-details-title">Detalle del nodo</h2><p>Información y estado operativo.</p></div>
+        @if (selectedNode()) { <button type="button" class="close-button" aria-label="Cerrar detalle del nodo" (click)="facade.selectNode(null)">×</button> }
+      </div>
+      @if (selectedNode(); as node) {
+        <div class="node-identity"><app-icon name="cpu" /><div><h3>{{ node.nodeId }}</h3><app-node-status-badge [status]="node.status" /></div></div>
+        <dl class="node-properties">
+          <div><dt>Dirección IP</dt><dd>{{ node.ip }}</dd></div>
+          <div><dt>Segmento lógico</dt><dd>{{ node.logicalSegment }}</dd></div>
+          <div><dt>Firmware</dt><dd>v{{ node.firmwareVersion }}</dd></div>
+          <div><dt>Última actividad</dt><dd>{{ node.lastActivityAt | timeAgo }}<small>{{ node.lastActivityAt | date:'dd/MM/yyyy HH:mm' }}</small></dd></div>
+          <div><dt>Registrado el</dt><dd>{{ node.registeredAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+        </dl>
+        <div class="availability-note" [class.warning]="node.status === 'INACTIVE'" [class.danger]="node.status === 'ERROR'">
+          @switch (node.status) {
+            @case ('ACTIVE') { <strong>Disponible para auditoría</strong><p>Puedes seleccionar este nodo al preparar una prueba en el Dashboard.</p> }
+            @case ('EXECUTING') { <strong>Prueba en curso</strong><p>El nodo está ocupado. Consulta el seguimiento de ejecución en el Dashboard.</p> }
+            @case ('INACTIVE') { <strong>Nodo no disponible</strong><p>Comprueba su alimentación y conexión al laboratorio antes de preparar una prueba.</p> }
+            @case ('ERROR') { <strong>El nodo requiere atención</strong><p>{{ node.errorReason || 'El nodo reportó un error sin descripción adicional.' }}</p> }
+          }
+        </div>
+        <div class="detail-links"><a routerLink="/dashboard">Abrir Dashboard ↗</a><a routerLink="/topology">Ver topología ↗</a></div>
+      } @else {
+        <div class="inspection-empty"><app-icon name="cpu" /><h3>Inspecciona una sonda</h3><p>Selecciona un nodo del inventario para consultar su estado, conexión y última actividad.</p></div>
+        <p class="inspection-note">Los cambios de estado se reflejan automáticamente cuando el nodo envía actualizaciones.</p>
+      }
+    </aside>
+  </div>
+</div>

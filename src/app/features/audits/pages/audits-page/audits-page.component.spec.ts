@@ -92,7 +92,7 @@ describe('AuditsPageComponent', () => {
 
   it('should render page title and history table', () => {
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Historial de Auditorías de Red');
+    expect(el.querySelector('h1')?.textContent).toBe('Historial de auditorías');
     expect(el.querySelector('app-audit-history-table')).not.toBeNull();
   });
 

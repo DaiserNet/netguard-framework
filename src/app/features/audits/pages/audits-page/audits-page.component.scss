@@ -1,0 +1,16 @@
+:host { display: block; }
+.audits-page { display: flex; flex-direction: column; gap: 24px; }
+h1, p { margin: 0; }
+.page-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.eyebrow { font-size: 11px; font-weight: 500; text-transform: uppercase; color: var(--ng-muted); margin-bottom: 12px; }
+h1 { font-size: clamp(24px, 3vw, 30px); font-weight: 600; letter-spacing: -.025em; }
+.page-description { margin-top: 8px; color: var(--ng-muted); font-size: 14px; line-height: 1.6; }
+button { font: inherit; cursor: pointer; }
+.refresh-button { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; padding: 12px 16px; border: 1px solid var(--ng-line); border-radius: 8px; background: var(--ng-surface); color: var(--ng-text); font-size: 13px; }
+.refresh-button:hover { border-color: var(--ng-accent); }
+.refresh-button:disabled { opacity: .6; cursor: wait; }
+.refresh-button svg { width: 16px; height: 16px; }
+.alert-banner { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; border: 1px solid #713745; background: #3c2434; color: var(--ng-danger); border-radius: 8px; font-size: 13px; }
+.alert-banner button { background: none; border: none; color: inherit; text-decoration: underline; }
+.detail-loading { padding: 16px 20px; border: 1px solid var(--ng-line); border-radius: 8px; color: var(--ng-accent); background: var(--ng-surface); font-size: 13px; }
+@media (max-width:640px) { .page-heading { align-items: start; flex-direction: column; gap: 16px; } .alert-banner { align-items: start; flex-direction: column; } }

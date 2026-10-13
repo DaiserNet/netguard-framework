@@ -12,6 +12,7 @@ import { TestCaseFormComponent } from './test-case-form.component';
     <app-test-case-form
       [availableNodes]="nodes()"
       [isSubmitting]="isSubmitting()"
+      [nodesLoading]="nodesLoading()"
       (formSubmit)="onFormSubmit($event)"
     />
   `,
@@ -31,6 +32,7 @@ class TestHostComponent {
   ]);
 
   readonly isSubmitting = signal(false);
+  readonly nodesLoading = signal(false);
   readonly onFormSubmit = vi.fn();
 }
 
@@ -113,5 +115,42 @@ describe('TestCaseFormComponent', () => {
       vector: 'CONNECTIVITY',
       expectedResult: 'BLOCKED',
     });
+  });
+
+  it('prevents submitting a valid form while the node inventory is loading', () => {
+    const formComp = fixture.debugElement.children[0].componentInstance as TestCaseFormComponent;
+    formComp.form.patchValue({ auditId: 'audit-01', sourceNodeId: 'esp32-01', targetId: 'db-server', protocol: 'TCP', port: 443 });
+    host.nodesLoading.set(true);
+    fixture.detectChanges();
+    formComp.onSubmit();
+    expect(host.onFormSubmit).not.toHaveBeenCalled();
+    expect((fixture.nativeElement.querySelector('.submit-btn') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('locks parameters and prevents duplicate requests while submitting', () => {
+    const formComp = fixture.debugElement.children[0].componentInstance as TestCaseFormComponent;
+    formComp.form.patchValue({ auditId: 'audit-01', sourceNodeId: 'esp32-01', targetId: 'db-server', protocol: 'TCP', port: 443 });
+    host.isSubmitting.set(true);
+    fixture.detectChanges();
+    formComp.onSubmit();
+    expect(host.onFormSubmit).not.toHaveBeenCalled();
+    expect((fixture.nativeElement.querySelector('.form-fields') as HTMLFieldSetElement).disabled).toBe(true);
+  });
+
+  it('updates the save button after native field changes without a vector change', async () => {
+    const source = fixture.nativeElement.querySelector('#sourceNodeSelect') as HTMLSelectElement;
+    source.value = 'esp32-01';
+    source.dispatchEvent(new Event('change'));
+    const target = fixture.nativeElement.querySelector('#targetIdInput') as HTMLInputElement;
+    target.value = 'db-server';
+    target.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    const button = fixture.nativeElement.querySelector('.submit-btn') as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    const port = fixture.nativeElement.querySelector('#portInput') as HTMLInputElement;
+    port.value = '0';
+    port.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(button.disabled).toBe(true);
   });
 });

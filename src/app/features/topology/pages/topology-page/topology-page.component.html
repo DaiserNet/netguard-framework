@@ -1,0 +1,81 @@
+<div class="topology-page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">Laboratorio / Topología</p>
+      <h1>Topología de red</h1>
+      <p class="page-description">Explora los segmentos, inspecciona los equipos y define la ruta de auditoría.</p>
+    </div>
+    <button type="button" class="refresh-button" (click)="facade.loadTopology()" [disabled]="facade.isLoading()">
+      <app-icon name="refresh" [class.spinning]="facade.isLoading()" />
+      {{ facade.isLoading() ? 'Actualizando…' : 'Actualizar topología' }}
+    </button>
+  </header>
+
+  <section class="network-summary" aria-label="Resumen de la topología" [attr.aria-busy]="facade.isLoading()">
+    <div class="metric"><span>Segmentos lógicos</span><strong>{{ segments().length }}</strong><small>Áreas de la red</small></div>
+    <div class="metric"><span>Nodos ESP32</span><strong>{{ esp32Nodes().length }}</strong><small>Sondas de auditoría</small></div>
+    <div class="metric"><span>Activos objetivo</span><strong>{{ assets().length }}</strong><small>Equipos y servicios</small></div>
+    <div class="metric"><span>Conexiones</span><strong>{{ facade.edges().length }}</strong><small>Relaciones entre elementos</small></div>
+  </section>
+
+  @if (facade.error(); as errorMsg) {
+    <div class="error-notice" role="alert"><span>{{ errorMsg }}</span><button type="button" (click)="facade.loadTopology()">Reintentar</button></div>
+  }
+
+  <section class="route-panel panel" aria-labelledby="audit-route-title">
+    <div class="panel-heading">
+      <div><h2 id="audit-route-title">Ruta de auditoría</h2><p>Elige un nodo de origen y un activo de destino para resaltar el recorrido.</p></div>
+      @if (facade.originNodeId() || facade.targetAssetId()) {
+        <button type="button" class="text-button" (click)="facade.clearAuditPath()">Limpiar ruta</button>
+      }
+    </div>
+    <div class="route-fields">
+      <div class="route-field">
+        <label for="topology-origin">Origen: nodo ESP32</label>
+        <select id="topology-origin" [value]="facade.originNode()?.resourceId ?? ''" [disabled]="facade.isLoading() || !esp32Nodes().length" (change)="facade.setAuditPath($any($event.target).value || null, facade.targetAssetId())">
+          <option value="">Selecciona un nodo de origen…</option>
+          @for (node of esp32Nodes(); track node.id) { <option [value]="node.resourceId">{{ node.label }}</option> }
+        </select>
+        <small>{{ facade.originSegment()?.label ?? 'Sin segmento de origen seleccionado' }}</small>
+      </div>
+      <span class="route-arrow" aria-hidden="true">→</span>
+      <div class="route-field">
+        <label for="topology-target">Destino: activo objetivo</label>
+        <select id="topology-target" [value]="facade.targetAsset()?.resourceId ?? ''" [disabled]="facade.isLoading() || !assets().length" (change)="facade.setAuditPath(facade.originNodeId(), $any($event.target).value || null)">
+          <option value="">Selecciona un activo de destino…</option>
+          @for (asset of assets(); track asset.id) { <option [value]="asset.resourceId">{{ asset.label }}</option> }
+        </select>
+        <small>{{ facade.targetSegment()?.label ?? 'Sin segmento de destino seleccionado' }}</small>
+      </div>
+    </div>
+  </section>
+
+  <div class="workspace-grid">
+    <section class="map-panel panel" aria-labelledby="network-map-title">
+      <div class="panel-heading"><div><h2 id="network-map-title">Mapa de la red</h2><p>Selecciona un elemento para consultar sus detalles. Arrastra para mover la vista.</p></div><span class="status-chip">{{ facade.originNode() && facade.targetAsset() ? 'Ruta definida' : 'Vista general' }}</span></div>
+      <div class="graph-canvas-container" [attr.aria-busy]="facade.isLoading()">
+        <app-topology-graph [darkMode]="true" [nodes]="facade.nodes()" [edges]="facade.edges()" [selectedElementId]="facade.selectedElementId()" [auditPath]="facade.auditPath()" (elementSelected)="facade.selectElement($event)" />
+        @if (facade.isLoading()) { <div class="map-state" role="status">Actualizando el mapa de la red…</div> }
+        @else if (!facade.nodes().length) {
+          <div class="map-state"><app-icon name="network" /><h3>{{ facade.error() ? 'Mapa no disponible' : 'Aún no hay elementos en la red' }}</h3><p>{{ facade.error() ? 'Reintenta la carga para consultar la topología.' : 'Los segmentos, nodos y activos aparecerán aquí cuando estén registrados.' }}</p></div>
+        }
+      </div>
+      <app-topology-legend />
+    </section>
+
+    <aside class="inspection-panel panel" aria-labelledby="inspection-title">
+      <div class="panel-heading"><div><h2 id="inspection-title">Inspección de topología</h2><p>Consulta un segmento, nodo o activo.</p></div></div>
+      <label for="topology-element">Elemento de la red</label>
+      <select id="topology-element" [value]="facade.selectedElementId() ?? ''" [disabled]="facade.isLoading() || !facade.nodes().length" (change)="facade.selectElement($any($event.target).value || null)">
+        <option value="">Selecciona un elemento…</option>
+        @for (node of facade.nodes(); track node.id) { <option [value]="node.id">{{ node.label }} · {{ node.kind }}</option> }
+      </select>
+      @if (facade.selectedElement()) {
+        <app-topology-details-panel [element]="facade.selectedElement()" (close)="facade.selectElement(null)" (setAsOrigin)="facade.setAuditPath($event, facade.targetAssetId())" (setAsTarget)="facade.setAuditPath(facade.originNodeId(), $event)" />
+      } @else {
+        <div class="inspection-empty"><app-icon name="network" /><h3>Explora tu red</h3><p>Selecciona un elemento en el mapa o en la lista para ver sus detalles y fijarlo como origen o destino.</p></div>
+      }
+      <p class="inspection-note">Definir una ruta permite visualizarla. La prueba se ejecuta desde el Dashboard.</p>
+    </aside>
+  </div>
+</div>
