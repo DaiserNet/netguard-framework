@@ -1,0 +1,21 @@
+<form (ngSubmit)="applyFilters()" class="filter-panel">
+  <div class="panel-heading">
+    <div><h2>Buscar auditorías</h2><p>Combina nodo, resultado y fechas para acotar el historial.</p></div>
+    <button type="button" (click)="onReset()" [disabled]="isLoading()" class="reset-button" data-testid="reset-filters-btn">Limpiar filtros</button>
+  </div>
+  <div class="filter-grid">
+    <div><label for="filter-node">Nodo de origen</label><input id="filter-node" type="text" [(ngModel)]="nodeId" name="nodeId" placeholder="ej. ESP32-01" /></div>
+    <div><label for="filter-eval">Resultado</label><select id="filter-eval" [(ngModel)]="evaluation" name="evaluation">
+      <option value="ALL">Todos los resultados</option><option value="PASS">Aprobados (PASS)</option><option value="FAIL">Brechas (FAIL)</option><option value="ERROR">Errores (ERROR)</option>
+    </select></div>
+    <div><label for="filter-from">Desde (hora local)</label><input id="filter-from" type="datetime-local" [(ngModel)]="from" name="from" /></div>
+    <div><label for="filter-to">Hasta (hora local)</label><input id="filter-to" type="datetime-local" [(ngModel)]="to" name="to" /></div>
+  </div>
+  @if (validationError) { <p class="validation-error" role="alert">{{ validationError }}</p> }
+  <div class="filter-footer">
+    <div class="page-size"><label for="filter-pagesize">Auditorías por página</label><select id="filter-pagesize" [(ngModel)]="pageSize" (ngModelChange)="onPageSizeChange($event)" name="pageSize" [disabled]="isLoading()">
+      <option [ngValue]="10">10</option><option [ngValue]="20">20</option><option [ngValue]="50">50</option><option [ngValue]="100">100</option>
+    </select></div>
+    <button type="submit" [disabled]="isLoading()" class="apply-button">{{ isLoading() ? 'Cargando…' : 'Aplicar filtros' }}</button>
+  </div>
+</form>

@@ -1,0 +1,23 @@
+<div class="test-cases-page">
+  <header class="page-heading">
+    <div><p class="eyebrow">Laboratorio / Casos de prueba</p><h1>Casos de prueba</h1><p class="page-description">Define qué quieres auditar y el resultado esperado de la política de segmentación.</p></div>
+    <button type="button" class="refresh-button" (click)="reload()" [disabled]="isRefreshing() || testCasesFacade.isSubmitting()"><app-icon name="refresh" [class.spinning]="isRefreshing()" />{{ isRefreshing() ? 'Actualizando…' : 'Actualizar casos' }}</button>
+  </header>
+  <section class="cases-summary" aria-label="Resumen de casos" [attr.aria-busy]="testCasesFacade.isLoading()">
+    <div class="metric"><span>Casos registrados</span><strong>{{ testCasesFacade.totalCount() }}</strong><small>Definidos en el laboratorio</small></div>
+    <div class="metric"><span>Conectividad</span><strong>{{ connectivityCount() }}</strong><small>Acceso a servicios de red</small></div>
+    <div class="metric"><span>Reconocimiento</span><strong>{{ reconnaissanceCount() }}</strong><small>Exploración controlada</small></div>
+    <div class="metric"><span>HID</span><strong>{{ hidCount() }}</strong><small>Interacción con periféricos</small></div>
+  </section>
+  @if (testCasesFacade.successMessage(); as successMsg) { <div class="alert-banner alert-success" role="status"><span>{{ successMsg }}</span><button type="button" (click)="testCasesFacade.clearMessages()" aria-label="Cerrar notificación">×</button></div> }
+  @if (testCasesFacade.error(); as errorMsg) { <div class="alert-banner alert-error" role="alert"><span>{{ errorMsg }}</span><button type="button" (click)="testCasesFacade.clearMessages()" aria-label="Cerrar error">×</button></div> }
+  @if (nodesFacade.error(); as nodesError) { <div class="alert-banner alert-error" role="alert"><span>No se pudieron cargar los nodos: {{ nodesError }}</span><button type="button" class="retry-button" (click)="nodesFacade.loadNodes()">Reintentar nodos</button></div> }
+  <div class="layout-grid">
+    <app-test-case-form [availableNodes]="nodesFacade.nodes()" [nodesLoading]="nodesFacade.isLoading()" [nodesError]="nodesFacade.error()" [isSubmitting]="testCasesFacade.isSubmitting()" (formSubmit)="onFormSubmit($event)" />
+    <section class="catalog-panel" aria-labelledby="case-catalog-title">
+      <div class="panel-heading"><div><h2 id="case-catalog-title">Casos registrados</h2><p>Consulta la ruta, el vector y el resultado esperado de cada caso.</p></div><span class="status-chip">{{ testCasesFacade.totalCount() }} casos</span></div>
+      <app-test-case-list [testCases]="testCasesFacade.testCases()" [isLoading]="testCasesFacade.isLoading()" [hasError]="!!testCasesFacade.error()" />
+      <div class="catalog-footer"><span>Ejecuta los casos desde el centro de control.</span><a routerLink="/dashboard">Abrir Dashboard ↗</a></div>
+    </section>
+  </div>
+</div>

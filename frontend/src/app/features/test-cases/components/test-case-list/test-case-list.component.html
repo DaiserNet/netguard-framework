@@ -1,0 +1,19 @@
+<div class="test-case-list" [attr.aria-busy]="isLoading()">
+  <div class="toolbar-card">
+    <div class="search-wrap"><label for="cases-search">Buscar casos</label><input id="cases-search" type="search" placeholder="Buscar por auditoría, nodo, objetivo o protocolo…" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" class="search-input" /></div>
+    <div class="filter-group" role="group" aria-label="Filtrar casos por vector">
+      @for (filter of filterOptions; track filter.value) { <button type="button" (click)="selectedVector.set(filter.value)" class="filter-pill" [class.active-filter]="selectedVector() === filter.value" [attr.aria-pressed]="selectedVector() === filter.value">{{ filter.label }}</button> }
+    </div>
+  </div>
+  <div class="results-bar"><span role="status">{{ isLoading() ? 'Actualizando catálogo…' : filteredCases().length + ' de ' + testCases().length + ' casos' }}</span>@if (hasFilters()) { <button type="button" (click)="resetFilters()">Restablecer filtros</button> }</div>
+  @if (filteredCases().length > 0) {
+    <div class="cases-grid">@for (tc of filteredCases(); track tc.id) { <app-test-case-card [testCase]="tc" /> }</div>
+  } @else {
+    <div class="empty-state-card"><app-icon name="flask" />
+      @if (isLoading()) { <h3>Cargando casos de prueba…</h3><p>Consultando el catálogo del laboratorio.</p> }
+      @else if (hasError() && !testCases().length) { <h3>No hay casos para mostrar</h3><p>Revisa el mensaje de error y vuelve a intentar.</p> }
+      @else if (!testCases().length) { <h3>Aún no hay casos registrados</h3><p>Define tu primer caso con el formulario. Aparecerá aquí después de guardarlo.</p> }
+      @else { <h3>Sin resultados</h3><p>No se encontraron casos con los criterios seleccionados.</p><button type="button" (click)="resetFilters()">Mostrar todos los casos</button> }
+    </div>
+  }
+</div>

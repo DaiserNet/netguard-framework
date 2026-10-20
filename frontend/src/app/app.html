@@ -1,0 +1,36 @@
+<div class="netguard-app">
+  <header class="app-header">
+    <div class="header-container">
+      <a routerLink="/" class="brand" aria-label="NetGuard-ESP, inicio">
+        <div class="brand-logo" aria-hidden="true"><app-icon name="shield" /></div>
+        <div class="brand-text">
+          <div class="brand-title-row"><h1>NetGuard-ESP</h1><span class="brand-badge">Air-Gapped</span></div>
+          <p>Auditoría de segmentación</p>
+        </div>
+      </a>
+      @if (authFacade.isAuthenticated()) {
+        <div class="user-session">
+          <span class="environment-tag"><app-icon name="lock" /> Laboratorio air-gapped</span>
+          <div class="operator-tag"><span class="operator-avatar" aria-hidden="true">OP</span><span class="operator-name">{{ authFacade.currentUser()?.username }}</span></div>
+          <button type="button" (click)="authFacade.logout()" class="logout-button" data-testid="logout-btn" title="Cerrar sesión de operador"><app-icon name="logout" /><span>Cerrar sesión</span></button>
+        </div>
+      } @else {
+        <div class="auth-action"><a routerLink="/login" class="login-button">Iniciar sesión →</a></div>
+      }
+    </div>
+    @if (authFacade.isAuthenticated()) {
+      <div class="navigation-bar">
+        <nav class="app-nav" aria-label="Navegación principal">
+          <a routerLink="/dashboard" routerLinkActive="active-link" ariaCurrentWhenActive="page" class="nav-link"><app-icon name="dashboard" /><span>Dashboard</span></a>
+          <a routerLink="/topology" routerLinkActive="active-link" ariaCurrentWhenActive="page" class="nav-link"><app-icon name="network" /><span>Topología</span></a>
+          <a routerLink="/nodes" routerLinkActive="active-link" ariaCurrentWhenActive="page" class="nav-link"><app-icon name="cpu" /><span>Nodos ESP32</span></a>
+          <a routerLink="/test-cases" routerLinkActive="active-link" ariaCurrentWhenActive="page" class="nav-link"><app-icon name="flask" /><span>Casos de prueba</span></a>
+          <a routerLink="/realtime" routerLinkActive="active-link" ariaCurrentWhenActive="page" class="nav-link"><app-icon name="radio" /><span>Eventos en vivo</span></a>
+          <a routerLink="/audits" routerLinkActive="active-link" ariaCurrentWhenActive="page" class="nav-link"><app-icon name="history" /><span>Historial</span></a>
+        </nav>
+      </div>
+    }
+  </header>
+  <main class="app-main"><router-outlet /></main>
+  <footer class="app-footer">NetGuard-ESP &bull; Framework de Auditoría de Red</footer>
+</div>

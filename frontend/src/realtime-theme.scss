@@ -1,0 +1,92 @@
+:is(app-dashboard-page .dashboard-page, app-realtime-page .realtime-page) {
+  .realtime-feed .feed-header { border-color: var(--ng-line); }
+  .realtime-feed :is(.feed-subtitle, .kpi-title, .kpi-hint, .filter-label, .time-label, .empty-description, .empty-filter-hint) { color: var(--ng-muted); }
+  .realtime-feed :is(.empty-title, .empty-filter-title, .time-select) { color: var(--ng-text); }
+  .realtime-feed :is(.filter-toolbar, .search-input, .pills-container, .time-group, .btn-clear, .empty-state-card, .btn-clear-filters) { background: var(--ng-soft); border-color: var(--ng-line); color: var(--ng-text); }
+  .realtime-feed .filter-toolbar { padding: 0; border: none; background: transparent; }
+  .realtime-feed :is(.search-input, .filter-pill, .time-group) { min-height: 38px; }
+  .realtime-feed .search-input::placeholder { color: var(--ng-muted); }
+  .realtime-feed .filter-pill { color: var(--ng-muted); }
+  .realtime-feed .filter-pill:hover { background: #26384e; color: var(--ng-text); }
+  .realtime-feed .kpi-card { border: none; padding: 0 16px; border-left: 1px solid var(--ng-line); border-radius: 0; background: transparent; }
+  .realtime-feed .kpi-card:first-child { border-left: 0; padding-left: 0; }
+  .realtime-feed .kpi-card:hover { transform: none; }
+  .realtime-feed .kpi-value { color: var(--ng-text); }
+  .realtime-feed .card-pass .kpi-value { color: var(--ng-accent); }
+  .realtime-feed .card-fail .kpi-value { color: var(--ng-danger); }
+  .realtime-feed .card-error .kpi-value { color: var(--ng-warning); }
+  .realtime-feed .total-icon { color: var(--ng-muted); background: var(--ng-soft); }
+  .realtime-feed .pass-icon { color: var(--ng-accent); background: #1f3c4b; }
+  .realtime-feed .fail-icon { color: var(--ng-danger); background: #3c2434; }
+  .realtime-feed .error-icon { color: var(--ng-warning); background: #372e26; }
+  .realtime-feed :is(.socket-badge, .live-status-pill) { background: #1f3c4b; color: var(--ng-accent); border-color: #326171; }
+  .realtime-feed .empty-state-card { border: none; }
+  .realtime-feed .radar-svg { width: 40px; height: 40px; }
+  .realtime-feed .event-card { background: var(--ng-surface); border-color: var(--ng-line); border-left-color: var(--ng-muted); }
+  .realtime-feed .event-card.card-pass { border-left-color: var(--ng-accent); }
+  .realtime-feed .event-card.card-fail { border-left-color: var(--ng-danger); }
+  .realtime-feed .event-card.card-error { border-left-color: var(--ng-warning); }
+  .realtime-feed .card-header { border-color: var(--ng-line); }
+  .realtime-feed :is(.node-badge, .id-pill, .comparison-card, .status-chip, .result-unreachable) { background: var(--ng-soft); border-color: var(--ng-line); color: var(--ng-text); }
+  .realtime-feed :is(.node-id, .result-text, .card-caption) { color: var(--ng-muted); }
+  .realtime-feed :is(.badge-pass, .result-allowed, .observed-pass) { background: #1f3c4b; color: var(--ng-accent); border-color: #326171; box-shadow: none; }
+  .realtime-feed :is(.badge-fail, .result-blocked, .observed-fail, .security-alert-banner) { background: #3c2434; color: var(--ng-danger); border-color: #713745; box-shadow: none; }
+  .realtime-feed :is(.badge-error, .observed-error) { background: #372e26; color: var(--ng-warning); border-color: #644d37; box-shadow: none; }
+  .realtime-feed .badge-pending { background: var(--ng-soft); color: var(--ng-muted); border-color: var(--ng-line); }
+  .realtime-feed :is(.observed-pass, .observed-fail, .observed-error) .card-caption { color: inherit; }
+}
+:is(app-dashboard-page .dashboard-page, app-realtime-page .realtime-page) {
+  .realtime-feed { padding: 24px; border-radius: 10px; background: var(--ng-surface); border-color: var(--ng-line); color: var(--ng-text); box-shadow: none; }
+  .realtime-feed .title-row { flex-wrap: wrap; }
+  .realtime-feed .feed-title { margin: 0; font-size: 18px; font-weight: 600; color: var(--ng-text); }
+  .realtime-feed .feed-subtitle { line-height: 1.6; }
+  .realtime-feed .socket-badge { font-family: inherit; text-transform: none; font-size: 11px; letter-spacing: 0; }
+  .realtime-feed .kpi-title { font-weight: 500; text-transform: none; letter-spacing: 0; font-size: 12px; }
+  .realtime-feed .kpi-value { font-family: inherit; font-weight: 600; font-size: 26px; }
+  .realtime-feed .pulse-core, .realtime-feed .ping-dot { background: var(--ng-accent); }
+  .realtime-feed .pulse-ring { background: var(--ng-accent); }
+  .realtime-feed .filter-pill:is(.active-filter, .active-pass) { background: #1f3c4b; color: var(--ng-accent); }
+  .realtime-feed .filter-pill.active-fail { background: #3c2434; color: var(--ng-danger); }
+  .realtime-feed .filter-pill.active-error { background: #372e26; color: var(--ng-warning); }
+  .realtime-feed .search-box { flex-basis: 260px; }
+  .realtime-feed .search-input { box-sizing: border-box; width: 100%; font-family: inherit; }
+  .realtime-feed .search-icon, .realtime-feed .clear-search-btn { color: var(--ng-muted); }
+  .realtime-feed .btn-reset { color: var(--ng-accent); }
+  .realtime-feed .btn-clear:hover, .realtime-feed .btn-clear-filters:hover { background: #26384e; border-color: var(--ng-accent); }
+  .realtime-feed .results-summary { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 16px; border-top: 1px solid var(--ng-line); color: var(--ng-muted); font-size: 12px; }
+  .realtime-feed .connection-notice { margin: 0; padding: 12px 16px; border: 1px solid #644d37; border-radius: 7px; background: #372e26; color: var(--ng-warning); font-size: 12px; line-height: 1.6; }
+  .realtime-feed.disconnected :is(.socket-badge, .live-status-pill) { background: #372e26; color: var(--ng-warning); border-color: #644d37; }
+  .realtime-feed.disconnected :is(.pulse-core, .ping-dot) { background: var(--ng-warning); }
+  .realtime-feed.disconnected :is(.pulse-ring, .radar-sweep, .ping-dot) { animation: none; }
+  .realtime-feed.disconnected .pulse-ring { display: none; }
+  .realtime-feed .empty-state-card { padding: 36px 20px; border-radius: 8px; }
+  .realtime-feed .empty-title { margin: 18px 0 8px; font-weight: 600; font-size: 18px; }
+  .realtime-feed .empty-description { margin: 0; line-height: 1.7; max-width: 440px; }
+  .realtime-feed .radar-svg { width: 60px; height: 60px; }
+  .realtime-feed .radar-svg :is(circle, line) { stroke: var(--ng-line); }
+  .realtime-feed .radar-svg circle[r='4'] { fill: var(--ng-accent); }
+  .realtime-feed .event-card { box-shadow: none; border-radius: 8px; }
+  .realtime-feed :is(.header-left, .header-right, .route-flow, .identifiers-group, .result-row) { flex-wrap: wrap; min-width: 0; }
+  .realtime-feed :is(.id-pill, .node-badge) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .realtime-feed :is(.node-id, .execution-id) { overflow-wrap: anywhere; }
+  .realtime-feed :is(.node-label, .pill-prefix, .execution-id, .result-empty, .time-icon, .flow-arrow, .node-icon) { color: var(--ng-muted); }
+  .realtime-feed .node-badge :is(.node-id, .node-label, .node-icon) { color: var(--ng-muted); }
+  .realtime-feed .node-badge .node-id { color: var(--ng-text); }
+  .realtime-feed .id-pill .pill-prefix, .realtime-feed .result-row .result-text { color: var(--ng-muted); }
+  .realtime-feed .security-alert-banner .alert-svg { color: var(--ng-danger); }
+  .realtime-feed .comparison-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 640px) {
+    .realtime-feed { padding: 18px; }
+    .realtime-feed .kpi-grid { gap: 20px 12px; }
+    .realtime-feed .kpi-card { padding: 0; border: none; }
+    .realtime-feed .toolbar-controls { width: 100%; gap: 12px; }
+    .realtime-feed .filter-group { width: 100%; justify-content: space-between; }
+    .realtime-feed .pills-container { flex: 1; }
+    .realtime-feed .filter-pill { flex: 1; }
+    .realtime-feed .time-group { flex: 1; }
+    .realtime-feed .time-select { width: 100%; }
+    .realtime-feed .comparison-grid { grid-template-columns: minmax(0, 1fr); }
+    .realtime-feed .results-summary > span:last-child { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+}

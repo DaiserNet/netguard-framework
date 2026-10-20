@@ -1,0 +1,245 @@
+
+    <div class="test-case-form-card">
+      <div class="card-inner">
+        <!-- Form Header -->
+        <div class="form-header">
+          <div class="header-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="12" y1="18" x2="12" y2="12"></line>
+              <line x1="9" y1="15" x2="15" y2="15"></line>
+            </svg>
+          </div>
+          <div>
+            <h2 class="form-title">Nuevo caso de prueba</h2>
+            <p class="form-subtitle">
+              Define el origen, el objetivo y la política que quieres verificar.
+            </p>
+          </div>
+        </div>
+
+        <form [formGroup]="form" (ngSubmit)="onSubmit()" class="form-body">
+          <fieldset class="form-fields" [disabled]="isSubmitting()">
+          <legend class="sr-only">Parámetros del caso de prueba</legend>
+          <p class="field-help">Los campos marcados con * son obligatorios.</p>
+          <!-- Audit ID -->
+          <div class="form-group">
+            <label class="field-label" for="auditIdInput">
+              <span>Identificador de Auditoría</span>
+              <span class="req">*</span>
+            </label>
+            <div class="input-wrap">
+              <input
+                id="auditIdInput"
+                type="text"
+                formControlName="auditId"
+                placeholder="ej. audit-2026-01"
+                class="form-input font-mono"
+                maxlength="100"
+                aria-describedby="audit-id-help"
+                [attr.aria-invalid]="isInvalid('auditId')"
+                [class.has-error]="isInvalid('auditId')"
+              />
+            </div>
+            <p id="audit-id-help" class="field-help">Usa el identificador de la auditoría a la que pertenece este caso.</p>
+            @if (isInvalid('auditId')) {
+              <span class="error-msg">El identificador de auditoría es obligatorio.</span>
+            }
+          </div>
+
+          <!-- Source Node & Vector in 2 Columns -->
+          <div class="form-row-2">
+            <!-- Source ESP32 Node -->
+            <div class="form-group">
+              <label class="field-label" for="sourceNodeSelect">
+                <span>Nodo ESP32 Origen</span>
+                <span class="req">*</span>
+              </label>
+              <div class="select-wrap">
+                <select
+                  id="sourceNodeSelect"
+                  formControlName="sourceNodeId"
+                  class="form-select font-mono"
+                  [attr.disabled]="nodesLoading() || !availableNodes().length ? '' : null"
+                  [attr.aria-invalid]="isInvalid('sourceNodeId')"
+                  aria-describedby="source-node-help"
+                  [class.has-error]="isInvalid('sourceNodeId')"
+                >
+                  <option value="" disabled>Selecciona un nodo de origen…</option>
+                  @for (node of availableNodes(); track node.nodeId) {
+                    <option [value]="node.nodeId">
+                      {{ node.nodeId }} ({{ node.logicalSegment }} &bull; {{ node.status }})
+                    </option>
+                  }
+                </select>
+              </div>
+              <p id="source-node-help" class="field-help">{{ nodesLoading() ? 'Cargando nodos…' : nodesError() ? 'No se pudieron cargar los nodos.' : !availableNodes().length ? 'Registra un ESP32 en el laboratorio para definir un caso.' : 'El nodo debe estar activo al ejecutar la prueba.' }}</p>
+              @if (isInvalid('sourceNodeId')) {
+                <span class="error-msg">Debe seleccionar un nodo origen.</span>
+              }
+            </div>
+
+            <!-- Vector -->
+            <div class="form-group">
+              <label class="field-label" for="vectorSelect">
+                <span>Vector de Auditoría</span>
+                <span class="req">*</span>
+              </label>
+              <div class="select-wrap">
+                <select
+                  id="vectorSelect"
+                  formControlName="vector"
+                  (change)="onVectorChange()"
+                  class="form-select"
+                >
+                  <option value="CONNECTIVITY">CONNECTIVITY (Conectividad TCP/L4)</option>
+                  <option value="RECONNAISSANCE">RECONNAISSANCE (Escaneo controlado)</option>
+                  <option value="HID">HID (Inyección periférico)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Target Identifier (Full Width for Long Target Names) -->
+          <div class="form-group">
+            <label class="field-label" for="targetIdInput">
+              <span>Objetivo de Red (Target ID)</span>
+              <span class="req">*</span>
+            </label>
+            <div class="input-wrap">
+              <input
+                id="targetIdInput"
+                type="text"
+                formControlName="targetId"
+                placeholder="ej. db-server o api-gateway"
+                class="form-input font-mono"
+                maxlength="100"
+                [attr.aria-invalid]="isInvalid('targetId')"
+                [class.has-error]="isInvalid('targetId')"
+              />
+            </div>
+            @if (isInvalid('targetId')) {
+              <span class="error-msg">El objetivo es obligatorio.</span>
+            }
+          </div>
+
+          <!-- Protocol & Port in 2 Columns -->
+          <div class="form-row-2">
+            <!-- Protocol -->
+            <div class="form-group">
+              <label class="field-label" for="protocolInput">
+                <span>Protocolo / Servicio</span>
+                <span class="req">*</span>
+              </label>
+              <div class="input-wrap">
+                <input
+                  id="protocolInput"
+                  type="text"
+                  formControlName="protocol"
+                  placeholder="TCP, HTTP, UDP..."
+                  class="form-input font-mono uppercase"
+                  maxlength="50"
+                  [attr.aria-invalid]="isInvalid('protocol')"
+                  [class.has-error]="isInvalid('protocol')"
+                />
+              </div>
+              @if (isInvalid('protocol')) {
+                <span class="error-msg">El protocolo es obligatorio.</span>
+              }
+            </div>
+
+            <!-- Port -->
+            <div class="form-group">
+              <label class="field-label" for="portInput">
+                <span>Puerto Destino</span>
+                @if (isConnectivity()) {
+                  <span class="req">*</span>
+                } @else {
+                  <span class="opt-label">(opcional)</span>
+                }
+              </label>
+              <div class="input-wrap">
+                <input
+                  id="portInput"
+                  type="number"
+                  formControlName="port"
+                  placeholder="ej. 443, 80, 5432"
+                  min="1"
+                  max="65535"
+                  class="form-input font-mono"
+                  [attr.aria-invalid]="isInvalid('port')"
+                  [class.has-error]="isInvalid('port')"
+                />
+              </div>
+              @if (isInvalid('port')) {
+                <span class="error-msg">Puerto válido (1-65535) requerido.</span>
+              }
+            </div>
+          </div>
+
+          <!-- Expected Result Radio Options -->
+          <fieldset class="expected-result-field">
+            <legend class="field-label">
+              <span>Resultado Esperado de Segmentación</span>
+              <span class="req">*</span>
+            </legend>
+            <div class="expected-result-grid">
+              <label
+                class="result-card"
+              >
+                <input type="radio" formControlName="expectedResult" value="ALLOWED" class="sr-only" />
+                <span class="result-title text-allowed">
+                  <span class="result-dot"></span>
+                  ALLOWED
+                </span>
+                <span class="result-desc">Tráfico permitido</span>
+              </label>
+
+              <label
+                class="result-card"
+              >
+                <input type="radio" formControlName="expectedResult" value="BLOCKED" class="sr-only" />
+                <span class="result-title text-blocked">
+                  <span class="result-dot"></span>
+                  BLOCKED
+                </span>
+                <span class="result-desc">Tráfico bloqueado</span>
+              </label>
+
+              <label
+                class="result-card"
+              >
+                <input type="radio" formControlName="expectedResult" value="UNREACHABLE" class="sr-only" />
+                <span class="result-title text-unreachable">
+                  <span class="result-dot"></span>
+                  UNREACHABLE
+                </span>
+                <span class="result-desc">Ruta inalcanzable</span>
+              </label>
+            </div>
+          </fieldset>
+          </fieldset>
+
+          <!-- Submit Action -->
+          <div class="form-actions">
+            <p class="form-note">Guardar el caso no ejecuta la prueba. Podrás iniciarla desde el Dashboard.</p>
+            <button
+              type="submit"
+              [disabled]="formStatus() !== 'VALID' || isSubmitting() || nodesLoading() || !!nodesError() || !availableNodes().length"
+              class="submit-btn"
+            >
+              @if (isSubmitting()) {
+                <span class="spinner animate-spin"></span>
+                <span>Registrando Caso...</span>
+              } @else {
+                <svg class="btn-icon" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v2H7a1 1 0 100 2h2v2a1 1 0 102 0v-2h2a1 1 0 100-2h-2V7z" clip-rule="evenodd"/>
+                </svg>
+                <span>Guardar caso de prueba</span>
+              }
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>

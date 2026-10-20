@@ -1,0 +1,155 @@
+<div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5 space-y-6">
+      <!-- Detail Header -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Inspección de Auditoría</span>
+            <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-mono text-xs font-bold border border-blue-200">
+              {{ audit().auditId }}
+            </span>
+          </div>
+          <h2 class="text-lg font-bold text-slate-900 tracking-tight mt-1">
+            Casos de Prueba y Telemetría Observada
+          </h2>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button
+            type="button"
+            (click)="close.emit()"
+            class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-semibold border border-slate-300 transition-colors"
+            data-testid="close-detail-btn"
+          >
+            &times; Cerrar Detalle
+          </button>
+        </div>
+      </div>
+
+      <!-- Overview Stats Banner -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+          <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Casos Definidos</span>
+          <span class="text-xl font-bold font-mono text-slate-800">{{ audit().testCases.length }}</span>
+        </div>
+
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+          <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Ejecuciones Totales</span>
+          <span class="text-xl font-bold font-mono text-slate-800">{{ totalExecutions() }}</span>
+        </div>
+
+        <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-lg">
+          <span class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block">Aprobados (PASS)</span>
+          <span class="text-xl font-bold font-mono text-emerald-700">{{ passCount() }}</span>
+        </div>
+
+        <div class="p-3 bg-rose-50 border border-rose-200 rounded-lg">
+          <span class="text-[10px] font-bold text-rose-700 uppercase tracking-wider block">Brechas (FAIL)</span>
+          <span class="text-xl font-bold font-mono text-rose-700">{{ failCount() }}</span>
+        </div>
+      </div>
+
+      <!-- Test Cases List -->
+      <div class="space-y-4">
+        @for (tc of audit().testCases; track tc.id) {
+          <div class="border border-slate-200 rounded-lg overflow-hidden">
+            <!-- TestCase Header -->
+            <div class="bg-slate-50 p-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2">
+                <span class="font-mono font-bold text-slate-800">{{ tc.id }}</span>
+                <span class="text-slate-400 font-bold">&bull;</span>
+                <span class="font-mono px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                  {{ tc.sourceNodeId }} &rarr; {{ tc.targetId }}
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2 font-mono text-[11px] text-slate-500">
+                <span>Vector: <strong class="text-slate-700">{{ tc.vector }}</strong></span>
+                <span>Protocolo: <strong class="text-slate-700">{{ tc.protocol }}</strong></span>
+                @if (tc.port) {
+                  <span>Puerto: <strong class="text-slate-700">{{ tc.port }}</strong></span>
+                }
+              </div>
+            </div>
+
+            <!-- Executions inside TestCase -->
+            <div class="p-3 space-y-3 bg-white">
+              @for (exec of tc.executions; track exec.executionId) {
+                <div
+                  class="p-3 rounded-lg border text-xs space-y-2 transition-all"
+                  [class.border-rose-300]="exec.evaluation === 'FAIL'"
+                  [class.bg-rose-50/20]="exec.evaluation === 'FAIL'"
+                  [class.border-emerald-300]="exec.evaluation === 'PASS'"
+                  [class.border-slate-200]="exec.evaluation !== 'FAIL' && exec.evaluation !== 'PASS'"
+                >
+                  <!-- Execution Top Row -->
+                  <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                    <div class="flex items-center gap-2">
+                      <app-evaluation-badge [evaluation]="exec.evaluation" size="sm" />
+                      <span class="font-mono font-bold text-slate-800">
+                        {{ exec.executionId }}
+                      </span>
+                      <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                        {{ exec.status }}
+                      </span>
+                    </div>
+
+                    <div class="flex items-center gap-3 font-mono text-[11px] text-slate-500">
+                      @if (exec.durationMs !== null) {
+                        <span>Latencia: <strong class="text-slate-700">{{ exec.durationMs }} ms</strong></span>
+                      }
+                      <span>Fecha: {{ exec.createdAt | date: 'HH:mm:ss' }}</span>
+                    </div>
+                  </div>
+
+                  <!-- Execution Expected vs Observed Grid -->
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div class="p-2 rounded bg-slate-50 border border-slate-200">
+                      <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">
+                        Esperado
+                      </span>
+                      <span class="font-mono font-bold text-slate-800">
+                        {{ exec.expectedResult }}
+                      </span>
+                    </div>
+
+                    <div
+                      class="p-2 rounded border"
+                      [class.bg-rose-50]="exec.evaluation === 'FAIL'"
+                      [class.border-rose-200]="exec.evaluation === 'FAIL'"
+                      [class.text-rose-800]="exec.evaluation === 'FAIL'"
+                      [class.bg-emerald-50]="exec.evaluation === 'PASS'"
+                      [class.border-emerald-200]="exec.evaluation === 'PASS'"
+                      [class.text-emerald-800]="exec.evaluation === 'PASS'"
+                      [class.bg-slate-50]="exec.evaluation !== 'FAIL' && exec.evaluation !== 'PASS'"
+                      [class.border-slate-200]="exec.evaluation !== 'FAIL' && exec.evaluation !== 'PASS'"
+                      [class.text-slate-800]="exec.evaluation !== 'FAIL' && exec.evaluation !== 'PASS'"
+                    >
+                      <span class="block text-[10px] font-bold uppercase tracking-wider mb-0.5 opacity-70">
+                        Observado (Telemetría)
+                      </span>
+                      <span class="font-mono font-bold">
+                        {{ exec.observedResult ?? 'Sin telemetría confirmada' }}
+                      </span>
+                    </div>
+                  </div>
+
+                  <!-- Alert on FAIL -->
+                  @if (exec.evaluation === 'FAIL') {
+                    <div class="p-2 bg-rose-50 border border-rose-200 rounded flex items-center gap-2 text-rose-800 text-xs">
+                      <span class="text-sm">🚨</span>
+                      <span>
+                        <strong>Brecha de contención detectada:</strong> El tráfico observado contradice la política esperada de aislamiento.
+                      </span>
+                    </div>
+                  }
+                </div>
+              } @empty {
+                <p class="text-xs text-slate-400 italic p-2">Este caso de prueba aún no cuenta con ejecuciones registradas.</p>
+              }
+            </div>
+          </div>
+        } @empty {
+          <p class="text-xs text-slate-400 italic p-4 text-center">No se encontraron casos de prueba para esta auditoría.</p>
+        }
+      </div>
+    </div>
