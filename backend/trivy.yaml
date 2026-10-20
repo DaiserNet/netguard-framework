@@ -1,0 +1,14 @@
+severity:
+  - HIGH
+  - CRITICAL
+scan:
+  scanners:
+    - vuln
+    - secret
+  skip-dirs:
+    - node_modules
+    - dist
+    - coverage
+    - certs
+    - src/generated
+exit-code: 0

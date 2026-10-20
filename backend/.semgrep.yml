@@ -1,0 +1,14 @@
+rules:
+  - id: netguard-no-insecure-tls
+    languages: [typescript, javascript]
+    message: TLS must verify the broker/server certificate.
+    severity: ERROR
+    pattern: |
+      { ..., rejectUnauthorized: false, ... }
+  - id: netguard-no-unsafe-raw-query
+    languages: [typescript, javascript]
+    message: Use Prisma queries or parameterized SQL.
+    severity: ERROR
+    pattern-either:
+      - pattern: $CLIENT.$queryRawUnsafe(...)
+      - pattern: $CLIENT.$executeRawUnsafe(...)
