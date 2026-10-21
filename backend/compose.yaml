@@ -2,16 +2,16 @@ name: netguard-backend
 
 services:
   postgres:
-    image: postgres:18.4-alpine
+    image: postgres:16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-netguard}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-netguard_dev_secret}
       POSTGRES_DB: ${POSTGRES_DB:-netguard}
     ports:
       - "${LAB_BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
@@ -19,14 +19,15 @@ services:
       retries: 10
 
   emqx:
-    image: emqx/emqx-enterprise:6.3.0
+    image: emqx/emqx:5.8.0
     hostname: emqx.netguard.local
     restart: unless-stopped
     environment:
       EMQX_NODE__NAME: emqx@emqx.netguard.local
-      EMQX_NODE__COOKIE: ${EMQX_NODE_COOKIE:?Set EMQX_NODE_COOKIE in .env}
+      EMQX_NODE__COOKIE: ${EMQX_NODE_COOKIE:-emqx_dev_cookie_secret}
     ports:
       - "${LAB_BIND_ADDRESS:-127.0.0.1}:${MQTT_PORT:-8883}:8883"
+      - "${LAB_BIND_ADDRESS:-127.0.0.1}:18083:18083"
     volumes:
       - emqx_data:/opt/emqx/data
       - emqx_log:/opt/emqx/log

@@ -201,15 +201,15 @@ describe('CreateTestCaseUseCase', () => {
       expect(repository.create.mock.calls).toHaveLength(0);
     });
 
-    it('allows omitting port when vector is HID', async () => {
+    it('allows omitting port when vector is TLS_AUDIT', async () => {
       const result = await useCase.execute({
         ...validInput,
-        vector: TestVector.HID,
-        protocol: 'USB_KEYBOARD',
+        vector: TestVector.TLS_AUDIT,
+        protocol: 'HTTPS',
         port: null,
       });
       expect(result.port).toBeNull();
-      expect(result.vector).toBe(TestVector.HID);
+      expect(result.vector).toBe(TestVector.TLS_AUDIT);
     });
 
     it('allows omitting port when vector is RECONNAISSANCE', async () => {
@@ -225,7 +225,7 @@ describe('CreateTestCaseUseCase', () => {
   });
 
   describe('Vector', () => {
-    it.each([TestVector.CONNECTIVITY, TestVector.RECONNAISSANCE, TestVector.HID])(
+    it.each([TestVector.CONNECTIVITY, TestVector.RECONNAISSANCE, TestVector.TLS_AUDIT])(
       'accepts defined vector: %s',
       async (vector) => {
         const port = vector === TestVector.CONNECTIVITY ? 80 : null;

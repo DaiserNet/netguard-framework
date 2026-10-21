@@ -34,8 +34,8 @@ describe('TestCase Domain Invariants', () => {
   });
 
   describe('TestVector enum & validation', () => {
-    it('defines CONNECTIVITY, RECONNAISSANCE, HID', () => {
-      expect(VALID_TEST_VECTORS).toEqual(['CONNECTIVITY', 'RECONNAISSANCE', 'HID']);
+    it('defines CONNECTIVITY, RECONNAISSANCE, TLS_AUDIT', () => {
+      expect(VALID_TEST_VECTORS).toEqual(['CONNECTIVITY', 'RECONNAISSANCE', 'TLS_AUDIT']);
     });
 
     it.each(VALID_TEST_VECTORS)('accepts valid test vector: %s', (vector) => {
@@ -71,17 +71,17 @@ describe('TestCase Domain Invariants', () => {
       expect(() => validatePort(null, TestVector.CONNECTIVITY)).toThrow(InvalidPortError);
     });
 
-    it('allows omitting port when vector is HID or RECONNAISSANCE', () => {
-      expect(validatePort(undefined, TestVector.HID)).toBeNull();
-      expect(validatePort(null, TestVector.HID)).toBeNull();
+    it('allows omitting port when vector is TLS_AUDIT or RECONNAISSANCE', () => {
+      expect(validatePort(undefined, TestVector.TLS_AUDIT)).toBeNull();
+      expect(validatePort(null, TestVector.TLS_AUDIT)).toBeNull();
       expect(validatePort(undefined, TestVector.RECONNAISSANCE)).toBeNull();
       expect(validatePort(null, TestVector.RECONNAISSANCE)).toBeNull();
     });
 
-    it('still validates port range when port is provided for HID or RECONNAISSANCE', () => {
+    it('still validates port range when port is provided for TLS_AUDIT or RECONNAISSANCE', () => {
       expect(validatePort(80, TestVector.RECONNAISSANCE)).toBe(80);
       expect(() => validatePort(0, TestVector.RECONNAISSANCE)).toThrow(InvalidPortError);
-      expect(() => validatePort(99999, TestVector.HID)).toThrow(InvalidPortError);
+      expect(() => validatePort(99999, TestVector.TLS_AUDIT)).toThrow(InvalidPortError);
     });
   });
 

@@ -97,7 +97,7 @@ describe('ReceiveTelemetryUseCase', () => {
     ['testCaseId', '67d79b29-e85d-4f7f-a63e-f1b9b1d9df30', 'TEST_CASE_MISMATCH'],
     ['nodeId', 'ESP32-02', 'NODE_MISMATCH'], ['auditId', 'OTHER', 'AUDIT_MISMATCH'],
     ['sourceNodeId', 'ESP32-02', 'SOURCE_MISMATCH'], ['targetId', 'OTHER', 'TARGET_MISMATCH'],
-    ['vector', TestVector.HID, 'VECTOR_MISMATCH'],
+    ['vector', TestVector.TLS_AUDIT, 'VECTOR_MISMATCH'],
   ])('rejects inconsistent %s', async (key, value, code) => {
     await expect(useCase.execute({ ...telemetryPayload, [key]: value })).rejects.toMatchObject({ code });
     expect(telemetry.execute.mock.calls).toHaveLength(0);

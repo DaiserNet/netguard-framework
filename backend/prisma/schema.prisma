@@ -57,7 +57,7 @@ model AuditLog {
 enum TestVector {
   CONNECTIVITY
   RECONNAISSANCE
-  HID
+  TLS_AUDIT
 }
 
 enum ExpectedResult {
