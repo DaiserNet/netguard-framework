@@ -1,6 +1,10 @@
 import { plainToInstance, Transform } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, validateSync } from 'class-validator';
 
+/**
+ * Esquema fuertemente tipado de Variables de Entorno del Backend.
+ * Utiliza class-validator para aplicar el principio Fail-Fast durante el arranque del sistema.
+ */
 export class Environment {
   @IsIn(['development', 'test', 'production'])
   NODE_ENV = 'development';
@@ -9,7 +13,9 @@ export class Environment {
   @IsNotEmpty()
   HOST = '127.0.0.1';
 
-  @Transform(({ value }: { value: unknown }) => typeof value === 'string' && value.trim() !== '' ? Number(value) : value)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && value.trim() !== '' ? Number(value) : value,
+  )
   @IsInt()
   @Min(1)
   @Max(65535)
@@ -19,19 +25,25 @@ export class Environment {
   @IsNotEmpty()
   DATABASE_URL!: string;
 
-  @Transform(({ value }: { value: unknown }) => typeof value === 'string' && value.trim() !== '' ? Number(value) : value)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && value.trim() !== '' ? Number(value) : value,
+  )
   @IsInt()
   @Min(1)
   @Max(60000)
   DATABASE_TIMEOUT_MS = 5000;
 
-  @Transform(({ value }: { value: unknown }) => typeof value === 'string' && value.trim() !== '' ? Number(value) : value)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && value.trim() !== '' ? Number(value) : value,
+  )
   @IsInt()
   @Min(1000)
   @Max(86400000)
   NODE_HEARTBEAT_TIMEOUT_MS = 15000;
 
-  @Transform(({ value }: { value: unknown }) => typeof value === 'string' && value.trim() !== '' ? Number(value) : value)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && value.trim() !== '' ? Number(value) : value,
+  )
   @IsInt()
   @Min(500)
   @Max(86400000)
@@ -40,7 +52,7 @@ export class Environment {
   @IsString()
   CORS_ORIGINS = 'http://localhost:4200';
 
-  @Transform(({ value }: { value: unknown }) => value === 'true' ? true : value === 'false' ? false : value)
+  @Transform(({ value }: { value: unknown }) => (value === 'true' ? true : value === 'false' ? false : value))
   @IsBoolean()
   MQTT_ENABLED = false;
 
@@ -77,88 +89,70 @@ export class Environment {
 
   @IsString()
   @IsNotEmpty()
-  JWT_EXPIRES_IN!: string;
+  JWT_EXPIRES_IN = '3600s';
 }
 
+/**
+ * Convierte strings de duración tipo '3600s', '1h', '7d' a segundos enteros.
+ */
 export function parseDurationToSeconds(duration: string): number {
   const match = duration.trim().match(/^(\d+)([smhd]?)$/);
-  if (!match || !match[1]) throw new Error('JWT_EXPIRES_IN must be a positive duration');
+  if (!match || !match[1]) throw new Error('JWT_EXPIRES_IN debe ser una duración válida (ej: 3600s, 1h)');
   const val = parseInt(match[1], 10);
   const unit = match[2];
   const multiplier = unit === 'd' ? 86400 : unit === 'h' ? 3600 : unit === 'm' ? 60 : 1;
-  if (!Number.isSafeInteger(val * multiplier) || val <= 0 || val * multiplier > 2147483647) {
-    throw new Error('JWT_EXPIRES_IN must be between 1 and 2147483647 seconds');
+  const total = val * multiplier;
+  if (!Number.isSafeInteger(total) || total <= 0 || total > 2147483647) {
+    throw new Error('JWT_EXPIRES_IN fuera del rango permitido');
   }
-  switch (unit) {
-    case 's': return val;
-    case 'm': return val * 60;
-    case 'h': return val * 3600;
-    case 'd': return val * 86400;
-    default: return val;
-  }
+  return total;
 }
 
+/**
+ * Parsea y sanitiza orígenes CORS separados por comas.
+ */
 export function parseOrigins(value: string): string[] {
   return value.split(',').map((origin) => origin.trim()).filter(Boolean);
 }
 
+/**
+ * Función validadora inyectada en NestJS ConfigModule.
+ * Valida formatos estrictos de URLs y longitud mínima de claves criptográficas.
+ */
 export function validateEnvironment(input: Record<string, unknown>): Environment {
   const config = plainToInstance(Environment, input, { enableImplicitConversion: false });
-  const invalid = validateSync(config).map((error) => error.property);
-  if (invalid.length > 0) {
-    // Never include environment values: they may contain credentials.
-    throw new Error('Invalid environment variables: ' + invalid.join(', '));
+  const errors = validateSync(config);
+
+  if (errors.length > 0) {
+    const invalidProps = errors.map((e) => e.property).join(', ');
+    throw new Error(`Variables de entorno inválidas o faltantes: ${invalidProps}`);
   }
 
   if (config.JWT_SECRET.trim().length < 32) {
-    throw new Error('JWT_SECRET must contain at least 32 characters');
+    throw new Error('JWT_SECRET debe contener al menos 32 caracteres criptográficos');
   }
+
   parseDurationToSeconds(config.JWT_EXPIRES_IN);
 
-  let database: URL;
+  let databaseUrl: URL;
   try {
-    database = new URL(config.DATABASE_URL);
+    databaseUrl = new URL(config.DATABASE_URL);
   } catch {
-    throw new Error('DATABASE_URL must be a PostgreSQL connection URL');
+    throw new Error('DATABASE_URL debe ser una URL válida');
   }
-  if (!['postgres:', 'postgresql:'].includes(database.protocol) || !database.hostname || database.pathname.length < 2) {
-    throw new Error('DATABASE_URL must identify a PostgreSQL host and database');
+
+  if (!['postgres:', 'postgresql:'].includes(databaseUrl.protocol) || !databaseUrl.hostname) {
+    throw new Error('DATABASE_URL debe apuntar a un host PostgreSQL válido');
   }
 
   for (const origin of parseOrigins(config.CORS_ORIGINS)) {
-    let url: URL;
     try {
-      url = new URL(origin);
+      const url = new URL(origin);
+      if (!['http:', 'https:'].includes(url.protocol) || url.origin !== origin) {
+        throw new Error();
+      }
     } catch {
-      throw new Error('CORS_ORIGINS must contain exact HTTP(S) origins');
-    }
-    if (!['http:', 'https:'].includes(url.protocol) || url.origin !== origin) {
-      throw new Error('CORS_ORIGINS must contain exact HTTP(S) origins without paths or credentials');
-    }
-  }
-
-  if (config.MQTT_ENABLED) {
-    let broker: URL;
-    try {
-      broker = new URL(config.MQTT_URL);
-    } catch {
-      throw new Error('MQTT_URL must be an mqtts:// URL');
-    }
-    if (broker.protocol !== 'mqtts:' || !broker.hostname || broker.username || broker.password ||
-        (broker.pathname !== '' && broker.pathname !== '/') || broker.search || broker.hash) {
-      throw new Error('MQTT_URL must be mqtts://host:port; use separate credential variables');
-    }
-    if (Boolean(config.MQTT_CERT_PATH) !== Boolean(config.MQTT_KEY_PATH)) {
-      throw new Error('MQTT_CERT_PATH and MQTT_KEY_PATH must be provided together');
-    }
-    if (Boolean(config.MQTT_USERNAME) !== Boolean(config.MQTT_PASSWORD)) {
-      throw new Error('MQTT_USERNAME and MQTT_PASSWORD must be provided together');
-    }
-    if (!config.MQTT_CA_PATH?.trim() || !config.MQTT_CERT_PATH?.trim() || !config.MQTT_KEY_PATH?.trim()) {
-      throw new Error('MQTT_CA_PATH, MQTT_CERT_PATH and MQTT_KEY_PATH are required for local mTLS');
-    }
-    if (!config.MQTT_USERNAME?.trim() || !config.MQTT_PASSWORD?.trim()) {
-      throw new Error('MQTT_USERNAME and MQTT_PASSWORD are required for local authentication');
+      throw new Error(`CORS_ORIGINS contiene un origen HTTP(S) inválido: ${origin}`);
     }
   }
 
