@@ -2,7 +2,6 @@ name: netguard-backend
 
 services:
   # Servicio de Base de Datos Relacional: PostgreSQL 16
-  # Almacena el estado de los nodos, segmentos de red, políticas y evidencia inmutable
   postgres:
     image: postgres:16-alpine
     container_name: netguard-postgres
@@ -12,10 +11,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-netguard_dev_secret}
       POSTGRES_DB: ${POSTGRES_DB:-netguard}
     ports:
-      # Expuesto únicamente en localhost (127.0.0.1) para preservar el aislamiento Air-Gapped
       - "${LAB_BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     volumes:
-      # Volumen persistente: los datos sobreviven aunque el contenedor se apague o reinicie
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
@@ -23,8 +20,7 @@ services:
       timeout: 5s
       retries: 10
 
-  # Broker de Mensajería IoT: EMQX 5.8 (MQTT 5.0 sobre TLS)
-  # Canal bidireccional ligero y cifrado para órdenes y telemetría de las sondas ESP32
+  # Broker de Mensajería IoT: EMQX 5.8 (MQTT 5.0 sobre TLS mutuo)
   emqx:
     image: emqx/emqx:5.8.0
     container_name: netguard-emqx
@@ -34,13 +30,48 @@ services:
       EMQX_NODE__NAME: emqx@emqx.netguard.local
       EMQX_NODE__COOKIE: ${EMQX_NODE_COOKIE:-emqx_dev_cookie_secret}
     ports:
-      # Puerto 8883: Canal seguro MQTTS (TLS mutuo para los ESP32 y el backend)
       - "${LAB_BIND_ADDRESS:-127.0.0.1}:${MQTT_PORT:-8883}:8883"
-      # Puerto 18083: Dashboard de gestión web del broker EMQX
       - "${LAB_BIND_ADDRESS:-127.0.0.1}:18083:18083"
     volumes:
       - emqx_data:/opt/emqx/data
       - emqx_log:/opt/emqx/log
+      # Montajes de configuración y certificados mTLS para cumplimiento HU-004 / NE-42
+      - type: bind
+        source: ./infra/emqx/local/auth-bootstrap.json
+        target: /opt/emqx/etc/auth-bootstrap.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./infra/emqx/emqx.conf
+        target: /opt/emqx/etc/emqx.conf
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./infra/emqx/acl.conf
+        target: /opt/emqx/etc/acl.conf
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./certs/ca.crt
+        target: /opt/emqx/etc/certs/netguard-ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./certs/server.crt
+        target: /opt/emqx/etc/certs/netguard-server.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./certs/server.key
+        target: /opt/emqx/etc/certs/netguard-server.key
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD", "/opt/emqx/bin/emqx", "ctl", "status"]
       interval: 10s

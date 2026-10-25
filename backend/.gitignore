@@ -14,6 +14,7 @@ src/generated/
 
 # Certificados criptográficos locales
 certs/
+infra/emqx/local/
 *.pem
 *.key
 *.crt
