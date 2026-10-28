@@ -39,7 +39,21 @@ function setup({ root = ROOT } = {}) {
   const config = dotenv.parse(original);
 
   const defaults = {
+    NODE_ENV: 'development',
+    HOST: '127.0.0.1',
+    PORT: '3000',
+    CORS_ORIGINS: 'http://localhost:4200',
+    LAB_BIND_ADDRESS: '127.0.0.1',
+    POSTGRES_USER: 'netguard',
+    POSTGRES_PASSWORD: 'netguard_dev_secret',
+    POSTGRES_DB: 'netguard',
+    POSTGRES_PORT: '5433',
+    DATABASE_URL: 'postgresql://netguard:netguard_dev_secret@127.0.0.1:5433/netguard?schema=public',
+    DATABASE_TIMEOUT_MS: '5000',
+    NODE_HEARTBEAT_TIMEOUT_MS: '15000',
+    NODE_HEARTBEAT_CHECK_INTERVAL_MS: '5000',
     EMQX_NODE_COOKIE: randomBytes(32).toString('hex'),
+    MQTT_PORT: '8883',
     MQTT_ENABLED: 'true',
     MQTT_URL: 'mqtts://localhost:8883',
     MQTT_CLIENT_ID: 'netguard-api-local',
@@ -52,11 +66,15 @@ function setup({ root = ROOT } = {}) {
     MQTT_TEST_PASSWORD: randomBytes(32).toString('hex'),
     MQTT_TEST_CERT_PATH: 'certs/test-node.crt',
     MQTT_TEST_KEY_PATH: 'certs/test-node.key',
+    JWT_SECRET: 'super_secret_jwt_key_netguard_tesina_2026_dev',
+    JWT_EXPIRES_IN: '3600s',
+    OPERATOR_USERNAME: 'admin',
+    OPERATOR_PASSWORD: 'AdminNetGuard2026!',
   };
 
   const additions = [];
   for (const [key, value] of Object.entries(defaults)) {
-    if (!config[key]?.trim()) {
+    if (!config[key]?.trim() || (key === 'JWT_SECRET' && config[key].trim().length < 32)) {
       config[key] = value;
       additions.push(`${key}=${value}`);
     }

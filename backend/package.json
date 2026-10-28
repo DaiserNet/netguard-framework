@@ -25,7 +25,8 @@
     "certs:dev": "node scripts/generate-dev-certs.cjs",
     "mqtt:setup": "node scripts/setup-mqtt-lab.cjs",
     "verify:mqtt": "node scripts/verify-mqtt.cjs",
-    "verify:persistence": "node scripts/verify-postgres-persistence.cjs"
+    "verify:persistence": "node scripts/verify-postgres-persistence.cjs",
+    "postinstall": "prisma generate && node scripts/setup-mqtt-lab.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.0",

@@ -14,6 +14,7 @@ import { HealthModule } from './modules/health/health.module';
     ConfigModule.forRoot({
       isGlobal: true,
       cache: true,
+      envFilePath: ['.env', 'backend/.env'],
       validate: validateEnvironment,
     }),
     PrismaModule,
