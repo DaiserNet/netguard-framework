@@ -9,10 +9,6 @@ import { MessageTransportError, type MessageTransportErrorCode } from '../../app
 
 export type MqttStatus = 'up' | 'down' | 'disabled';
 
-/**
- * Servicio Central de Comunicaciones MQTT sobre TLS (HU-004 / NE-42).
- * Gestiona el cliente MQTT 5.0, publicación, suscripción y reconexión automática.
- */
 @Injectable()
 export class MqttService implements OnModuleInit, OnModuleDestroy, MessagePublisherPort, MessageSubscriberPort {
   private readonly logger = new Logger(MqttService.name);
@@ -24,12 +20,20 @@ export class MqttService implements OnModuleInit, OnModuleDestroy, MessagePublis
   private readonly pending = new Set<Promise<unknown>>();
   private readonly cancellations = new Set<(code: MessageTransportErrorCode) => void>();
 
+  private static readonly AUTHORIZED_WILDCARDS = new Set([
+    'netguard/nodes/+/telemetry',
+    'netguard/nodes/+/result',
+    'netguard/nodes/+/error',
+    'netguard/nodes/+/heartbeat',
+    'netguard/nodes/+/register',
+  ]);
+
   constructor(private readonly config: ConfigService<Environment, true>) {}
 
   onModuleInit(): void {
     if (this.client || this.closing) return;
     if (!this.config.get('MQTT_ENABLED', { infer: true })) {
-      this.logger.log('Comunicaciones MQTT deshabilitadas por configuración local');
+      this.logger.log('Comunicaciones MQTT deshabilitadas por configuracion local');
       return;
     }
 
@@ -46,29 +50,29 @@ export class MqttService implements OnModuleInit, OnModuleDestroy, MessagePublis
       this.client = connect(this.config.get('MQTT_URL', { infer: true }), createMqttOptions(settings));
     } catch (error) {
       this.logger.error('Error al inicializar cliente MQTT; verifica certificados TLS', error);
-      throw new Error('Fallo al inicializar cliente MQTT; revisa configuración y certificados');
+      throw new Error('Fallo al inicializar cliente MQTT; revisa configuracion y certificados');
     }
 
     this.client.on('connect', () => {
       if (this.closing) return;
       this.generation++;
-      this.logger.log('🔒 Conexión MQTT 5.0 establecida con éxito sobre TLS (puerto seguro)');
+      this.logger.log('Conexion MQTT 5.0 establecida con exito sobre TLS (puerto seguro)');
       for (const [topic, registration] of this.handlers) {
         void this.subscribeOnBroker(topic).catch(() => {
           if (!this.closing && this.handlers.get(topic) === registration) {
-            this.logger.error(`Fallo al restaurar suscripción MQTT a ${topic}`);
+            this.logger.error(`Fallo al restaurar suscripcion MQTT a ${topic}`);
           }
         });
       }
     });
 
     this.client.on('reconnect', () => this.logger.log('Reconectando al broker MQTT...'));
-    this.client.on('error', (err) => this.logger.error('Error en conexión MQTT:', err.message));
-    this.client.on('offline', () => this.logger.warn('Broker MQTT offline; en espera de reconexión'));
+    this.client.on('error', (err) => this.logger.error('Error en conexion MQTT:', err.message));
+    this.client.on('offline', () => this.logger.warn('Broker MQTT offline; en espera de reconexion'));
     this.client.on('close', () => {
       this.generation++;
       this.rejectPending('CONNECTION_LOST');
-      if (!this.closing) this.logger.warn('Conexión con broker MQTT cerrada');
+      if (!this.closing) this.logger.warn('Conexion con broker MQTT cerrada');
     });
 
     this.client.on('message', this.receiveMessage);
@@ -88,7 +92,7 @@ export class MqttService implements OnModuleInit, OnModuleDestroy, MessagePublis
   }
 
   async subscribe(topic: string, handler: MessageHandler): Promise<void> {
-    this.validateTopic(topic);
+    this.validateSubscriptionTopic(topic);
     this.requireClient();
     if (this.handlers.has(topic)) throw new MessageTransportError('ALREADY_SUBSCRIBED');
 
@@ -104,7 +108,7 @@ export class MqttService implements OnModuleInit, OnModuleDestroy, MessagePublis
   }
 
   async unsubscribe(topic: string): Promise<void> {
-    this.validateTopic(topic);
+    this.validateSubscriptionTopic(topic);
     if (this.closing) throw new MessageTransportError('SHUTTING_DOWN');
     if (!this.handlers.has(topic)) return;
 
@@ -130,18 +134,36 @@ export class MqttService implements OnModuleInit, OnModuleDestroy, MessagePublis
 
   private readonly receiveMessage = (topic: string, payload: Buffer): void => {
     if (this.closing) return;
-    const handler = this.handlers.get(topic)?.handler;
-    if (!handler) return;
+    const targets: MessageHandler[] = [];
+    for (const [filter, reg] of this.handlers) {
+      if (this.matchesTopic(filter, topic)) {
+        targets.push(reg.handler);
+      }
+    }
+    for (const handler of targets) {
+      const handling = Promise.resolve()
+        .then(() => handler(topic, new Uint8Array(payload)))
+        .catch((err) => {
+          this.logger.error(`Error no controlado en el manejador del topico ${topic}:`, err);
+        });
 
-    const handling = Promise.resolve()
-      .then(() => handler(topic, new Uint8Array(payload)))
-      .catch((err) => {
-        this.logger.error(`Error no controlado en el manejador del tópico ${topic}:`, err);
-      });
-
-    this.pending.add(handling);
-    void handling.then(() => this.pending.delete(handling));
+      this.pending.add(handling);
+      void handling.then(() => this.pending.delete(handling));
+    }
   };
+
+  private matchesTopic(filter: string, topic: string): boolean {
+    if (filter === topic) return true;
+    const filterParts = filter.split('/');
+    const topicParts = topic.split('/');
+    for (let i = 0; i < filterParts.length; i++) {
+      const part = filterParts[i];
+      if (part === '#') return i <= topicParts.length;
+      if (i >= topicParts.length) return false;
+      if (part !== '+' && part !== topicParts[i]) return false;
+    }
+    return filterParts.length === topicParts.length;
+  }
 
   private async subscribeOnBroker(topic: string): Promise<void> {
     const client = this.requireClient();
@@ -170,6 +192,20 @@ export class MqttService implements OnModuleInit, OnModuleDestroy, MessagePublis
       Buffer.byteLength(topic, 'utf8') > 65535 ||
       Buffer.from(topic, 'utf8').toString('utf8') !== topic
     ) {
+      throw new MessageTransportError('INVALID_TOPIC');
+    }
+  }
+
+  private validateSubscriptionTopic(topic: string): void {
+    if (
+      !topic ||
+      topic.includes('\0') ||
+      Buffer.byteLength(topic, 'utf8') > 65535 ||
+      Buffer.from(topic, 'utf8').toString('utf8') !== topic
+    ) {
+      throw new MessageTransportError('INVALID_TOPIC');
+    }
+    if (/[+#]/u.test(topic) && !MqttService.AUTHORIZED_WILDCARDS.has(topic)) {
       throw new MessageTransportError('INVALID_TOPIC');
     }
   }
@@ -239,7 +275,7 @@ export class MqttService implements OnModuleInit, OnModuleDestroy, MessagePublis
         client.endAsync(force),
         new Promise<void>((resolve) => {
           endTimer = setTimeout(() => {
-            this.logger.warn('Tiempo límite de cierre MQTT alcanzado; forzando cierre de socket');
+            this.logger.warn('Tiempo limite de cierre MQTT alcanzado; forzando cierre de socket');
             client.stream?.destroy();
             resolve();
           }, 3000);

@@ -1,14 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { validateEnvironment } from './config/environment';
 import { PrismaModule } from './shared/infrastructure/persistence/prisma.module';
 import { MqttModule } from './shared/infrastructure/mqtt/mqtt.module';
 import { HealthModule } from './modules/health/health.module';
+import { NodesModule } from './modules/nodes/nodes.module';
 
-/**
- * Módulo Raíz de la Aplicación (NestJS).
- * En la Fase 2 orquesta ConfigModule, PrismaModule, MqttModule y HealthModule.
- */
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -17,9 +15,11 @@ import { HealthModule } from './modules/health/health.module';
       envFilePath: ['.env', 'backend/.env'],
       validate: validateEnvironment,
     }),
+    ScheduleModule.forRoot(),
     PrismaModule,
     MqttModule,
     HealthModule,
+    NodesModule,
   ],
 })
 export class AppModule {}
