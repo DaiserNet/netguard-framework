@@ -7,6 +7,7 @@ import { MqttModule } from './shared/infrastructure/mqtt/mqtt.module';
 import { HealthModule } from './modules/health/health.module';
 import { NodesModule } from './modules/nodes/nodes.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { TopologyModule } from './modules/topology/topology.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { AuthModule } from './modules/auth/auth.module';
     HealthModule,
     NodesModule,
     AuthModule,
+    TopologyModule,
   ],
 })
 export class AppModule {}
