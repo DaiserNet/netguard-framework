@@ -240,3 +240,5 @@ model User {
   @@index([username], map: "idx_users_username")
   @@map("users")
 }
+
+

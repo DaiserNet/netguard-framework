@@ -89,7 +89,7 @@ export class Environment {
 
   @IsString()
   @IsNotEmpty()
-  JWT_EXPIRES_IN = '3600s';
+  JWT_EXPIRES_IN = '8h';
 }
 
 /**

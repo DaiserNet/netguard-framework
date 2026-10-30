@@ -6,6 +6,7 @@ import { PrismaModule } from './shared/infrastructure/persistence/prisma.module'
 import { MqttModule } from './shared/infrastructure/mqtt/mqtt.module';
 import { HealthModule } from './modules/health/health.module';
 import { NodesModule } from './modules/nodes/nodes.module';
+import { AuthModule } from './modules/auth/auth.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { NodesModule } from './modules/nodes/nodes.module';
     MqttModule,
     HealthModule,
     NodesModule,
+    AuthModule,
   ],
 })
 export class AppModule {}
