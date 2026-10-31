@@ -21,6 +21,7 @@ export class NodesService implements OnModuleInit {
     } catch {
       this.logger.warn('No fue posible suscribir inmediatamente al topico de heartbeats');
     }
+    this.logger.log('Suscrito exitosamente al canal de heartbeats: netguard/nodes/+/heartbeat');
   }
 
   async register(dto: RegisterNodeDto): Promise<Esp32Node> {
@@ -111,6 +112,7 @@ export class NodesService implements OnModuleInit {
         ...(typeof parsed.firmwareVersion === 'string' ? { firmwareVersion: parsed.firmwareVersion } : {}),
       },
     });
+    this.logger.log(`💓 Heartbeat recibido de sonda '${nodeId}' -> Estado: ${targetStatus}`);
   }
 
   @Cron(CronExpression.EVERY_5_SECONDS)

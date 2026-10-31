@@ -93,17 +93,19 @@ export class MqttService implements OnModuleInit, OnModuleDestroy, MessagePublis
 
   async subscribe(topic: string, handler: MessageHandler): Promise<void> {
     this.validateSubscriptionTopic(topic);
-    this.requireClient();
+    if (this.closing) throw new MessageTransportError('SHUTTING_DOWN');
     if (this.handlers.has(topic)) throw new MessageTransportError('ALREADY_SUBSCRIBED');
 
     const registration = { handler };
     this.handlers.set(topic, registration);
 
-    try {
-      await this.subscribeOnBroker(topic);
-    } catch (error) {
-      if (this.handlers.get(topic) === registration) this.handlers.delete(topic);
-      throw error;
+    if (this.client?.connected) {
+      try {
+        await this.subscribeOnBroker(topic);
+      } catch (error) {
+        if (this.handlers.get(topic) === registration) this.handlers.delete(topic);
+        throw error;
+      }
     }
   }
 

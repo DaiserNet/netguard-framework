@@ -8,6 +8,7 @@ import { HealthModule } from './modules/health/health.module';
 import { NodesModule } from './modules/nodes/nodes.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { TopologyModule } from './modules/topology/topology.module';
+import { TestCasesModule } from './modules/test-cases/test-cases.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { TopologyModule } from './modules/topology/topology.module';
     NodesModule,
     AuthModule,
     TopologyModule,
+    TestCasesModule,
   ],
 })
 export class AppModule {}

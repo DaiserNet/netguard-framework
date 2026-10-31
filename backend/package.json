@@ -28,7 +28,9 @@
     "verify:persistence": "node scripts/verify-postgres-persistence.cjs",
     "seed:admin": "node scripts/seed-admin.cjs",
     "postinstall": "prisma generate && node scripts/setup-mqtt-lab.cjs",
-    "seed:topology": "node scripts/seed-topology.cjs"
+    "seed:topology": "node scripts/seed-topology.cjs",
+    "seed:cases": "node scripts/seed-test-cases.cjs",
+    "simulate:node": "node scripts/simulate-node.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.0",
