@@ -9,6 +9,7 @@ import { NodesModule } from './modules/nodes/nodes.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { TopologyModule } from './modules/topology/topology.module';
 import { TestCasesModule } from './modules/test-cases/test-cases.module';
+import { EvidenceModule } from './modules/audits/evidence/evidence.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { TestCasesModule } from './modules/test-cases/test-cases.module';
     AuthModule,
     TopologyModule,
     TestCasesModule,
+    EvidenceModule,
   ],
 })
 export class AppModule {}
