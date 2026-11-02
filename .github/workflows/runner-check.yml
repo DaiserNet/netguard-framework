@@ -1,0 +1,31 @@
+name: NetGuard Runner Check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Comprobar runner Ubuntu
+    runs-on: [self-hosted, linux, x64, netguard-ci]
+    timeout-minutes: 5
+
+    steps:
+      - name: Comprobar usuario y arquitectura
+        shell: bash
+        run: |
+          whoami
+          test "$(whoami)" = gha
+          uname -m
+
+      - name: Comprobar herramientas disponibles
+        shell: bash
+        run: |
+          git --version
+          docker version
+          docker compose version
+          openssl version
+          python3 --version
+          timeout --version | head -n 1
