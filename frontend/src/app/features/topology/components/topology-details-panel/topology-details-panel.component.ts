@@ -27,7 +27,7 @@ import { TopologyNode } from '../../models/topology.model';
           </div>
           <button
             type="button"
-            (click)="close.emit()"
+            (click)="closeRequested.emit()"
             class="text-slate-400 hover:text-slate-600 text-lg leading-none p-1"
             title="Cerrar panel"
             aria-label="Cerrar panel de detalles"
@@ -257,7 +257,7 @@ import { TopologyNode } from '../../models/topology.model';
 })
 export class TopologyDetailsPanelComponent {
   readonly element = input<TopologyNode | null>(null);
-  readonly close = output<void>();
+  readonly closeRequested = output<void>();
   readonly setAsOrigin = output<string>();
   readonly setAsTarget = output<string>();
 

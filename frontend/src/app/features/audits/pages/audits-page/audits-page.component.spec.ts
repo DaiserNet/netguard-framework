@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuditsFacade } from '../../facades/audits.facade';
 import { AuditDetail, AuditHistoryItem } from '../../models/audit.model';
 import { AuditsPageComponent } from './audits-page.component';
+import { EvaluationResult } from '../../../realtime/models/realtime-event.model';
 
 describe('AuditsPageComponent', () => {
-  let component: AuditsPageComponent;
   let fixture: ComponentFixture<AuditsPageComponent>;
 
   const mockItem: AuditHistoryItem = {
@@ -46,7 +46,7 @@ describe('AuditsPageComponent', () => {
     filterFrom: ReturnType<typeof signal<string>>;
     filterTo: ReturnType<typeof signal<string>>;
     filterNodeId: ReturnType<typeof signal<string>>;
-    filterEvaluation: ReturnType<typeof signal<any>>;
+    filterEvaluation: ReturnType<typeof signal<'ALL' | EvaluationResult>>;
   };
 
   beforeEach(async () => {
@@ -73,7 +73,7 @@ describe('AuditsPageComponent', () => {
       filterFrom: signal(''),
       filterTo: signal(''),
       filterNodeId: signal(''),
-      filterEvaluation: signal('ALL'),
+      filterEvaluation: signal<'ALL' | EvaluationResult>('ALL'),
     };
 
     await TestBed.configureTestingModule({
@@ -82,7 +82,6 @@ describe('AuditsPageComponent', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(AuditsPageComponent);
-    component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
