@@ -1,4 +1,5 @@
-import { Inject, Injectable, Logger, NotFoundException, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException, Optional, type OnModuleInit } from '@nestjs/common';
+import { AuditEventsGateway } from '../events/audit-events.gateway';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { Environment } from '../../config/environment';
@@ -11,7 +12,12 @@ import { RegisterNodeDto } from './dto/register-node.dto';
 export class NodesService implements OnModuleInit {
   private readonly logger = new Logger(NodesService.name);
 
-  constructor(private readonly prisma: PrismaService, private readonly config: ConfigService<Environment, true>, @Inject(MESSAGE_SUBSCRIBER) private readonly subscriber: MessageSubscriberPort) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService<Environment, true>,
+    @Inject(MESSAGE_SUBSCRIBER) private readonly subscriber: MessageSubscriberPort,
+    @Optional() private readonly eventsGateway?: AuditEventsGateway,
+  ) {}
 
   async onModuleInit(): Promise<void> {
     try {
@@ -29,7 +35,7 @@ export class NodesService implements OnModuleInit {
     const logicalSegment = dto.logicalSegment || dto.segmentId || dto.logical_segment;
     const now = new Date();
 
-    return this.prisma.esp32Node.upsert({
+    const nodeResult = await this.prisma.esp32Node.upsert({
       where: { nodeId: dto.nodeId },
       create: {
         nodeId: dto.nodeId,
@@ -50,6 +56,8 @@ export class NodesService implements OnModuleInit {
         errorReason: null,
       },
     });
+    this.eventsGateway?.emitNodeStatus({ nodeId: nodeResult.nodeId, status: nodeResult.status, ip: nodeResult.ip });
+    return nodeResult;
   }
 
   async findAll(): Promise<Esp32Node[]> {
@@ -113,6 +121,7 @@ export class NodesService implements OnModuleInit {
       },
     });
     this.logger.log(`💓 Heartbeat recibido de sonda '${nodeId}' -> Estado: ${targetStatus}`);
+    this.eventsGateway?.emitNodeStatus({ nodeId, status: targetStatus });
   }
 
   @Cron(CronExpression.EVERY_5_SECONDS)

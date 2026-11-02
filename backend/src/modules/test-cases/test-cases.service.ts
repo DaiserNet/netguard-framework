@@ -7,7 +7,9 @@ import {
   NotFoundException,
   ServiceUnavailableException,
   UnprocessableEntityException,
+  Optional,
 } from '@nestjs/common';
+import { AuditEventsGateway } from '../events/audit-events.gateway';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../shared/infrastructure/persistence/prisma.service';
 import { TopologyService } from '../topology/topology.service';
@@ -35,6 +37,8 @@ export class TestCasesService {
     private readonly nodesService: NodesService,
     @Inject(MESSAGE_PUBLISHER)
     private readonly messagePublisher: MessagePublisherPort,
+    @Optional()
+    private readonly eventsGateway?: AuditEventsGateway,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -295,7 +299,7 @@ export class TestCasesService {
       );
     }
 
-    return {
+    const responseDto: TestExecutionResponseDto = {
       executionId,
       testCaseId: testCase.id,
       nodeId,
@@ -304,6 +308,9 @@ export class TestCasesService {
       createdAt: now.toISOString(),
       command: commandPayload,
     };
+
+    this.eventsGateway?.emitExecutionDispatched(responseDto);
+    return responseDto;
   }
 
   async findExecutionById(executionId: string): Promise<TestExecution | null> {

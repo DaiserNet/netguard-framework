@@ -1,4 +1,5 @@
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException, type OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException, Optional, type OnModuleInit } from '@nestjs/common';
+import { AuditEventsGateway } from '../../events/audit-events.gateway';
 import { randomUUID } from 'node:crypto';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -27,7 +28,12 @@ export interface ProcessTelemetryResult {
 export class EvidenceService implements OnModuleInit {
   private readonly logger = new Logger(EvidenceService.name);
 
-  constructor(private readonly prisma: PrismaService, private readonly evaluator: EvaluationEngineService, @Inject(MESSAGE_SUBSCRIBER) private readonly subscriber: MessageSubscriberPort) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly evaluator: EvaluationEngineService,
+    @Inject(MESSAGE_SUBSCRIBER) private readonly subscriber: MessageSubscriberPort,
+    @Optional() private readonly eventsGateway?: AuditEventsGateway,
+  ) {}
 
   async onModuleInit(): Promise<void> {
     try {
@@ -131,7 +137,7 @@ export class EvidenceService implements OnModuleInit {
       }),
     );
 
-    return this.prisma.$transaction(async (tx) => {
+    const txResult = await this.prisma.$transaction(async (tx) => {
       const telemetry = await tx.telemetryEvent.create({
         data: {
           id: telemetryId,
@@ -196,6 +202,22 @@ export class EvidenceService implements OnModuleInit {
         reason: evaluation.reason,
       };
     });
+
+    this.eventsGateway?.emitExecutionCompleted({
+      executionId: execution.executionId,
+      auditId: execution.testCase.auditId,
+      testCaseId: execution.testCase.id,
+      nodeId: dto.nodeId,
+      targetId: execution.testCase.targetId,
+      verdict: evaluation.verdict,
+      reason: evaluation.reason,
+      observedResult: observed,
+      durationMs,
+      evidenceId: txResult.evidence.telemetryId,
+      telemetryId,
+    });
+
+    return txResult;
   }
 
   async findByAuditId(auditId: string): Promise<AuditEvidence[]> {
