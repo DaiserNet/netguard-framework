@@ -356,5 +356,5 @@ export class OrderTestPanelComponent {
   readonly selectNode = output<string>();
   readonly selectTestCase = output<string>();
   readonly dispatch = output<void>();
-  readonly reset = output<void>();
+  readonly resetRequested = output<void>();
 }

@@ -73,7 +73,9 @@ describe('AuthFacade', () => {
     );
 
     facade.login({ username: 'wrong', password: 'wrong' }).subscribe({
-      error: () => {},
+      error: (error: unknown) => {
+        expect(error).toMatchObject({ status: 401 });
+      },
     });
 
     expect(facade.isAuthenticated()).toBe(false);

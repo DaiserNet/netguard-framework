@@ -91,6 +91,9 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      - name: Ejecutar lint
+        run: npm run lint
+
       - name: Ejecutar todas las pruebas unitarias
         run: npm test -- --watch=false
 

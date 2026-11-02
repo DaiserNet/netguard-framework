@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -54,7 +54,9 @@ describe('authInterceptor', () => {
 
   it('should call authFacade.logout when a protected request returns 401', () => {
     httpClient.get('/api/v1/audits').subscribe({
-      error: () => {},
+      error: (error: unknown) => {
+        expect(error).toMatchObject({ status: 401 });
+      },
     });
 
     const req = httpMock.expectOne('/api/v1/audits');
@@ -65,7 +67,9 @@ describe('authInterceptor', () => {
 
   it('should not call authFacade.logout when /auth/login returns 401', () => {
     httpClient.post('/api/v1/auth/login', {}).subscribe({
-      error: () => {},
+      error: (error: unknown) => {
+        expect(error).toMatchObject({ status: 401 });
+      },
     });
 
     const req = httpMock.expectOne('/api/v1/auth/login');

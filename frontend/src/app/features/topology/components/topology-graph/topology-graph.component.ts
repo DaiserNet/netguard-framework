@@ -233,7 +233,7 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
   }
 
   private initCytoscape(container: HTMLElement): void {
-    let hasCanvas2D = false;
+    let hasCanvas2D: boolean;
     try {
       const testCanvas = document.createElement('canvas');
       hasCanvas2D = !!testCanvas.getContext && !!testCanvas.getContext('2d');

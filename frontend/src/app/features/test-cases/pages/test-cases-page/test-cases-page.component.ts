@@ -30,7 +30,11 @@ export class TestCasesPageComponent implements OnInit {
     this.testCasesFacade.loadTestCases();
   }
   onFormSubmit(request: CreateTestCaseRequest): void {
-    // The facade displays submission errors; consume them here to avoid an unhandled stream error.
-    this.testCasesFacade.createTestCase(request).subscribe({ error: () => {} });
+    this.testCasesFacade.createTestCase(request).subscribe({
+      error: () => {
+        // TestCasesFacade registra el error y la plantilla lo muestra.
+        // Aquí se consume para evitar un error de suscripción sin manejar.
+      },
+    });
   }
 }
