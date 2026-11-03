@@ -1,0 +1,207 @@
+#include "ng_core.h"
+#include "cJSON.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static const cJSON *item(const cJSON *j, const char *name) { return cJSON_GetObjectItemCaseSensitive(j, name); }
+static bool eq(const cJSON *j, const char *name, const char *value) {
+    const cJSON *v = item(j, name);
+    return cJSON_IsString(v) && strcmp(v->valuestring, value) == 0;
+}
+static bool text_copy(const cJSON *j, const char *name, char *out, size_t cap) {
+    const cJSON *v = item(j, name);
+    if (!cJSON_IsString(v) || !v->valuestring[0] || strlen(v->valuestring) >= cap) return false;
+    for (const unsigned char *p = (const unsigned char *)v->valuestring; *p; ++p)
+        if (*p < 32 || *p > 126) return false;
+    strcpy(out, v->valuestring);
+    return true;
+}
+static bool number_port(const cJSON *j, uint16_t *out) {
+    if (!cJSON_IsNumber(j) || j->valuedouble < 1 || j->valuedouble > 65535 ||
+        j->valuedouble != (double)j->valueint) return false;
+    *out = (uint16_t)j->valueint;
+    return true;
+}
+/* Canonical dotted IPv4 only: no hostnames, CIDRs, multicast, loopback or public IP. */
+bool ng_private_ipv4(const char *ip) {
+    if (!ip || strlen(ip) > 15) return false;
+    unsigned a, b, c, d; char tail;
+    if (sscanf(ip, "%u.%u.%u.%u%c", &a, &b, &c, &d, &tail) != 4 ||
+        a > 255 || b > 255 || c > 255 || d > 255) return false;
+    char canonical[16];
+    snprintf(canonical, sizeof(canonical), "%u.%u.%u.%u", a,b,c,d);
+    if (strcmp(canonical, ip) || d == 0 || d == 255) return false;
+    return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
+}
+bool ng_policy_init(ng_policy_t *out, const char *ip, const char *csv) {
+    if (!out) return false;
+    memset(out, 0, sizeof(*out));
+    if (!ng_private_ipv4(ip) || !csv || !*csv) return false;
+    ng_policy_t p = {0}; strcpy(p.ip, ip);
+    const char *s = csv;
+    while (*s) {
+        if (p.count == NG_MAX_PORTS || *s < '0' || *s > '9') return false;
+        char *end; unsigned long n = strtoul(s, &end, 10);
+        if (n < 1 || n > 65535 || (end[0] && end[0] != ',')) return false;
+        for (size_t i = 0; i < p.count; ++i) if (p.ports[i] == n) return false;
+        p.ports[p.count++] = (uint16_t)n;
+        if (!*end) break;
+        s = end + 1; if (!*s) return false;
+    }
+    *out = p;
+    return true;
+}
+bool ng_authorized(const ng_policy_t *p, const char *ip, uint16_t port) {
+    if (!p || !ip || strcmp(p->ip, ip) || !ng_private_ipv4(ip)) return false;
+    for (size_t i = 0; i < p->count && i < NG_MAX_PORTS; ++i) if (p->ports[i] == port) return true;
+    return false;
+}
+/* Reject duplicate JSON keys anywhere, including nested parameters. */
+static bool unique_keys(const cJSON *j) {
+    if (!j) return false;
+    for (const cJSON *a = j->child; a; a = a->next) {
+        if (cJSON_IsObject(j)) for (const cJSON *b = a->next; b; b = b->next)
+            if (a->string && b->string && !strcmp(a->string, b->string)) return false;
+        if ((cJSON_IsObject(a) || cJSON_IsArray(a)) && !unique_keys(a)) return false;
+    }
+    return true;
+}
+/* Bound parser recursion before cJSON allocates/traverses an untrusted message. */
+static cJSON *bounded_json(const char *s) {
+    if (!s || strlen(s)>NG_MAX_MESSAGE || strstr(s,"\\u0000")) return NULL;
+    unsigned depth=0; bool quoted=false, escaped=false;
+    for (const char *p=s;*p;++p) {
+        if (quoted) {
+            if (escaped) escaped=false;
+            else if (*p=='\\') escaped=true;
+            else if (*p=='\"') quoted=false;
+        } else if (*p=='\"') quoted=true;
+        else if (*p=='{' || *p=='[') { if (++depth>8) return NULL; }
+        else if (*p=='}' || *p==']') { if (!depth) return NULL; --depth; }
+    }
+    if (quoted || depth) return NULL;
+    return cJSON_ParseWithOpts(s,NULL,true);
+}
+bool ng_command_parse(const char *json, const char *node, const ng_policy_t *policy,
+                      ng_command_t *out, const char **reason) {
+    *reason = "INVALID_SCHEMA";
+    if (!json || strlen(json) > NG_MAX_MESSAGE) return false;
+    cJSON *j = bounded_json(json);
+    ng_command_t c = {0}; bool ok = false;
+    if (!cJSON_IsObject(j) || !unique_keys(j)) goto done;
+    if (!eq(j,"command","RUN_AUDIT") || !eq(j,"nodeId",node) || !eq(j,"protocol","TCP") ||
+        !text_copy(j,"nodeId",c.node_id,sizeof(c.node_id)) ||
+        !text_copy(j,"executionId",c.execution_id,sizeof(c.execution_id)) ||
+        !text_copy(j,"testCaseId",c.test_case_id,sizeof(c.test_case_id)) ||
+        !text_copy(j,"auditId",c.audit_id,sizeof(c.audit_id)) ||
+        !text_copy(j,"targetId",c.target_id,sizeof(c.target_id)) ||
+        !text_copy(j,"targetIp",c.ip,sizeof(c.ip))) goto done;
+    const cJSON *params = item(j,"parameters");
+    const cJSON *budget = item(params,"timeoutMs");
+    if (!cJSON_IsObject(params) || !cJSON_IsNumber(budget) ||
+        budget->valuedouble != budget->valueint || budget->valueint < NG_TCP_TIMEOUT_MS ||
+        budget->valueint > 60000) goto done;
+    char stamp[40];
+    if (!text_copy(j,"timestamp",stamp,sizeof(stamp))) goto done;
+    if (eq(j,"vector","CONNECTIVITY")) {
+        if (!number_port(item(j,"port"), &c.ports[0])) goto done;
+        c.count = 1;
+    } else if (eq(j,"vector","RECONNAISSANCE")) {
+        c.recon = true;
+        const cJSON *ports = item(params,"ports");
+        int n = cJSON_GetArraySize(ports);
+        *reason = "EXPLICIT_PORTS_REQUIRED";
+        if (!cJSON_IsArray(ports) || n < 1 || n > NG_MAX_PORTS) goto done;
+        c.count = (size_t)n;
+        for (int i=0;i<n;++i) {
+            if (!number_port(cJSON_GetArrayItem(ports,i), &c.ports[i])) goto done;
+            for (int k=0;k<i;++k) if (c.ports[k] == c.ports[i]) goto done;
+        }
+        if (budget->valueint < (int)c.count * NG_TCP_TIMEOUT_MS) goto done;
+    } else { *reason = "UNSUPPORTED_VECTOR"; goto done; }
+    *reason = "UNAUTHORIZED_TARGET";
+    for (size_t i=0;i<c.count;++i) if (!ng_authorized(policy,c.ip,c.ports[i])) goto done;
+    *out = c; *reason = "OK"; ok = true;
+done:
+    cJSON_Delete(j); return ok;
+}
+bool ng_seen(const ng_dedup_t *s, const char *id) {
+    for (size_t i=0;i<NG_DEDUP_SIZE;++i) if (!strcmp(s->ids[i],id)) return true;
+    return false;
+}
+void ng_remember(ng_dedup_t *s, const char *id) {
+    if (!id || !*id || strlen(id) >= NG_ID_SIZE || ng_seen(s,id)) return;
+    strcpy(s->ids[s->next % NG_DEDUP_SIZE], id);
+    s->next = (s->next + 1) % NG_DEDUP_SIZE;
+}
+uint32_t ng_backoff_ms(unsigned n, uint32_t r) {
+    uint32_t base = n >= 4 ? 30000 : (2000U << n);
+    uint32_t jitter = r % (base / 5 + 1);
+    return base == 30000 ? base - jitter : base + jitter;
+}
+bool ng_registration_due(ng_registration_state_t *s,const char *ip,int64_t now) {
+    if (!ip || !*ip || strlen(ip)>=sizeof(s->current)) return false;
+    if (strcmp(s->current,ip)) {
+        strcpy(s->current,ip); s->attempt=0; s->due_ms=0;
+    }
+    return strcmp(s->registered,ip) && strcmp(s->rejected,ip) && now>=s->due_ms;
+}
+uint32_t ng_registration_complete(ng_registration_state_t *s,int status,int64_t now,uint32_t random) {
+    if (status==200) { strcpy(s->registered,s->current); s->attempt=0; return 0; }
+    if (status>=300 && status<500 && status!=408 && status!=429) {
+        strcpy(s->rejected,s->current); return 0;
+    }
+    uint32_t delay=ng_backoff_ms(s->attempt,random);
+    if (s->attempt<4) ++s->attempt;
+    s->due_ms=now+delay; return delay;
+}
+char *ng_registration_json(const char *id,const char *ver,const char *ip,const char *seg) {
+    if (!id || !*id || strlen(id)>50 || !ver || !*ver || strlen(ver)>50 ||
+        !ip || !*ip || !seg || !*seg || strlen(seg)>100) return NULL;
+    cJSON *j = cJSON_CreateObject();
+    if (!j) return NULL;
+    bool ok = cJSON_AddStringToObject(j,"nodeId",id) &&
+        cJSON_AddStringToObject(j,"firmwareVersion",ver) &&
+        cJSON_AddStringToObject(j,"ipAddress",ip) && cJSON_AddStringToObject(j,"logicalSegment",seg);
+    char *s = ok ? cJSON_PrintUnformatted(j) : NULL; cJSON_Delete(j); return s;
+}
+bool ng_registration_response(const char *json,const char *id,const char *ver,const char *ip,const char *seg) {
+    cJSON *j = bounded_json(json);
+    bool ok = cJSON_IsObject(j) && unique_keys(j) && eq(j,"nodeId",id) &&
+        eq(j,"firmwareVersion",ver) && eq(j,"ip",ip) && eq(j,"logicalSegment",seg) &&
+        eq(j,"status","ACTIVE") && cJSON_IsNull(item(j,"errorReason"));
+    const char *dates[] = {"lastActivityAt","registeredAt","createdAt","updatedAt"};
+    for (size_t i=0;i<4;++i) {
+        const cJSON *v = item(j,dates[i]);
+        if (!cJSON_IsString(v) || strlen(v->valuestring)<20 ||
+            v->valuestring[10]!='T' || v->valuestring[strlen(v->valuestring)-1]!='Z') ok=false;
+    }
+    cJSON_Delete(j); return ok;
+}
+char *ng_result_json(const ng_command_t *c,const ng_probe_t *results) {
+    cJSON *j=cJSON_CreateObject(), *ports=cJSON_CreateArray();
+    if (!j || !ports) { cJSON_Delete(j); cJSON_Delete(ports); return NULL; }
+    bool ok = cJSON_AddStringToObject(j,"schemaVersion","firmware-provisional-1") &&
+        cJSON_AddStringToObject(j,"executionId",c->execution_id) &&
+        cJSON_AddStringToObject(j,"nodeId",c->node_id) &&
+        cJSON_AddStringToObject(j,"testCaseId",c->test_case_id) &&
+        cJSON_AddStringToObject(j,"auditId",c->audit_id) &&
+        cJSON_AddStringToObject(j,"targetId",c->target_id) &&
+        cJSON_AddStringToObject(j,"targetIp",c->ip) &&
+        cJSON_AddStringToObject(j,"vector",c->recon?"RECONNAISSANCE":"CONNECTIVITY") &&
+        cJSON_AddStringToObject(j,"operation",c->recon?"LIMITED_RECON":"TCP_CONNECT") &&
+        cJSON_AddStringToObject(j,"status","COMPLETED");
+    if (!cJSON_AddItemToObject(j,"ports",ports)) { cJSON_Delete(ports); cJSON_Delete(j); return NULL; }
+    for(size_t i=0;i<c->count && ok;++i) {
+        cJSON *p=cJSON_CreateObject();
+        if (!p) { ok=false; break; }
+        ok = cJSON_AddNumberToObject(p,"port",c->ports[i]) &&
+            cJSON_AddStringToObject(p,"observed",results[i].observed) &&
+            cJSON_AddStringToObject(p,"diagnostic",results[i].diagnostic) &&
+            cJSON_AddNumberToObject(p,"errno",results[i].error) &&
+            cJSON_AddNumberToObject(p,"latencyUs",(double)results[i].latency_us);
+        if (!cJSON_AddItemToArray(ports,p)) { cJSON_Delete(p); ok=false; }
+    }
+    char *s=ok?cJSON_PrintUnformatted(j):NULL; cJSON_Delete(j); return s;
+}
