@@ -1,0 +1,194 @@
+x-readonly-file: &readonly-file
+  type: bind
+  read_only: true
+  bind:
+    create_host_path: false
+
+services:
+  postgres:
+    image: postgres:18.4-alpine
+    platform: linux/amd64
+    restart: "no"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  emqx:
+    image: emqx/emqx-enterprise:6.3.0
+    platform: linux/amd64
+    hostname: emqx.netguard.local
+    restart: "no"
+    environment:
+      EMQX_NODE__NAME: emqx@emqx.netguard.local
+      EMQX_NODE__COOKIE: ${EMQX_NODE_COOKIE:?}
+    volumes:
+      - emqx_data:/opt/emqx/data
+      - emqx_log:/opt/emqx/log
+      - <<: *readonly-file
+        source: ./backend/infra/emqx/emqx.conf
+        target: /opt/emqx/etc/emqx.conf
+      - <<: *readonly-file
+        source: ./backend/infra/emqx/acl.conf
+        target: /opt/emqx/etc/acl.conf
+      - <<: *readonly-file
+        source: ${NETGUARD_SMOKE_DIR:?}/infra/emqx/local/auth-bootstrap.json
+        target: /opt/emqx/etc/auth-bootstrap.json
+      - <<: *readonly-file
+        source: ${NETGUARD_SMOKE_DIR:?}/certs/ca.crt
+        target: /opt/emqx/etc/certs/netguard-ca.crt
+      - <<: *readonly-file
+        source: ${NETGUARD_SMOKE_DIR:?}/certs/server.crt
+        target: /opt/emqx/etc/certs/netguard-server.crt
+      - <<: *readonly-file
+        source: ${NETGUARD_SMOKE_DIR:?}/certs/server.key
+        target: /opt/emqx/etc/certs/netguard-server.key
+    healthcheck:
+      test: [CMD, /opt/emqx/bin/emqx, ctl, status]
+      interval: 10s
+      timeout: 25s
+      start_period: 30s
+      retries: 10
+
+  migrate:
+    profiles: [tools]
+    image: netguard-backend:smoke-tools
+    platform: linux/amd64
+    pull_policy: never
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: build
+    restart: "no"
+    init: true
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    environment:
+      HOME: /tmp
+      DATABASE_URL: ${DATABASE_URL:?}
+    command:
+      - node
+      - node_modules/prisma/build/index.js
+      - migrate
+      - deploy
+
+  backend:
+    image: netguard-backend:container-check
+    platform: linux/amd64
+    pull_policy: never
+    restart: "no"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      CORS_ORIGINS: http://localhost:4200
+      DATABASE_URL: ${DATABASE_URL:?}
+      DATABASE_TIMEOUT_MS: "5000"
+      JWT_SECRET: ${JWT_SECRET:?}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:?}
+      MQTT_ENABLED: "true"
+      MQTT_URL: mqtts://emqx:8883
+      MQTT_CLIENT_ID: ${MQTT_CLIENT_ID:?}
+      MQTT_USERNAME: ${MQTT_USERNAME:?}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?}
+      MQTT_CA_PATH: /run/netguard/ca.crt
+      MQTT_CERT_PATH: /run/netguard/api.crt
+      MQTT_KEY_PATH: /run/netguard/api.key
+    volumes:
+      - <<: *readonly-file
+        source: ${NETGUARD_SMOKE_DIR:?}/certs/ca.crt
+        target: /run/netguard/ca.crt
+      - <<: *readonly-file
+        source: ${NETGUARD_SMOKE_DIR:?}/certs/api.crt
+        target: /run/netguard/api.crt
+      - <<: *readonly-file
+        source: ${NETGUARD_SMOKE_DIR:?}/certs/api.key
+        target: /run/netguard/api.key
+    depends_on:
+      postgres:
+        condition: service_healthy
+      emqx:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3000/api/v1/health',
+          {signal: AbortSignal.timeout(3000)})
+          .then(async response => {
+            const body = await response.json();
+            if (response.status !== 200 ||
+                body.status !== 'ok' ||
+                body.services?.backend !== 'up' ||
+                body.services?.postgres !== 'up' ||
+                body.services?.mqtt !== 'up') {
+              process.exit(1);
+            }
+          }).catch(() => process.exit(1));
+      interval: 5s
+      timeout: 5s
+      start_period: 15s
+      retries: 20
+    stop_grace_period: 15s
+
+  frontend:
+    image: netguard-frontend:container-check
+    platform: linux/amd64
+    pull_policy: never
+    restart: "no"
+    init: true
+    user: "101:101"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=16m
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - -T
+        - "3"
+        - -O
+        - /dev/null
+        - http://127.0.0.1:8080/index.html
+      interval: 5s
+      timeout: 5s
+      start_period: 5s
+      retries: 12
+    stop_grace_period: 15s
+
+networks:
+  default:
+    internal: true
+
+volumes:
+  postgres_data:
+  emqx_data:
+  emqx_log:
