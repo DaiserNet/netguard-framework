@@ -63,7 +63,7 @@ async function rejectedConnection(url, options, allowed) {
       const safeCode = (value) => {
         if (typeof value === 'string' &&
             value.length > 0 && value.length <= 120 &&
-            !/[^A-Z0-9_]/.test(value)) {
+            !/[^A-Z0-9_\/]/.test(value)) {
           return value;
         }
         if (Number.isInteger(value) && value >= 0 && value <= 255) {
@@ -254,9 +254,17 @@ async function run() {
     fs.chmodSync(scratch, 0o700);
     const bad = negativeCertificates(config, scratch);
     const authDenied = (error) => [0x86, 0x87].includes(error.reasonCode ?? error.code);
-    const tlsDenied = (error) => ['ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED', 'ERR_SSL_SSLV3_ALERT_HANDSHAKE_FAILURE',
-      'ERR_SSL_TLSV1_ALERT_UNKNOWN_CA', 'ERR_SSL_SSLV3_ALERT_BAD_CERTIFICATE', 'ERR_SSL_TLSV1_ALERT_ACCESS_DENIED',
-      'ERR_SSL_SSLV3_ALERT_CERTIFICATE_UNKNOWN'].includes(error.code);
+        const tlsDenied = (error) => [
+      'ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED',
+      'ERR_SSL_TLSV1_ALERT_UNKNOWN_CA',
+      'ERR_SSL_TLSV1_ALERT_ACCESS_DENIED',
+      'ERR_SSL_SSLV3_ALERT_HANDSHAKE_FAILURE',
+      'ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE',
+      'ERR_SSL_SSLV3_ALERT_BAD_CERTIFICATE',
+      'ERR_SSL_SSL/TLS_ALERT_BAD_CERTIFICATE',
+      'ERR_SSL_SSLV3_ALERT_CERTIFICATE_UNKNOWN',
+      'ERR_SSL_SSL/TLS_ALERT_CERTIFICATE_UNKNOWN',
+    ].includes(error.code);
     const untrusted = (error) => ['SELF_SIGNED_CERT_IN_CHAIN', 'DEPTH_ZERO_SELF_SIGNED_CERT', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
       'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'CERT_SIGNATURE_FAILURE'].includes(error.code);
     const cases = [
