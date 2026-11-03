@@ -1,0 +1,46 @@
+{
+  "submittedPayload": {
+    "schema_version": "1.0",
+    "node_id": "NG-MICRO-DEV",
+    "node_type": "MICRO",
+    "architecture": "xtensa-esp32",
+    "agent_version": "0.2.0",
+    "ip_address": "192.168.0.15",
+    "site_id": "HOME-LAB",
+    "segment_id": "SEG-USERS",
+    "registered_at": "2026-11-03T04:23:22Z",
+    "capabilities": [],
+    "limits": {
+      "max_concurrent_tests": 1
+    }
+  },
+  "httpStatus": 400,
+  "response": {
+    "message": [
+      "property schema_version should not exist",
+      "property node_id should not exist",
+      "property node_type should not exist",
+      "property architecture should not exist",
+      "property agent_version should not exist",
+      "property ip_address should not exist",
+      "property site_id should not exist",
+      "property segment_id should not exist",
+      "property registered_at should not exist",
+      "property capabilities should not exist",
+      "property limits should not exist",
+      "nodeId must be shorter than or equal to 50 characters",
+      "nodeId should not be empty",
+      "nodeId must be a string",
+      "firmwareVersion must be shorter than or equal to 50 characters",
+      "firmwareVersion should not be empty",
+      "firmwareVersion must be a string",
+      "ipAddress should not be empty",
+      "ipAddress must be a string",
+      "logicalSegment must be shorter than or equal to 100 characters",
+      "logicalSegment should not be empty",
+      "logicalSegment must be a string"
+    ],
+    "error": "Bad Request",
+    "statusCode": 400
+  }
+}

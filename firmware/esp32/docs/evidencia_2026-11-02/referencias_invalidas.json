@@ -1,0 +1,20 @@
+[
+  {
+    "label": "missing_target",
+    "httpStatus": 404,
+    "body": {
+      "message": "Objetivo no autorizado: El activo 'absent-physical-target' no est\u00e1 declarado en la topolog\u00eda del laboratorio Air-Gapped",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  {
+    "label": "missing_node",
+    "httpStatus": 404,
+    "body": {
+      "message": "La sonda f\u00edsica 'absent-physical-node' no est\u00e1 registrada en el sistema",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  }
+]

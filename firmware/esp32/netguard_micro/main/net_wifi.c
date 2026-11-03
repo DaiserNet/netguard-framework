@@ -1,6 +1,7 @@
 
 #include <string.h>
 #include <stdio.h>
+#include <stdatomic.h>
 #include "net_wifi.h"
 #include "sdkconfig.h"
 #include "esp_netif_sntp.h"
@@ -18,6 +19,8 @@
 
 static EventGroupHandle_t wifi_events;
 static esp_netif_t *sta;
+static atomic_uint generation;
+unsigned net_wifi_generation(void) { return atomic_load(&generation); }
 static const char *WIFI_TAG = "NG_WIFI";
 
 // Callback invocado por el sistema de eventos de ESP-IDF.
@@ -59,6 +62,7 @@ static void wifi_event_handler(
 
         ip_event_got_ip_t *event =
             (ip_event_got_ip_t *)event_data;
+        atomic_fetch_add(&generation,1);
 
         ESP_LOGI(
             WIFI_TAG,

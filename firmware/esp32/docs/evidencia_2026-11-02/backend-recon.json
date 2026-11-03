@@ -1,0 +1,286 @@
+[
+  {
+    "name": "login",
+    "at": "2026-11-03T05:05:27.049280+00:00",
+    "httpStatus": 200
+  },
+  {
+    "name": "http",
+    "at": "2026-11-03T05:05:27.061015+00:00",
+    "method": "POST",
+    "path": "/topology/segments",
+    "httpStatus": 409,
+    "body": {
+      "message": "El segmento con identificador 'firmware-physical-lab' o nombre 'firmware-physical-lab' ya existe en la topolog\u00eda",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  {
+    "name": "http",
+    "at": "2026-11-03T05:05:27.136255+00:00",
+    "method": "POST",
+    "path": "/topology/assets",
+    "httpStatus": 201,
+    "body": {
+      "id": "fw-host-9448d162",
+      "name": "fw-host-9448d162",
+      "type": "SERVER",
+      "ip": "192.168.0.22",
+      "segmentId": "firmware-physical-lab"
+    }
+  },
+  {
+    "name": "http",
+    "at": "2026-11-03T05:05:27.150062+00:00",
+    "method": "POST",
+    "path": "/topology/assets",
+    "httpStatus": 422,
+    "body": {
+      "message": "Violaci\u00f3n de Contenci\u00f3n Air-Gapped: La IP '8.8.8.8' pertenece al direccionamiento p\u00fablico global de Internet. El sistema NetGuard solo admite direccionamiento privado (RFC 1918) y de laboratorio (RFC 5737).",
+      "error": "Unprocessable Entity",
+      "statusCode": 422
+    }
+  },
+  {
+    "name": "http",
+    "at": "2026-11-03T05:05:27.171956+00:00",
+    "method": "GET",
+    "path": "/topology",
+    "httpStatus": 200,
+    "body": {
+      "nodes": [
+        {
+          "id": "SEGMENT:firmware-physical-lab",
+          "resourceId": "firmware-physical-lab",
+          "kind": "SEGMENT",
+          "label": "firmware-physical-lab",
+          "type": null,
+          "segmentId": "SEGMENT:firmware-physical-lab",
+          "status": null,
+          "cidr": "192.168.0.0/24"
+        },
+        {
+          "id": "ASSET:fw-host-3cdbaee4",
+          "resourceId": "fw-host-3cdbaee4",
+          "kind": "ASSET",
+          "label": "fw-host-3cdbaee4",
+          "type": "SERVER",
+          "segmentId": "SEGMENT:firmware-physical-lab",
+          "status": null,
+          "ip": "192.168.0.22"
+        },
+        {
+          "id": "ASSET:fw-host-9448d162",
+          "resourceId": "fw-host-9448d162",
+          "kind": "ASSET",
+          "label": "fw-host-9448d162",
+          "type": "SERVER",
+          "segmentId": "SEGMENT:firmware-physical-lab",
+          "status": null,
+          "ip": "192.168.0.22"
+        },
+        {
+          "id": "ESP32:esp32-test-001",
+          "resourceId": "esp32-test-001",
+          "kind": "ESP32",
+          "label": "esp32-test-001",
+          "type": "ESP32",
+          "logicalSegment": "firmware-physical-lab",
+          "segmentId": "SEGMENT:firmware-physical-lab",
+          "status": "ACTIVE",
+          "ip": "192.168.0.15"
+        },
+        {
+          "id": "ESP32:review-backend-node",
+          "resourceId": "review-backend-node",
+          "kind": "ESP32",
+          "label": "review-backend-node",
+          "type": "ESP32",
+          "logicalSegment": "REVIEW-SEGMENT",
+          "segmentId": null,
+          "status": "ERROR",
+          "ip": "192.168.0.16"
+        }
+      ],
+      "edges": []
+    }
+  },
+  {
+    "name": "http",
+    "at": "2026-11-03T05:05:27.174531+00:00",
+    "method": "POST",
+    "path": "/test-cases",
+    "httpStatus": 401,
+    "body": {
+      "statusCode": 401,
+      "message": "Acceso no autorizado: credencial o token invalido",
+      "error": "AUTH_UNAUTHORIZED"
+    }
+  },
+  {
+    "name": "http",
+    "at": "2026-11-03T05:05:27.224067+00:00",
+    "method": "POST",
+    "path": "/test-cases",
+    "httpStatus": 201,
+    "body": {
+      "id": "7e78aa45-451e-473f-98e7-d55b5306eeb1",
+      "auditId": "physical-backend-9448d162",
+      "sourceNodeId": "esp32-test-001",
+      "targetId": "fw-host-9448d162",
+      "targetIp": "192.168.0.22",
+      "targetName": "fw-host-9448d162",
+      "protocol": "TCP",
+      "port": 8088,
+      "vector": "RECONNAISSANCE",
+      "expectedResult": "ALLOWED",
+      "createdAt": "2026-11-03T05:05:27.191Z"
+    }
+  },
+  {
+    "name": "http",
+    "at": "2026-11-03T05:05:27.346154+00:00",
+    "method": "POST",
+    "path": "/test-cases/7e78aa45-451e-473f-98e7-d55b5306eeb1/execute",
+    "httpStatus": 201,
+    "body": {
+      "executionId": "0cf35314-2f3e-4b8d-8ecc-8ace6eb39dfb",
+      "testCaseId": "7e78aa45-451e-473f-98e7-d55b5306eeb1",
+      "nodeId": "esp32-test-001",
+      "status": "SENT",
+      "sentAt": "2026-11-03T05:05:27.345Z",
+      "createdAt": "2026-11-03T05:05:27.318Z",
+      "command": {
+        "command": "RUN_AUDIT",
+        "executionId": "0cf35314-2f3e-4b8d-8ecc-8ace6eb39dfb",
+        "testCaseId": "7e78aa45-451e-473f-98e7-d55b5306eeb1",
+        "auditId": "physical-backend-9448d162",
+        "nodeId": "esp32-test-001",
+        "vector": "RECONNAISSANCE",
+        "targetId": "fw-host-9448d162",
+        "targetIp": "192.168.0.22",
+        "protocol": "TCP",
+        "port": 8088,
+        "parameters": {
+          "timeoutMs": 15000
+        },
+        "timestamp": "2026-11-03T05:05:27.318Z"
+      }
+    }
+  },
+  {
+    "name": "physical_telemetry",
+    "at": "2026-11-03T05:05:27.489224+00:00",
+    "topic": "netguard/nodes/esp32-test-001/telemetry",
+    "body": {
+      "schemaVersion": "1.0",
+      "executionId": "0cf35314-2f3e-4b8d-8ecc-8ace6eb39dfb",
+      "testCaseId": "7e78aa45-451e-473f-98e7-d55b5306eeb1",
+      "auditId": "physical-backend-9448d162",
+      "nodeId": "esp32-test-001",
+      "targetId": "fw-host-9448d162",
+      "status": "ERROR",
+      "timestamp": "2026-11-03T05:05:27.418Z",
+      "errorCode": "EXPLICIT_PORTS_REQUIRED"
+    }
+  },
+  {
+    "name": "http",
+    "at": "2026-11-03T05:05:27.496809+00:00",
+    "method": "GET",
+    "path": "/test-cases/executions/0cf35314-2f3e-4b8d-8ecc-8ace6eb39dfb",
+    "httpStatus": 200,
+    "body": {
+      "executionId": "0cf35314-2f3e-4b8d-8ecc-8ace6eb39dfb",
+      "testCaseId": "7e78aa45-451e-473f-98e7-d55b5306eeb1",
+      "nodeId": "esp32-test-001",
+      "status": "SENT",
+      "evaluation": null,
+      "evaluatedAt": null,
+      "evaluationTelemetryId": null,
+      "sentAt": "2026-11-03T05:05:27.335Z",
+      "errorCode": null,
+      "createdAt": "2026-11-03T05:05:27.318Z",
+      "updatedAt": "2026-11-03T05:05:27.335Z",
+      "testCase": {
+        "id": "7e78aa45-451e-473f-98e7-d55b5306eeb1",
+        "auditId": "physical-backend-9448d162",
+        "sourceNodeId": "esp32-test-001",
+        "targetId": "fw-host-9448d162",
+        "protocol": "TCP",
+        "port": 8088,
+        "vector": "RECONNAISSANCE",
+        "expectedResult": "ALLOWED",
+        "createdAt": "2026-11-03T05:05:27.191Z"
+      },
+      "node": {
+        "nodeId": "esp32-test-001",
+        "firmwareVersion": "1.1.0",
+        "ip": "192.168.0.15",
+        "logicalSegment": "firmware-physical-lab",
+        "status": "EXECUTING",
+        "lastActivityAt": "2026-11-03T05:05:27.478Z",
+        "errorReason": null,
+        "registeredAt": "2026-11-03T04:24:09.613Z",
+        "createdAt": "2026-11-03T04:24:09.614Z",
+        "updatedAt": "2026-11-03T05:05:27.479Z"
+      }
+    }
+  },
+  {
+    "name": "http",
+    "at": "2026-11-03T05:05:27.499517+00:00",
+    "method": "GET",
+    "path": "/nodes/esp32-test-001",
+    "httpStatus": 200,
+    "body": {
+      "nodeId": "esp32-test-001",
+      "firmwareVersion": "1.1.0",
+      "ip": "192.168.0.15",
+      "logicalSegment": "firmware-physical-lab",
+      "status": "EXECUTING",
+      "lastActivityAt": "2026-11-03T05:05:27.478Z",
+      "errorReason": null,
+      "registeredAt": "2026-11-03T04:24:09.613Z",
+      "createdAt": "2026-11-03T04:24:09.614Z",
+      "updatedAt": "2026-11-03T05:05:27.479Z"
+    }
+  },
+  {
+    "name": "http",
+    "at": "2026-11-03T05:05:27.501139+00:00",
+    "method": "GET",
+    "path": "/audits",
+    "httpStatus": 404,
+    "body": {
+      "message": "Cannot GET /api/v1/audits",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  {
+    "name": "http",
+    "at": "2026-11-03T05:05:27.502737+00:00",
+    "method": "GET",
+    "path": "/realtime",
+    "httpStatus": 404,
+    "body": {
+      "message": "Cannot GET /api/v1/realtime",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  {
+    "name": "comparison",
+    "at": "2026-11-03T05:05:27.502818+00:00",
+    "firmwareStates": [
+      "ERROR"
+    ],
+    "persistedExecutionStatus": "SENT",
+    "persistedEvaluation": null,
+    "persistedNodeStatus": "EXECUTING",
+    "missingTelemetryConsumer": true,
+    "unauthenticatedExecutionRead": true
+  }
+]

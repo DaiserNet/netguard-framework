@@ -1,0 +1,195 @@
+[
+  {
+    "name": "physical_node_absent_from_nest",
+    "at": "2026-11-03T04:24:09.594Z",
+    "code": 404,
+    "body": {
+      "message": "Sonda con ID NG-MICRO-DEV no encontrada",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  {
+    "name": "health",
+    "at": "2026-11-03T04:24:09.603Z",
+    "code": 200,
+    "body": {
+      "status": "ok",
+      "timestamp": "2026-11-03T04:24:09.601Z",
+      "uptimeSeconds": 121,
+      "services": {
+        "backend": "up",
+        "database": "up",
+        "mqtt": "up"
+      }
+    }
+  },
+  {
+    "name": "register_mtls_test_node",
+    "at": "2026-11-03T04:24:09.654Z",
+    "code": 200,
+    "body": {
+      "nodeId": "esp32-test-001",
+      "firmwareVersion": "review",
+      "ip": "192.168.0.100",
+      "logicalSegment": "REVIEW",
+      "status": "ACTIVE",
+      "lastActivityAt": "2026-11-03T04:24:09.613Z",
+      "errorReason": null,
+      "registeredAt": "2026-11-03T04:24:09.613Z",
+      "createdAt": "2026-11-03T04:24:09.614Z",
+      "updatedAt": "2026-11-03T04:24:09.614Z"
+    }
+  },
+  {
+    "name": "snake_case_ERROR_ignored",
+    "at": "2026-11-03T04:24:10.079Z",
+    "code": 200,
+    "body": {
+      "nodeId": "esp32-test-001",
+      "firmwareVersion": "review",
+      "ip": "192.168.0.100",
+      "logicalSegment": "REVIEW",
+      "status": "ACTIVE",
+      "lastActivityAt": "2026-11-03T04:24:09.876Z",
+      "errorReason": null,
+      "registeredAt": "2026-11-03T04:24:09.613Z",
+      "createdAt": "2026-11-03T04:24:09.614Z",
+      "updatedAt": "2026-11-03T04:24:09.879Z"
+    }
+  },
+  {
+    "name": "canonical_EXECUTING",
+    "at": "2026-11-03T04:24:10.285Z",
+    "code": 200,
+    "body": {
+      "nodeId": "esp32-test-001",
+      "firmwareVersion": "review",
+      "ip": "192.168.0.100",
+      "logicalSegment": "REVIEW",
+      "status": "EXECUTING",
+      "lastActivityAt": "2026-11-03T04:24:10.082Z",
+      "errorReason": null,
+      "registeredAt": "2026-11-03T04:24:09.613Z",
+      "createdAt": "2026-11-03T04:24:09.614Z",
+      "updatedAt": "2026-11-03T04:24:10.083Z"
+    }
+  },
+  {
+    "name": "ACTIVE_does_not_release_EXECUTING",
+    "at": "2026-11-03T04:24:10.492Z",
+    "code": 200,
+    "body": {
+      "nodeId": "esp32-test-001",
+      "firmwareVersion": "review",
+      "ip": "192.168.0.100",
+      "logicalSegment": "REVIEW",
+      "status": "EXECUTING",
+      "lastActivityAt": "2026-11-03T04:24:10.288Z",
+      "errorReason": null,
+      "registeredAt": "2026-11-03T04:24:09.613Z",
+      "createdAt": "2026-11-03T04:24:09.614Z",
+      "updatedAt": "2026-11-03T04:24:10.288Z"
+    }
+  },
+  {
+    "name": "canonical_ERROR",
+    "at": "2026-11-03T04:24:10.700Z",
+    "code": 200,
+    "body": {
+      "nodeId": "esp32-test-001",
+      "firmwareVersion": "review",
+      "ip": "192.168.0.100",
+      "logicalSegment": "REVIEW",
+      "status": "ERROR",
+      "lastActivityAt": "2026-11-03T04:24:10.495Z",
+      "errorReason": "Review injected failure",
+      "registeredAt": "2026-11-03T04:24:09.613Z",
+      "createdAt": "2026-11-03T04:24:09.614Z",
+      "updatedAt": "2026-11-03T04:24:10.496Z"
+    }
+  },
+  {
+    "name": "ERROR_after_21_seconds_without_heartbeat",
+    "at": "2026-11-03T04:24:31.719Z",
+    "code": 200,
+    "body": {
+      "nodeId": "esp32-test-001",
+      "firmwareVersion": "review",
+      "ip": "192.168.0.100",
+      "logicalSegment": "REVIEW",
+      "status": "ERROR",
+      "lastActivityAt": "2026-11-03T04:24:10.495Z",
+      "errorReason": "Review injected failure",
+      "registeredAt": "2026-11-03T04:24:09.613Z",
+      "createdAt": "2026-11-03T04:24:09.614Z",
+      "updatedAt": "2026-11-03T04:24:10.496Z"
+    }
+  },
+  {
+    "name": "EXECUTING_after_21_seconds_without_heartbeat",
+    "at": "2026-11-03T04:24:52.944Z",
+    "code": 200,
+    "body": {
+      "nodeId": "esp32-test-001",
+      "firmwareVersion": "review",
+      "ip": "192.168.0.100",
+      "logicalSegment": "REVIEW",
+      "status": "INACTIVE",
+      "lastActivityAt": "2026-11-03T04:24:31.722Z",
+      "errorReason": null,
+      "registeredAt": "2026-11-03T04:24:09.613Z",
+      "createdAt": "2026-11-03T04:24:09.614Z",
+      "updatedAt": "2026-11-03T04:24:50.005Z"
+    }
+  },
+  {
+    "name": "INACTIVE_recovers_to_ACTIVE",
+    "at": "2026-11-03T04:24:53.151Z",
+    "code": 200,
+    "body": {
+      "nodeId": "esp32-test-001",
+      "firmwareVersion": "review",
+      "ip": "192.168.0.100",
+      "logicalSegment": "REVIEW",
+      "status": "ACTIVE",
+      "lastActivityAt": "2026-11-03T04:24:52.948Z",
+      "errorReason": null,
+      "registeredAt": "2026-11-03T04:24:09.613Z",
+      "createdAt": "2026-11-03T04:24:09.614Z",
+      "updatedAt": "2026-11-03T04:24:52.949Z"
+    }
+  },
+  {
+    "name": "different_identity_in_own_topic",
+    "at": "2026-11-03T04:24:53.356Z",
+    "code": 200,
+    "body": {
+      "nodeId": "review-backend-node",
+      "firmwareVersion": "review-0.2.0",
+      "ip": "192.168.0.16",
+      "logicalSegment": "REVIEW-SEGMENT",
+      "status": "ERROR",
+      "lastActivityAt": "2026-11-03T04:24:53.154Z",
+      "errorReason": "Review topic-body mismatch",
+      "registeredAt": "2026-11-03T04:22:19.905Z",
+      "createdAt": "2026-11-03T04:22:19.921Z",
+      "updatedAt": "2026-11-03T04:24:53.155Z"
+    }
+  },
+  {
+    "name": "mqtt_disconnect",
+    "at": "2026-11-03T04:24:53.358Z",
+    "reasonCode": 135
+  },
+  {
+    "name": "qos0_connection_after_publish",
+    "at": "2026-11-03T04:24:54.158Z",
+    "connected": false
+  },
+  {
+    "name": "finished",
+    "at": "2026-11-03T04:24:54.158Z",
+    "ok": true
+  }
+]

@@ -1,5 +1,8 @@
 # Evidencia y criterios de aceptación — 2026-11-02
 
+Registro histórico de la versión anterior. La [validación física de 1.1.0](VALIDACION_FISICA_2026-11-02.md)
+incluye la nueva prueba en Linux, backend real y los cambios de estados/telemetría.
+
 Este registro distingue implementación, pruebas host, servicios reales y placa.
 No se afirma integración end-to-end por el hecho de que compile.
 

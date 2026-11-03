@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 static const cJSON *item(const cJSON *j, const char *name) { return cJSON_GetObjectItemCaseSensitive(j, name); }
 static bool eq(const cJSON *j, const char *name, const char *value) {
@@ -83,6 +84,49 @@ static cJSON *bounded_json(const char *s) {
     if (quoted || depth) return NULL;
     return cJSON_ParseWithOpts(s,NULL,true);
 }
+/* UTC ISO8601, including the millisecond form emitted by NestJS. No local TZ. */
+static bool utc_ms(const char *s, int64_t *out) {
+    size_t n=strlen(s);
+    if (n!=20 && n!=24) return false;
+    const int separators[]={4,7,10,13,16};
+    const char expected[]="--T::";
+    for(size_t i=0;i<5;++i) if(s[separators[i]]!=expected[i]) return false;
+    if(s[n-1]!='Z' || (n==24 && s[19]!='.')) return false;
+    for(size_t i=0;i<n-1;++i) {
+        if(i==4||i==7||i==10||i==13||i==16||(n==24&&i==19)) continue;
+        if(s[i]<'0'||s[i]>'9') return false;
+    }
+    int y,mo,d,h,mi,se;
+    if(sscanf(s,"%4d-%2d-%2dT%2d:%2d:%2d",&y,&mo,&d,&h,&mi,&se)!=6 ||
+       y<2024 || y>2099 || mo<1 || mo>12 || d<1 || h>23 || mi>59 || se>59) return false;
+    const int months[]={31,28,31,30,31,30,31,31,30,31,30,31};
+    bool leap=(y%4==0 && (y%100!=0 || y%400==0));
+    if(d>months[mo-1]+(mo==2&&leap)) return false;
+    int64_t days=0;
+    for(int year=1970;year<y;++year) days+=365+(year%4==0&&(year%100!=0||year%400==0));
+    for(int month=1;month<mo;++month) days+=months[month-1]+(month==2&&leap);
+    days+=d-1;
+    int ms=n==24?(s[20]-'0')*100+(s[21]-'0')*10+s[22]-'0':0;
+    *out=(((days*24+h)*60+mi)*60+se)*1000+ms;
+    return true;
+}
+static bool reference(const cJSON *j,const char *node,ng_command_t *c) {
+    return cJSON_IsObject(j) && unique_keys(j) && eq(j,"command","RUN_AUDIT") &&
+        eq(j,"nodeId",node) && text_copy(j,"nodeId",c->node_id,sizeof(c->node_id)) &&
+        text_copy(j,"executionId",c->execution_id,sizeof(c->execution_id)) &&
+        text_copy(j,"testCaseId",c->test_case_id,sizeof(c->test_case_id)) &&
+        text_copy(j,"auditId",c->audit_id,sizeof(c->audit_id)) &&
+        text_copy(j,"targetId",c->target_id,sizeof(c->target_id));
+}
+bool ng_command_reference(const char *json,const char *node,ng_command_t *out) {
+    cJSON *j=bounded_json(json); ng_command_t c={0};
+    bool ok=reference(j,node,&c); cJSON_Delete(j);
+    if(ok) *out=c;
+    return ok;
+}
+bool ng_command_fresh(const ng_command_t *c,int64_t now) {
+    return now>=1704067200000LL && c->issued_at_ms<=now+5000 && now<c->expires_at_ms;
+}
 bool ng_command_parse(const char *json, const char *node, const ng_policy_t *policy,
                       ng_command_t *out, const char **reason) {
     *reason = "INVALID_SCHEMA";
@@ -90,20 +134,21 @@ bool ng_command_parse(const char *json, const char *node, const ng_policy_t *pol
     cJSON *j = bounded_json(json);
     ng_command_t c = {0}; bool ok = false;
     if (!cJSON_IsObject(j) || !unique_keys(j)) goto done;
-    if (!eq(j,"command","RUN_AUDIT") || !eq(j,"nodeId",node) || !eq(j,"protocol","TCP") ||
-        !text_copy(j,"nodeId",c.node_id,sizeof(c.node_id)) ||
-        !text_copy(j,"executionId",c.execution_id,sizeof(c.execution_id)) ||
-        !text_copy(j,"testCaseId",c.test_case_id,sizeof(c.test_case_id)) ||
-        !text_copy(j,"auditId",c.audit_id,sizeof(c.audit_id)) ||
-        !text_copy(j,"targetId",c.target_id,sizeof(c.target_id)) ||
+    if (!reference(j,node,&c) || !eq(j,"protocol","TCP") ||
         !text_copy(j,"targetIp",c.ip,sizeof(c.ip))) goto done;
+    if (item(j,"schemaVersion") && !eq(j,"schemaVersion","1.0")) goto done;
     const cJSON *params = item(j,"parameters");
     const cJSON *budget = item(params,"timeoutMs");
     if (!cJSON_IsObject(params) || !cJSON_IsNumber(budget) ||
         budget->valuedouble != budget->valueint || budget->valueint < NG_TCP_TIMEOUT_MS ||
         budget->valueint > 60000) goto done;
     char stamp[40];
-    if (!text_copy(j,"timestamp",stamp,sizeof(stamp))) goto done;
+    if (!text_copy(j,"timestamp",stamp,sizeof(stamp)) || !utc_ms(stamp,&c.issued_at_ms)) goto done;
+    c.expires_at_ms=c.issued_at_ms+60000;
+    if(item(j,"expiresAt")) {
+        if(!text_copy(j,"expiresAt",stamp,sizeof(stamp)) || !utc_ms(stamp,&c.expires_at_ms) ||
+           c.expires_at_ms<=c.issued_at_ms || c.expires_at_ms>c.issued_at_ms+60000) goto done;
+    }
     if (eq(j,"vector","CONNECTIVITY")) {
         if (!number_port(item(j,"port"), &c.ports[0])) goto done;
         c.count = 1;
@@ -179,10 +224,31 @@ bool ng_registration_response(const char *json,const char *id,const char *ver,co
     }
     cJSON_Delete(j); return ok;
 }
+static bool timestamp(cJSON *j,const char *key,int64_t ms) {
+    if(ms<1704067200000LL) return false;
+    time_t sec=(time_t)(ms/1000); struct tm utc; char base[24],stamp[32];
+    if(!gmtime_r(&sec,&utc) || !strftime(base,sizeof(base),"%Y-%m-%dT%H:%M:%S",&utc)) return false;
+    snprintf(stamp,sizeof(stamp),"%s.%03dZ",base,(int)(ms%1000));
+    return cJSON_AddStringToObject(j,key,stamp)!=NULL;
+}
+char *ng_event_json(const ng_command_t *c,const char *status,const char *error,int64_t ms) {
+    cJSON *j=cJSON_CreateObject(); if(!j) return NULL;
+    bool ok=cJSON_AddStringToObject(j,"schemaVersion","1.0") &&
+        cJSON_AddStringToObject(j,"executionId",c->execution_id) &&
+        cJSON_AddStringToObject(j,"testCaseId",c->test_case_id) &&
+        cJSON_AddStringToObject(j,"auditId",c->audit_id) &&
+        cJSON_AddStringToObject(j,"nodeId",c->node_id) &&
+        cJSON_AddStringToObject(j,"targetId",c->target_id) &&
+        cJSON_AddStringToObject(j,"status",status) && timestamp(j,"timestamp",ms);
+    if(error) ok=ok && cJSON_AddStringToObject(j,"errorCode",error);
+    char *s=ok?cJSON_PrintUnformatted(j):NULL; cJSON_Delete(j); return s;
+}
 char *ng_result_json(const ng_command_t *c,const ng_probe_t *results) {
     cJSON *j=cJSON_CreateObject(), *ports=cJSON_CreateArray();
     if (!j || !ports) { cJSON_Delete(j); cJSON_Delete(ports); return NULL; }
-    bool ok = cJSON_AddStringToObject(j,"schemaVersion","firmware-provisional-1") &&
+    bool error=false;
+    for(size_t i=0;i<c->count;++i) if(!strcmp(results[i].observed,"ERROR")) error=true;
+    bool ok = cJSON_AddStringToObject(j,"schemaVersion","1.0") &&
         cJSON_AddStringToObject(j,"executionId",c->execution_id) &&
         cJSON_AddStringToObject(j,"nodeId",c->node_id) &&
         cJSON_AddStringToObject(j,"testCaseId",c->test_case_id) &&
@@ -191,16 +257,23 @@ char *ng_result_json(const ng_command_t *c,const ng_probe_t *results) {
         cJSON_AddStringToObject(j,"targetIp",c->ip) &&
         cJSON_AddStringToObject(j,"vector",c->recon?"RECONNAISSANCE":"CONNECTIVITY") &&
         cJSON_AddStringToObject(j,"operation",c->recon?"LIMITED_RECON":"TCP_CONNECT") &&
-        cJSON_AddStringToObject(j,"status","COMPLETED");
+        cJSON_AddStringToObject(j,"status",error?"ERROR":"COMPLETED") &&
+        timestamp(j,"timestamp",c->completed_at_ms) && timestamp(j,"startedAt",c->started_at_ms) &&
+        cJSON_AddNumberToObject(j,"durationMs",(double)c->duration_us/1000.0);
+    if(c->count==1) ok=ok && cJSON_AddStringToObject(j,"observedResult",results[0].observed) &&
+        cJSON_AddNumberToObject(j,"latencyMs",(double)results[0].latency_us/1000.0);
+    if(error) ok=ok && cJSON_AddStringToObject(j,"errorCode","PROBE_ERROR");
     if (!cJSON_AddItemToObject(j,"ports",ports)) { cJSON_Delete(ports); cJSON_Delete(j); return NULL; }
     for(size_t i=0;i<c->count && ok;++i) {
         cJSON *p=cJSON_CreateObject();
         if (!p) { ok=false; break; }
         ok = cJSON_AddNumberToObject(p,"port",c->ports[i]) &&
             cJSON_AddStringToObject(p,"observed",results[i].observed) &&
+            cJSON_AddStringToObject(p,"observedResult",results[i].observed) &&
             cJSON_AddStringToObject(p,"diagnostic",results[i].diagnostic) &&
             cJSON_AddNumberToObject(p,"errno",results[i].error) &&
-            cJSON_AddNumberToObject(p,"latencyUs",(double)results[i].latency_us);
+            cJSON_AddNumberToObject(p,"latencyUs",(double)results[i].latency_us) &&
+            cJSON_AddNumberToObject(p,"latencyMs",(double)results[i].latency_us/1000.0);
         if (!cJSON_AddItemToArray(ports,p)) { cJSON_Delete(p); ok=false; }
     }
     char *s=ok?cJSON_PrintUnformatted(j):NULL; cJSON_Delete(j); return s;

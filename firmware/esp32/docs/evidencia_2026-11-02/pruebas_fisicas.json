@@ -1,0 +1,404 @@
+[
+  {
+    "kind": "check",
+    "receivedAt": "2026-11-03T05:01:30.616290+00:00",
+    "name": "physical_heartbeat",
+    "intervals": [
+      4.110882133001724,
+      4.057537928998499
+    ]
+  },
+  {
+    "kind": "check",
+    "receivedAt": "2026-11-03T05:01:30.644480+00:00",
+    "name": "physical_http_registration",
+    "node": {
+      "nodeId": "esp32-test-001",
+      "firmwareVersion": "1.1.0",
+      "ip": "192.168.0.15",
+      "logicalSegment": "firmware-physical-lab",
+      "status": "ACTIVE",
+      "lastActivityAt": "2026-11-03T05:01:30.617Z",
+      "errorReason": null,
+      "registeredAt": "2026-11-03T04:24:09.613Z",
+      "createdAt": "2026-11-03T04:24:09.614Z",
+      "updatedAt": "2026-11-03T05:01:30.618Z"
+    }
+  },
+  {
+    "kind": "check",
+    "receivedAt": "2026-11-03T05:01:31.825107+00:00",
+    "name": "execution",
+    "executionId": "bb30f88e-6a35-4be9-8406-49df99508a1b",
+    "states": [
+      "RECEIVED",
+      "RUNNING",
+      "COMPLETED"
+    ],
+    "result": {
+      "schemaVersion": "1.0",
+      "executionId": "bb30f88e-6a35-4be9-8406-49df99508a1b",
+      "nodeId": "esp32-test-001",
+      "testCaseId": "3439acf1-ba72-4a7b-a8d9-bfd7a487ace0",
+      "auditId": "physical-firmware-suite",
+      "targetId": "physical-lab-host",
+      "targetIp": "192.168.0.22",
+      "vector": "CONNECTIVITY",
+      "operation": "TCP_CONNECT",
+      "status": "COMPLETED",
+      "timestamp": "2026-11-03T05:01:30.602Z",
+      "startedAt": "2026-11-03T05:01:30.583Z",
+      "durationMs": 18.145,
+      "observedResult": "ALLOWED",
+      "latencyMs": 15.97,
+      "ports": [
+        {
+          "port": 8088,
+          "observed": "ALLOWED",
+          "observedResult": "ALLOWED",
+          "diagnostic": "CONNECTED",
+          "errno": 0,
+          "latencyUs": 15970,
+          "latencyMs": 15.97
+        }
+      ]
+    }
+  },
+  {
+    "kind": "check",
+    "receivedAt": "2026-11-03T05:01:34.879371+00:00",
+    "name": "duplicate_ignored",
+    "executionId": "bb30f88e-6a35-4be9-8406-49df99508a1b",
+    "serialProbeCount": 1
+  },
+  {
+    "kind": "check",
+    "receivedAt": "2026-11-03T05:01:36.024237+00:00",
+    "name": "execution",
+    "executionId": "12df123d-6428-4be9-bf1c-55002da4abce",
+    "states": [
+      "RECEIVED",
+      "RUNNING",
+      "COMPLETED"
+    ],
+    "result": {
+      "schemaVersion": "1.0",
+      "executionId": "12df123d-6428-4be9-bf1c-55002da4abce",
+      "nodeId": "esp32-test-001",
+      "testCaseId": "b9263f6a-2249-41e8-a7d6-4ff66252bd4e",
+      "auditId": "physical-firmware-suite",
+      "targetId": "physical-lab-host",
+      "targetIp": "192.168.0.22",
+      "vector": "CONNECTIVITY",
+      "operation": "TCP_CONNECT",
+      "status": "COMPLETED",
+      "timestamp": "2026-11-03T05:01:34.987Z",
+      "startedAt": "2026-11-03T05:01:34.958Z",
+      "durationMs": 29.074,
+      "observedResult": "BLOCKED",
+      "latencyMs": 26.49,
+      "ports": [
+        {
+          "port": 6553,
+          "observed": "BLOCKED",
+          "observedResult": "BLOCKED",
+          "diagnostic": "CONNECTION_RESET",
+          "errno": 104,
+          "latencyUs": 26490,
+          "latencyMs": 26.49
+        }
+      ]
+    }
+  },
+  {
+    "kind": "check",
+    "receivedAt": "2026-11-03T05:01:37.161361+00:00",
+    "name": "execution",
+    "executionId": "c041e66a-a307-4ba2-919c-c631fc197ab2",
+    "states": [
+      "RECEIVED",
+      "RUNNING",
+      "COMPLETED"
+    ],
+    "result": {
+      "schemaVersion": "1.0",
+      "executionId": "c041e66a-a307-4ba2-919c-c631fc197ab2",
+      "nodeId": "esp32-test-001",
+      "testCaseId": "88743689-a9a8-4259-9793-c72158e3e301",
+      "auditId": "physical-firmware-suite",
+      "targetId": "physical-lab-host",
+      "targetIp": "192.168.0.22",
+      "vector": "RECONNAISSANCE",
+      "operation": "LIMITED_RECON",
+      "status": "COMPLETED",
+      "timestamp": "2026-11-03T05:01:36.609Z",
+      "startedAt": "2026-11-03T05:01:36.005Z",
+      "durationMs": 604.085,
+      "ports": [
+        {
+          "port": 8088,
+          "observed": "ALLOWED",
+          "observedResult": "ALLOWED",
+          "diagnostic": "CONNECTED",
+          "errno": 0,
+          "latencyUs": 9891,
+          "latencyMs": 9.891
+        },
+        {
+          "port": 6553,
+          "observed": "BLOCKED",
+          "observedResult": "BLOCKED",
+          "diagnostic": "CONNECTION_RESET",
+          "errno": 104,
+          "latencyUs": 9479,
+          "latencyMs": 9.479
+        },
+        {
+          "port": 8089,
+          "observed": "BLOCKED",
+          "observedResult": "BLOCKED",
+          "diagnostic": "TIMEOUT",
+          "errno": 116,
+          "latencyUs": 514433,
+          "latencyMs": 514.433
+        },
+        {
+          "port": 8090,
+          "observed": "BLOCKED",
+          "observedResult": "BLOCKED",
+          "diagnostic": "CONNECTION_RESET",
+          "errno": 104,
+          "latencyUs": 9262,
+          "latencyMs": 9.262
+        },
+        {
+          "port": 8091,
+          "observed": "BLOCKED",
+          "observedResult": "BLOCKED",
+          "diagnostic": "CONNECTION_RESET",
+          "errno": 104,
+          "latencyUs": 8008,
+          "latencyMs": 8.008
+        },
+        {
+          "port": 8092,
+          "observed": "BLOCKED",
+          "observedResult": "BLOCKED",
+          "diagnostic": "CONNECTION_RESET",
+          "errno": 104,
+          "latencyUs": 6443,
+          "latencyMs": 6.443
+        },
+        {
+          "port": 8093,
+          "observed": "BLOCKED",
+          "observedResult": "BLOCKED",
+          "diagnostic": "CONNECTION_RESET",
+          "errno": 104,
+          "latencyUs": 5806,
+          "latencyMs": 5.806
+        },
+        {
+          "port": 8094,
+          "observed": "BLOCKED",
+          "observedResult": "BLOCKED",
+          "diagnostic": "CONNECTION_RESET",
+          "errno": 104,
+          "latencyUs": 5740,
+          "latencyMs": 5.74
+        }
+      ]
+    }
+  },
+  {
+    "kind": "check",
+    "receivedAt": "2026-11-03T05:01:38.251626+00:00",
+    "name": "execution",
+    "executionId": "2d6cb842-118d-4347-a122-0ca492ecae02",
+    "states": [
+      "RECEIVED",
+      "RUNNING",
+      "COMPLETED"
+    ],
+    "result": {
+      "schemaVersion": "1.0",
+      "executionId": "2d6cb842-118d-4347-a122-0ca492ecae02",
+      "nodeId": "esp32-test-001",
+      "testCaseId": "bff78ad8-2a30-4771-bb4a-25aa7647c784",
+      "auditId": "physical-firmware-suite",
+      "targetId": "physical-lab-host",
+      "targetIp": "192.168.0.22",
+      "vector": "CONNECTIVITY",
+      "operation": "TCP_CONNECT",
+      "status": "COMPLETED",
+      "timestamp": "2026-11-03T05:01:37.117Z",
+      "startedAt": "2026-11-03T05:01:37.103Z",
+      "durationMs": 14.454,
+      "observedResult": "ALLOWED",
+      "latencyMs": 12.694,
+      "ports": [
+        {
+          "port": 8088,
+          "observed": "ALLOWED",
+          "observedResult": "ALLOWED",
+          "diagnostic": "CONNECTED",
+          "errno": 0,
+          "latencyUs": 12694,
+          "latencyMs": 12.694
+        }
+      ]
+    }
+  },
+  {
+    "kind": "check",
+    "receivedAt": "2026-11-03T05:01:39.288727+00:00",
+    "name": "execution",
+    "executionId": "527e8a98-1c0a-4875-9912-45d53825d7eb",
+    "states": [
+      "ERROR"
+    ],
+    "result": {
+      "schemaVersion": "1.0",
+      "executionId": "527e8a98-1c0a-4875-9912-45d53825d7eb",
+      "testCaseId": "140dceb2-aaae-4eaa-b113-732b2a71c957",
+      "auditId": "physical-firmware-suite",
+      "nodeId": "esp32-test-001",
+      "targetId": "physical-lab-host",
+      "status": "ERROR",
+      "timestamp": "2026-11-03T05:01:38.184Z",
+      "errorCode": "UNAUTHORIZED_TARGET"
+    }
+  },
+  {
+    "kind": "check",
+    "receivedAt": "2026-11-03T05:01:40.317561+00:00",
+    "name": "execution",
+    "executionId": "a3427e1e-b599-45bc-afec-887b1e288c95",
+    "states": [
+      "ERROR"
+    ],
+    "result": {
+      "schemaVersion": "1.0",
+      "executionId": "a3427e1e-b599-45bc-afec-887b1e288c95",
+      "testCaseId": "f773704c-4641-4c30-b903-ff269a8bd2f7",
+      "auditId": "physical-firmware-suite",
+      "nodeId": "esp32-test-001",
+      "targetId": "physical-lab-host",
+      "status": "ERROR",
+      "timestamp": "2026-11-03T05:01:39.211Z",
+      "errorCode": "UNAUTHORIZED_TARGET"
+    }
+  },
+  {
+    "kind": "check",
+    "receivedAt": "2026-11-03T05:01:41.387291+00:00",
+    "name": "execution",
+    "executionId": "79e245b1-868a-4f5e-afbf-040f6ed645b4",
+    "states": [
+      "ERROR"
+    ],
+    "result": {
+      "schemaVersion": "1.0",
+      "executionId": "79e245b1-868a-4f5e-afbf-040f6ed645b4",
+      "testCaseId": "3be415a0-aedf-4b2e-900f-279a9a59dde1",
+      "auditId": "physical-firmware-suite",
+      "nodeId": "esp32-test-001",
+      "targetId": "physical-lab-host",
+      "status": "ERROR",
+      "timestamp": "2026-11-03T05:01:40.282Z",
+      "errorCode": "EXPLICIT_PORTS_REQUIRED"
+    }
+  },
+  {
+    "kind": "check",
+    "receivedAt": "2026-11-03T05:01:42.457874+00:00",
+    "name": "execution",
+    "executionId": "56bc752a-7a0b-4146-b400-30e82dd30880",
+    "states": [
+      "ERROR"
+    ],
+    "result": {
+      "schemaVersion": "1.0",
+      "executionId": "56bc752a-7a0b-4146-b400-30e82dd30880",
+      "testCaseId": "d3ee26f2-3991-46c4-8f3f-d13887ca2a09",
+      "auditId": "physical-firmware-suite",
+      "nodeId": "esp32-test-001",
+      "targetId": "physical-lab-host",
+      "status": "ERROR",
+      "timestamp": "2026-11-03T05:01:41.345Z",
+      "errorCode": "STALE_COMMAND"
+    }
+  },
+  {
+    "kind": "check",
+    "receivedAt": "2026-11-03T05:01:43.498458+00:00",
+    "name": "execution",
+    "executionId": "f148fa48-3201-4ca9-ace4-b3600eac1bf5",
+    "states": [
+      "ERROR"
+    ],
+    "result": {
+      "schemaVersion": "1.0",
+      "executionId": "f148fa48-3201-4ca9-ace4-b3600eac1bf5",
+      "testCaseId": "b260babd-66e3-4c20-baac-b5bb93a85115",
+      "auditId": "physical-firmware-suite",
+      "nodeId": "esp32-test-001",
+      "targetId": "physical-lab-host",
+      "status": "ERROR",
+      "timestamp": "2026-11-03T05:01:42.392Z",
+      "errorCode": "INVALID_SCHEMA"
+    }
+  },
+  {
+    "kind": "check",
+    "receivedAt": "2026-11-03T05:01:44.561759+00:00",
+    "name": "execution",
+    "executionId": "a5622da8-cd61-425c-b3cb-be3339996736",
+    "states": [
+      "RECEIVED",
+      "RUNNING",
+      "COMPLETED"
+    ],
+    "result": {
+      "schemaVersion": "1.0",
+      "executionId": "a5622da8-cd61-425c-b3cb-be3339996736",
+      "nodeId": "esp32-test-001",
+      "testCaseId": "3b0735ff-0aa6-4dae-8936-2e0c82ecd28f",
+      "auditId": "physical-firmware-suite",
+      "targetId": "physical-lab-host",
+      "targetIp": "192.168.0.22",
+      "vector": "CONNECTIVITY",
+      "operation": "TCP_CONNECT",
+      "status": "COMPLETED",
+      "timestamp": "2026-11-03T05:01:43.946Z",
+      "startedAt": "2026-11-03T05:01:43.433Z",
+      "durationMs": 512.768,
+      "observedResult": "BLOCKED",
+      "latencyMs": 510.932,
+      "ports": [
+        {
+          "port": 8089,
+          "observed": "BLOCKED",
+          "observedResult": "BLOCKED",
+          "diagnostic": "TIMEOUT",
+          "errno": 116,
+          "latencyUs": 510932,
+          "latencyMs": 510.932
+        }
+      ]
+    }
+  },
+  {
+    "kind": "check",
+    "receivedAt": "2026-11-03T05:01:48.071801+00:00",
+    "name": "bounded_queue",
+    "commands": 12,
+    "rejected": 7
+  },
+  {
+    "kind": "check",
+    "receivedAt": "2026-11-03T05:01:48.071832+00:00",
+    "name": "suite_complete",
+    "ok": true
+  }
+]

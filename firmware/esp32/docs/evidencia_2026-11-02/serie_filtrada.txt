@@ -1,0 +1,196 @@
+FILE physical-success-serial.log
+./tests/test_core.c:196:policy_rejects_unsafe:PASS
+./tests/test_core.c:196:connectivity_contract:PASS
+./tests/test_core.c:196:wrong_identity_and_scope:PASS
+./tests/test_core.c:197:malformed_and_duplicate_keys:PASS
+./tests/test_core.c:197:recon_explicit_bounded:PASS
+./tests/test_core.c:197:registration_exact_fields:PASS
+./tests/test_core.c:198:registration_validates_response:PASS
+./tests/test_core.c:198:backoff_bounded:PASS
+./tests/test_core.c:198:dedup_survives_copy_and_evicts:PASS
+./tests/test_core.c:199:registration_400_never_repeats_same_data:PASS
+./tests/test_core.c:199:registration_retries_transient_and_resets:PASS
+./tests/test_core.c:200:result_correlates_ports:PASS
+./tests/test_core.c:200:repeat_parse_serialize:PASS
+./tests/test_core.c:201:timestamps_and_freshness:PASS
+./tests/test_core.c:201:events_and_technical_errors:PASS
+./tests/test_core.c:202:allocation_failure_cleans_up:PASS
+16 Tests 0 Failures 0 Ignored 
+I (2229) NG_TEST: startup stack_free=10336
+I (2259) NG_CONFIG: node=esp32-test-001 firmware=1.1.0 puertos_autorizados=8
+W (2449) NG_MQTT: Esperando Wi-Fi/hora valida para TLS; usar NTP local o epoch configurado
+I (4119) NG_WIFI: IPv4 obtenida: 192.168.0.15
+I (4389) NG_REG: Registro validado ip=192.168.0.15
+I (6179) NG_MQTT: Conectado MQTT5/TLS
+I (6199) NG_MQTT: Comando suscrito QoS1
+I (8459) NG_HB: queued=1 failed=0 stack_free=3088
+I (12459) NG_HB: queued=2 failed=0 stack_free=2816
+I (16459) NG_HB: queued=3 failed=0 stack_free=2816
+I (17479) NG_TCP: exec=bb30f88e-6a35-4be9-8406-49df99508a1b dst=192.168.0.22:8088 observed=ALLOWED diagnostic=CONNECTED errno=0 us=15970
+I (17489) NG_WORK: heap=146472 min_heap=137200 stack_free=5004
+W (18639) NG_WORK: Duplicado bb30f88e-6a35-4be9-8406-49df99508a1b
+I (20459) NG_HB: queued=4 failed=0 stack_free=2816
+I (21869) NG_TCP: exec=12df123d-6428-4be9-bf1c-55002da4abce dst=192.168.0.22:6553 observed=BLOCKED diagnostic=CONNECTION_RESET errno=104 us=26490
+I (21869) NG_WORK: heap=148372 min_heap=127672 stack_free=5004
+I (22899) NG_TCP: exec=c041e66a-a307-4ba2-919c-c631fc197ab2 dst=192.168.0.22:8088 observed=ALLOWED diagnostic=CONNECTED errno=0 us=9891
+I (22909) NG_TCP: exec=c041e66a-a307-4ba2-919c-c631fc197ab2 dst=192.168.0.22:6553 observed=BLOCKED diagnostic=CONNECTION_RESET errno=104 us=9479
+I (23429) NG_TCP: exec=c041e66a-a307-4ba2-919c-c631fc197ab2 dst=192.168.0.22:8089 observed=BLOCKED diagnostic=TIMEOUT errno=116 us=514433
+I (23439) NG_TCP: exec=c041e66a-a307-4ba2-919c-c631fc197ab2 dst=192.168.0.22:8090 observed=BLOCKED diagnostic=CONNECTION_RESET errno=104 us=9262
+I (23449) NG_TCP: exec=c041e66a-a307-4ba2-919c-c631fc197ab2 dst=192.168.0.22:8091 observed=BLOCKED diagnostic=CONNECTION_RESET errno=104 us=8008
+I (23459) NG_TCP: exec=c041e66a-a307-4ba2-919c-c631fc197ab2 dst=192.168.0.22:8092 observed=BLOCKED diagnostic=CONNECTION_RESET errno=104 us=6443
+I (23469) NG_TCP: exec=c041e66a-a307-4ba2-919c-c631fc197ab2 dst=192.168.0.22:8093 observed=BLOCKED diagnostic=CONNECTION_RESET errno=104 us=5806
+I (23479) NG_TCP: exec=c041e66a-a307-4ba2-919c-c631fc197ab2 dst=192.168.0.22:8094 observed=BLOCKED diagnostic=CONNECTION_RESET errno=104 us=5740
+I (23499) NG_WORK: heap=147220 min_heap=127672 stack_free=4988
+I (23999) NG_TCP: exec=2d6cb842-118d-4347-a122-0ca492ecae02 dst=192.168.0.22:8088 observed=ALLOWED diagnostic=CONNECTED errno=0 us=12694
+I (24009) NG_WORK: heap=146388 min_heap=127672 stack_free=4988
+I (24459) NG_HB: queued=5 failed=0 stack_free=2816
+W (25059) NG_WORK: Comando rechazado: UNAUTHORIZED_TARGET (sin sockets)
+W (26089) NG_WORK: Comando rechazado: UNAUTHORIZED_TARGET (sin sockets)
+W (27159) NG_WORK: Comando rechazado: EXPLICIT_PORTS_REQUIRED (sin sockets)
+W (28229) NG_WORK: Comando caducado/futuro 56bc752a-7a0b-4146-b400-30e82dd30880 (sin sockets)
+I (28459) NG_HB: queued=6 failed=0 stack_free=2816
+W (29269) NG_WORK: Comando rechazado: INVALID_SCHEMA (sin sockets)
+I (30829) NG_TCP: exec=a5622da8-cd61-425c-b3cb-be3339996736 dst=192.168.0.22:8089 observed=BLOCKED diagnostic=TIMEOUT errno=116 us=510932
+I (30829) NG_WORK: heap=147948 min_heap=127672 stack_free=4940
+W (31509) NG_MQTT: Cola llena/payload invalido: no ejecutado
+W (31529) NG_MQTT: Cola llena/payload invalido: no ejecutado
+W (31539) NG_MQTT: Cola llena/payload invalido: no ejecutado
+W (31559) NG_MQTT: Cola llena/payload invalido: no ejecutado
+W (31569) NG_MQTT: Cola llena/payload invalido: no ejecutado
+W (31589) NG_MQTT: Cola llena/payload invalido: no ejecutado
+W (31609) NG_MQTT: Cola llena/payload invalido: no ejecutado
+I (32019) NG_TCP: exec=72f0d4c8-dcb5-4d2d-8013-927c98983999 dst=192.168.0.22:8089 observed=BLOCKED diagnostic=TIMEOUT errno=116 us=512864
+I (32019) NG_WORK: heap=148716 min_heap=127672 stack_free=4924
+I (32459) NG_HB: queued=7 failed=0 stack_free=2816
+I (32559) NG_TCP: exec=5a6acc46-7180-47dd-9375-9f96212ca79c dst=192.168.0.22:8089 observed=BLOCKED diagnostic=TIMEOUT errno=116 us=510633
+I (32559) NG_WORK: heap=147044 min_heap=127672 stack_free=4924
+I (33159) NG_TCP: exec=ce16be6a-190d-4a20-bfd7-00073ce32c91 dst=192.168.0.22:8089 observed=BLOCKED diagnostic=TIMEOUT errno=116 us=515937
+I (33159) NG_WORK: heap=148708 min_heap=127672 stack_free=4924
+I (33699) NG_TCP: exec=e7bf88b7-60a4-4520-a0f1-5063c8036c91 dst=192.168.0.22:8089 observed=BLOCKED diagnostic=TIMEOUT errno=116 us=510081
+I (33699) NG_WORK: heap=147220 min_heap=127672 stack_free=4924
+I (34239) NG_TCP: exec=1fda6104-32ee-43ff-94b4-2e76b66e6851 dst=192.168.0.22:8089 observed=BLOCKED diagnostic=TIMEOUT errno=116 us=510532
+I (34239) NG_WORK: heap=148708 min_heap=127672 stack_free=4924
+I (36459) NG_HB: queued=8 failed=0 stack_free=2816
+I (40459) NG_HB: queued=9 failed=0 stack_free=2816
+I (44459) NG_HB: queued=10 failed=0 stack_free=2816
+I (48459) NG_HB: queued=11 failed=0 stack_free=2816
+I (52459) NG_HB: queued=12 failed=0 stack_free=2816
+I (56459) NG_HB: queued=13 failed=0 stack_free=2816
+I (60459) NG_HB: queued=14 failed=0 stack_free=2816
+I (68459) NG_HB: queued=16 failed=0 stack_free=2816
+I (72459) NG_HB: queued=17 failed=0 stack_free=2816
+I (76459) NG_HB: queued=18 failed=0 stack_free=2816
+I (80459) NG_HB: queued=19 failed=0 stack_free=2816
+I (84459) NG_HB: queued=20 failed=0 stack_free=2816
+I (88459) NG_HB: queued=21 failed=0 stack_free=2816
+I (92459) NG_HB: queued=22 failed=0 stack_free=2816
+I (96459) NG_HB: queued=23 failed=0 stack_free=2816
+I (100459) NG_HB: queued=24 failed=0 stack_free=2816
+FILE physical-contract-serial.log
+./tests/test_core.c:196:policy_rejects_unsafe:PASS
+./tests/test_core.c:196:connectivity_contract:PASS
+./tests/test_core.c:196:wrong_identity_and_scope:PASS
+./tests/test_core.c:197:malformed_and_duplicate_keys:PASS
+./tests/test_core.c:197:recon_explicit_bounded:PASS
+./tests/test_core.c:197:registration_exact_fields:PASS
+./tests/test_core.c:198:registration_validates_response:PASS
+./tests/test_core.c:198:backoff_bounded:PASS
+./tests/test_core.c:198:dedup_survives_copy_and_evicts:PASS
+./tests/test_core.c:199:registration_400_never_repeats_same_data:PASS
+./tests/test_core.c:199:registration_retries_transient_and_resets:PASS
+./tests/test_core.c:200:result_correlates_ports:PASS
+./tests/test_core.c:200:repeat_parse_serialize:PASS
+./tests/test_core.c:201:timestamps_and_freshness:PASS
+./tests/test_core.c:201:events_and_technical_errors:PASS
+./tests/test_core.c:202:allocation_failure_cleans_up:PASS
+16 Tests 0 Failures 0 Ignored 
+I (2229) NG_TEST: startup stack_free=10336
+I (2259) NG_CONFIG: node=esp32-test-001 firmware=1.1.0 puertos_autorizados=8
+W (2449) NG_MQTT: Esperando Wi-Fi/hora valida para TLS; usar NTP local o epoch configurado
+I (4029) NG_WIFI: IPv4 obtenida: 192.168.0.15
+I (4259) NG_REG: Registro validado ip=192.168.0.15
+I (6169) NG_MQTT: Conectado MQTT5/TLS
+I (6179) NG_MQTT: Comando suscrito QoS1
+I (8459) NG_HB: queued=1 failed=0 stack_free=3092
+W (9279) NG_WORK: Duplicado bb30f88e-6a35-4be9-8406-49df99508a1b
+I (12459) NG_HB: queued=2 failed=0 stack_free=2820
+I (12899) NG_TCP: exec=fffe4d95-cef1-406d-903d-81479fd53f70 dst=192.168.0.22:8088 observed=ALLOWED diagnostic=CONNECTED errno=0 us=14301
+I (12909) NG_WORK: heap=144924 min_heap=137156 stack_free=4956
+I (16459) NG_HB: queued=3 failed=0 stack_free=2820
+I (20459) NG_HB: queued=4 failed=0 stack_free=2820
+I (24459) NG_HB: queued=5 failed=0 stack_free=2820
+I (28459) NG_HB: queued=6 failed=0 stack_free=2820
+I (32459) NG_HB: queued=7 failed=0 stack_free=2820
+I (36459) NG_HB: queued=8 failed=0 stack_free=2820
+I (40459) NG_HB: queued=9 failed=0 stack_free=2820
+I (44459) NG_HB: queued=10 failed=0 stack_free=2820
+W (46659) NG_MQTT: Error tipo=1 tls=32776 verify=0x0 errno=0
+W (46669) NG_MQTT: Desconectado; reconexion automatica
+W (49689) NG_MQTT: Error tipo=1 tls=32772 verify=0x0 errno=104
+W (49689) NG_MQTT: Desconectado; reconexion automatica
+W (51719) NG_MQTT: Error tipo=1 tls=32772 verify=0x0 errno=104
+W (51719) NG_MQTT: Desconectado; reconexion automatica
+W (53829) NG_MQTT: Error tipo=1 tls=32772 verify=0x0 errno=104
+W (53829) NG_MQTT: Desconectado; reconexion automatica
+W (55859) NG_MQTT: Error tipo=1 tls=32772 verify=0x0 errno=104
+W (55859) NG_MQTT: Desconectado; reconexion automatica
+E (58019) esp-tls-mbedtls: mbedtls_ssl_handshake returned -0x2700
+W (58029) NG_MQTT: Error tipo=1 tls=32794 verify=0x0 errno=0
+W (58029) NG_MQTT: Desconectado; reconexion automatica
+E (60119) esp-tls-mbedtls: mbedtls_ssl_handshake returned -0x2700
+W (60129) NG_MQTT: Error tipo=1 tls=32794 verify=0x0 errno=0
+W (60129) NG_MQTT: Desconectado; reconexion automatica
+E (63219) esp-tls-mbedtls: mbedtls_ssl_handshake returned -0x2700
+W (63229) NG_MQTT: Error tipo=1 tls=32794 verify=0x0 errno=0
+W (63239) NG_MQTT: Desconectado; reconexion automatica
+E (66489) esp-tls-mbedtls: mbedtls_ssl_handshake returned -0x2700
+W (66499) NG_MQTT: Error tipo=1 tls=32794 verify=0x0 errno=0
+W (66499) NG_MQTT: Desconectado; reconexion automatica
+E (69579) esp-tls-mbedtls: mbedtls_ssl_handshake returned -0x2700
+W (69589) NG_MQTT: Error tipo=1 tls=32794 verify=0x0 errno=0
+W (69599) NG_MQTT: Desconectado; reconexion automatica
+W (72619) NG_MQTT: Error tipo=1 tls=32772 verify=0x0 errno=104
+W (72619) NG_MQTT: Desconectado; reconexion automatica
+W (74709) NG_MQTT: Error tipo=1 tls=32772 verify=0x0 errno=104
+W (74719) NG_MQTT: Desconectado; reconexion automatica
+W (77739) NG_MQTT: Error tipo=1 tls=32772 verify=0x0 errno=104
+W (77739) NG_MQTT: Desconectado; reconexion automatica
+I (81459) NG_MQTT: Conectado MQTT5/TLS
+I (81469) NG_MQTT: Comando suscrito QoS1
+I (84459) NG_HB: queued=11 failed=0 stack_free=2820
+I (88459) NG_HB: queued=12 failed=0 stack_free=2820
+I (92459) NG_HB: queued=13 failed=0 stack_free=2820
+I (96459) NG_HB: queued=14 failed=0 stack_free=2820
+I (100459) NG_HB: queued=15 failed=0 stack_free=2820
+I (104459) NG_HB: queued=16 failed=0 stack_free=2820
+I (108459) NG_HB: queued=17 failed=0 stack_free=2820
+I (112459) NG_HB: queued=18 failed=0 stack_free=2820
+I (116459) NG_HB: queued=19 failed=0 stack_free=2820
+FILE final-boot.log
+./tests/test_core.c:196:policy_rejects_unsafe:PASS
+./tests/test_core.c:196:connectivity_contract:PASS
+./tests/test_core.c:196:wrong_identity_and_scope:PASS
+./tests/test_core.c:197:malformed_and_duplicate_keys:PASS
+./tests/test_core.c:197:recon_explicit_bounded:PASS
+./tests/test_core.c:197:registration_exact_fields:PASS
+./tests/test_core.c:198:registration_validates_response:PASS
+./tests/test_core.c:198:backoff_bounded:PASS
+./tests/test_core.c:198:dedup_survives_copy_and_evicts:PASS
+./tests/test_core.c:199:registration_400_never_repeats_same_data:PASS
+./tests/test_core.c:199:registration_retries_transient_and_resets:PASS
+./tests/test_core.c:200:result_correlates_ports:PASS
+./tests/test_core.c:200:repeat_parse_serialize:PASS
+./tests/test_core.c:201:timestamps_and_freshness:PASS
+./tests/test_core.c:201:events_and_technical_errors:PASS
+./tests/test_core.c:202:allocation_failure_cleans_up:PASS
+16 Tests 0 Failures 0 Ignored 
+I (2229) NG_TEST: startup stack_free=10336
+I (2259) NG_CONFIG: node=esp32-test-001 firmware=1.1.0 puertos_autorizados=8
+W (2449) NG_MQTT: Esperando Wi-Fi/hora valida para TLS; usar NTP local o epoch configurado
+I (3999) NG_WIFI: IPv4 obtenida: 192.168.0.15
+I (4249) NG_REG: Registro validado ip=192.168.0.15
+I (6229) NG_MQTT: Conectado MQTT5/TLS
+I (6229) NG_MQTT: Comando suscrito QoS1
+I (8459) NG_HB: queued=1 failed=0 stack_free=3088
+I (12459) NG_HB: queued=2 failed=0 stack_free=2816
+I (16459) NG_HB: queued=3 failed=0 stack_free=2816

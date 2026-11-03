@@ -11,6 +11,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include <sys/time.h>
+#include <stdlib.h>
 
 static esp_mqtt_client_handle_t client;
 static EventGroupHandle_t events;
@@ -66,7 +68,16 @@ static void event(void *arg,esp_event_base_t base,int32_t id,void *data) {
         memcpy(assembled+used,e->data,e->data_len); used+=e->data_len;
         if (used==total) {
             assembled[used]=0; receiving=false;
-            if (!ng_worker_submit(assembled,(size_t)used)) ESP_LOGW("NG_MQTT","Cola llena/payload invalido: no ejecutado");
+            if (!ng_worker_submit(assembled,(size_t)used)) {
+                ESP_LOGW("NG_MQTT","Cola llena/payload invalido: no ejecutado");
+                ng_command_t rejected;
+                if(!memchr(assembled,0,(size_t)used) && ng_command_reference(assembled,ng_node_id,&rejected)) {
+                    struct timeval tv; gettimeofday(&tv,NULL);
+                    char *json=ng_event_json(&rejected,"ERROR","COMMAND_QUEUE_FULL",
+                        (int64_t)tv.tv_sec*1000+tv.tv_usec/1000);
+                    if(json) { (void)ng_mqtt_result(json); free(json); }
+                }
+            }
         }
         break;
     default: break;
@@ -76,9 +87,10 @@ static void heartbeat(void *unused) {
     TickType_t last=xTaskGetTickCount(); unsigned sent=0,failed=0;
     for (;;) {
         if (ng_mqtt_connected()) {
-            char payload[200];
-            snprintf(payload,sizeof(payload),"{\"nodeId\":\"%s\",\"firmwareVersion\":\"%s\",\"status\":\"%s\"}",
-                ng_node_id,ng_version(),ng_worker_busy()?"EXECUTING":"ACTIVE");
+            char payload[320],status[16],reason[64];
+            ng_worker_health(status,reason);
+            snprintf(payload,sizeof(payload),"{\"nodeId\":\"%s\",\"firmwareVersion\":\"%s\",\"status\":\"%s\"%s%s%s}",
+                ng_node_id,ng_version(),status,reason[0]?",\"errorReason\":\"":"",reason,reason[0]?"\"":"");
             int msg=esp_mqtt_client_enqueue(client,heartbeat_topic,payload,0,1,0,true);
             if(msg<0) ++failed; else ++sent;
             ESP_LOGI("NG_HB","queued=%u failed=%u stack_free=%u",sent,failed,(unsigned)uxTaskGetStackHighWaterMark(NULL));

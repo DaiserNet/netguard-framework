@@ -1,0 +1,13 @@
+
+> netguard-backend@1.0.0 verify:mqtt
+> node scripts/verify-mqtt.cjs
+
+=== Verificación de Criterios de Aceptación HU-004 / NE-42 ===
+
+• Probando: Criterio 1: Cliente API autorizado con certificados mTLS y credenciales válidas... ✅ CONECTADO
+• Probando: Criterio 2a: Rechazo con contraseña incorrecta... ✅ RECHAZADO (Connection refused: Bad User Name or Password)
+• Probando: Criterio 2b: Rechazo sin certificado cliente TLS... ✅ RECHAZADO (4062C94C257F0000:error:0A00045C:SSL routines:ssl3_read_bytes:tlsv13 alert certificate required:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:1605:SSL alert number 116
+)
+• Probando que el puerto de texto plano (1883) esté cerrado... ✅ CERRADO / BLOQUEADO (Correcto)
+
+🎉 Todos los criterios de aceptación de HU-004 / NE-42 han sido verificados con éxito.

@@ -47,8 +47,13 @@ static int register_once(const char *ip) {
 static void registration_task(void *unused) {
     char current[16];
     ng_registration_state_t state={0};
+    unsigned generation=0;
     for (;;) {
         if (net_wifi_ip(current)) {
+            unsigned current_generation=net_wifi_generation();
+            if(current_generation!=generation) {
+                memset(&state,0,sizeof(state)); generation=current_generation;
+            }
             if (ng_registration_due(&state,current,esp_timer_get_time()/1000)) {
                 int status=register_once(current);
                 uint32_t delay=ng_registration_complete(&state,status,esp_timer_get_time()/1000,esp_random());

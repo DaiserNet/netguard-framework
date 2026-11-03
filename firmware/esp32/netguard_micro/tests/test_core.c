@@ -25,7 +25,8 @@ void setUp(void) { TEST_ASSERT_TRUE(ng_policy_init(&policy,"192.168.50.10","8088
 void tearDown(void) {}
 static bool parse(const char *s) { ng_command_t c; const char *reason; return ng_command_parse(s,"esp32-lab-01",&policy,&c,&reason); }
 static bool modified(const char *key,cJSON *value) {
-    cJSON *j=cJSON_Parse(valid); cJSON_ReplaceItemInObjectCaseSensitive(j,key,value);
+    cJSON *j=cJSON_Parse(valid);
+    if(!cJSON_ReplaceItemInObjectCaseSensitive(j,key,value)) cJSON_AddItemToObject(j,key,value);
     char *s=cJSON_PrintUnformatted(j); bool ok=parse(s); free(s); cJSON_Delete(j); return ok;
 }
 static void policy_rejects_unsafe(void) {
@@ -116,11 +117,42 @@ static void dedup_survives_copy_and_evicts(void) {
 }
 static void result_correlates_ports(void) {
     ng_command_t c; const char *reason; TEST_ASSERT_TRUE(ng_command_parse(valid,"esp32-lab-01",&policy,&c,&reason));
+    c.started_at_ms=c.issued_at_ms; c.completed_at_ms=c.issued_at_ms+1; c.duration_us=250;
     ng_probe_t r={"BLOCKED","CONNECTION_REFUSED",111,250}; char *s=ng_result_json(&c,&r); TEST_ASSERT_NOT_NULL(s);
     cJSON *j=cJSON_Parse(s); TEST_ASSERT_EQUAL_STRING("exec-1",cJSON_GetObjectItemCaseSensitive(j,"executionId")->valuestring);
     cJSON *p=cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(j,"ports"),0);
     TEST_ASSERT_EQUAL_STRING("CONNECTION_REFUSED",cJSON_GetObjectItemCaseSensitive(p,"diagnostic")->valuestring);
+    TEST_ASSERT_EQUAL_STRING("BLOCKED",cJSON_GetObjectItemCaseSensitive(j,"observedResult")->valuestring);
+    TEST_ASSERT_EQUAL_DOUBLE(.25,cJSON_GetObjectItemCaseSensitive(j,"latencyMs")->valuedouble);
     TEST_ASSERT_EQUAL(8088,cJSON_GetObjectItemCaseSensitive(p,"port")->valueint); cJSON_Delete(j); free(s);
+}
+static void timestamps_and_freshness(void) {
+    ng_command_t c; const char *reason;
+    TEST_ASSERT_TRUE(ng_command_parse(valid,"esp32-lab-01",&policy,&c,&reason));
+    TEST_ASSERT_TRUE(ng_command_fresh(&c,c.issued_at_ms));
+    TEST_ASSERT_FALSE(ng_command_fresh(&c,c.expires_at_ms));
+    TEST_ASSERT_FALSE(ng_command_fresh(&c,c.issued_at_ms-5001));
+    TEST_ASSERT_FALSE(modified("timestamp",cJSON_CreateString("2026-02-30T12:00:00Z")));
+    TEST_ASSERT_FALSE(modified("timestamp",cJSON_CreateString("garbage")));
+    TEST_ASSERT_FALSE(modified("schemaVersion",cJSON_CreateString("2.0")));
+    TEST_ASSERT_TRUE(modified("timestamp",cJSON_CreateString("2026-11-02T12:00:00.123Z")));
+    TEST_ASSERT_FALSE(modified("expiresAt",cJSON_CreateString("2026-11-02T12:01:01Z")));
+    TEST_ASSERT_FALSE(modified("expiresAt",cJSON_CreateString("2026-11-02T11:59:59Z")));
+}
+static void events_and_technical_errors(void) {
+    ng_command_t c; const char *reason;
+    TEST_ASSERT_TRUE(ng_command_parse(valid,"esp32-lab-01",&policy,&c,&reason));
+    char *s=ng_event_json(&c,"RUNNING",NULL,c.issued_at_ms); TEST_ASSERT_NOT_NULL(s);
+    cJSON *j=cJSON_Parse(s); TEST_ASSERT_EQUAL_STRING("RUNNING",cJSON_GetObjectItemCaseSensitive(j,"status")->valuestring);
+    TEST_ASSERT_EQUAL_STRING("2026-11-02T12:00:00.000Z",cJSON_GetObjectItemCaseSensitive(j,"timestamp")->valuestring);
+    cJSON_Delete(j);free(s);
+    c.started_at_ms=c.completed_at_ms=c.issued_at_ms;
+    ng_probe_t r={"ERROR","SOCKET_ERROR",EMFILE,100};s=ng_result_json(&c,&r);TEST_ASSERT_NOT_NULL(s);
+    j=cJSON_Parse(s);TEST_ASSERT_EQUAL_STRING("ERROR",cJSON_GetObjectItemCaseSensitive(j,"status")->valuestring);
+    TEST_ASSERT_EQUAL_STRING("PROBE_ERROR",cJSON_GetObjectItemCaseSensitive(j,"errorCode")->valuestring);
+    cJSON_Delete(j);free(s);
+    TEST_ASSERT_TRUE(ng_command_reference(valid,"esp32-lab-01",&c));
+    TEST_ASSERT_FALSE(ng_command_reference(valid,"other-node",&c));
 }
 static void repeat_parse_serialize(void) {
     for(int i=0;i<1000;++i) { TEST_ASSERT_TRUE(parse(valid)); char *s=ng_registration_json("n","1.0.0","192.168.50.15","s"); TEST_ASSERT_NOT_NULL(s); free(s); }
@@ -166,6 +198,7 @@ int ng_run_tests(void) {
     RUN_TEST(registration_validates_response); RUN_TEST(backoff_bounded); RUN_TEST(dedup_survives_copy_and_evicts);
     RUN_TEST(registration_400_never_repeats_same_data); RUN_TEST(registration_retries_transient_and_resets);
     RUN_TEST(result_correlates_ports); RUN_TEST(repeat_parse_serialize);
+    RUN_TEST(timestamps_and_freshness); RUN_TEST(events_and_technical_errors);
     RUN_TEST(allocation_failure_cleans_up);
 #ifndef ESP_PLATFORM
     RUN_TEST(tcp_success_refused_timeout_cleanup); RUN_TEST(unauthorized_emits_no_socket);
