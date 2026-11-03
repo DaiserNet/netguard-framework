@@ -10,7 +10,7 @@ fail() {
 [[ "${GITHUB_ACTIONS:-}" == "true" && "${RUNNER_OS:-}" == "Linux" ]] ||
   fail "Este script requiere GitHub Actions en Linux."
 
-for tool in node realpath timeout date; do
+for tool in node docker realpath timeout date; do
   command -v "$tool" >/dev/null ||
     fail "Falta una herramienta requerida: $tool"
 done
@@ -181,6 +181,26 @@ for script in "${scripts[@]}"; do
   printf '%s,%s,%s,%s,%s,%s\n' \
     "$script" "$exit_code" "$duration_seconds" \
     "$limit_seconds" "$result" "$GITHUB_SHA" >> "$csv"
+
+    if [[ "$script" == "verify-mqtt.cjs" && "$exit_code" -ne 0 ]]; then
+    printf 'Logs recientes de EMQX para diagnosticar la verificación MQTT:\n'
+
+    if diagnostic_emqx_container="$(docker compose \
+      --project-name "$project" \
+      --file "$backend/compose.yaml" \
+      --env-file "$backend/.env" \
+      ps --all --quiet emqx)"; then
+      if [[ "$diagnostic_emqx_container" =~ ^[a-f0-9]{12,64}$ ]]; then
+        if ! docker container logs --tail 100 "$diagnostic_emqx_container"; then
+          printf 'No se pudieron obtener los logs de EMQX.\n' >&2
+        fi
+      else
+        printf 'No se encontró un único contenedor de EMQX.\n' >&2
+      fi
+    else
+      printf 'No se pudo identificar el contenedor de EMQX.\n' >&2
+    fi
+  fi
 
   printf '%s: %s (código %s, %ss)\n' \
     "$script" "$result" "$exit_code" "$duration_seconds"

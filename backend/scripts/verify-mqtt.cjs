@@ -56,11 +56,34 @@ async function mqttConnect(url, options) {
 }
 async function rejectedConnection(url, options, allowed) {
   let client;
-  try { client = await mqttConnect(url, options); }
-  catch (error) {
-    check(allowed(error), 'REJECTION_NOT_PROVEN');
+  try {
+    client = await mqttConnect(url, options);
+  } catch (error) {
+    if (!allowed(error)) {
+      const safeCode = (value) => {
+        if (typeof value === 'string' &&
+            value.length > 0 && value.length <= 120 &&
+            !/[^A-Z0-9_]/.test(value)) {
+          return value;
+        }
+        if (Number.isInteger(value) && value >= 0 && value <= 255) {
+          return value;
+        }
+        return null;
+      };
+
+      console.error('REJECTION_DIAGNOSTIC ' + JSON.stringify({
+        phase,
+        code: safeCode(error?.code),
+        reasonCode: safeCode(error?.reasonCode),
+        causeCode: safeCode(error?.cause?.code),
+      }));
+
+      throw failure('REJECTION_NOT_PROVEN');
+    }
     return;
   }
+
   await closeClient(client);
   throw failure('UNEXPECTED_ACCEPT');
 }
