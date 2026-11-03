@@ -1,0 +1,71 @@
+import { AuditEventsGateway } from '../../src/modules/events/audit-events.gateway';
+import type { Server, WebSocket } from 'ws';
+
+describe('AuditEventsGateway (HU-015 / NE-40)', () => {
+  let gateway: AuditEventsGateway;
+
+  beforeEach(() => {
+    gateway = new AuditEventsGateway();
+  });
+
+  it('se inicializa correctamente en el hook afterInit', () => {
+    const mockServer = { clients: new Set() } as unknown as Server;
+    gateway.afterInit(mockServer);
+    expect(gateway.server).toBe(mockServer);
+  });
+
+  it('maneja eventos de conexión y desconexión sin errores', () => {
+    const mockClient = {} as unknown as WebSocket;
+    expect(() => gateway.handleConnection(mockClient)).not.toThrow();
+    expect(() => gateway.handleDisconnect(mockClient)).not.toThrow();
+  });
+
+  it('responde al mensaje ping con pong y timestamp', () => {
+    const response = gateway.handlePing();
+    expect(response.event).toBe('pong');
+    expect(typeof response.timestamp).toBe('string');
+  });
+
+  it('emite mensajes a clientes WebSocket conectados en estado OPEN', () => {
+    const sendMock1 = jest.fn<void, [string]>();
+    const sendMock2 = jest.fn<void, [string]>();
+
+    const clientOpen = { readyState: 1, send: sendMock1 } as unknown as WebSocket;
+    const clientClosed = { readyState: 3, send: sendMock2 } as unknown as WebSocket;
+
+    const mockServer = {
+      clients: new Set([clientOpen, clientClosed]),
+    } as unknown as Server;
+
+    gateway.afterInit(mockServer);
+    gateway.broadcast('test:event', { foo: 'bar' });
+
+    expect(sendMock1).toHaveBeenCalledTimes(1);
+    const sentData = (JSON.parse(sendMock1.mock.calls[0][0]) as { event: string; data: unknown; timestamp: string });
+    expect(sentData.event).toBe('test:event');
+    expect(sentData.data).toEqual({ foo: 'bar' });
+    expect(typeof sentData.timestamp).toBe('string');
+
+    expect(sendMock2).not.toHaveBeenCalled();
+  });
+
+  it('helpers específicos emiten los eventos correctos', () => {
+    const sendMock = jest.fn<void, [string]>();
+    const client = { readyState: 1, send: sendMock } as unknown as WebSocket;
+    const mockServer = { clients: new Set([client]) } as unknown as Server;
+
+    gateway.afterInit(mockServer);
+
+    gateway.emitExecutionDispatched({ executionId: 'ex-1' });
+    expect((JSON.parse(sendMock.mock.calls[0][0]) as { event: string }).event).toBe('execution:dispatched');
+
+    gateway.emitExecutionCompleted({ verdict: 'PASS' });
+    expect((JSON.parse(sendMock.mock.calls[1][0]) as { event: string }).event).toBe('execution:completed');
+
+    gateway.emitNodeStatus({ status: 'ACTIVE' });
+    expect((JSON.parse(sendMock.mock.calls[2][0]) as { event: string }).event).toBe('node:status');
+
+    gateway.emitTelemetryReceived({ rttMs: 25 });
+    expect((JSON.parse(sendMock.mock.calls[3][0]) as { event: string }).event).toBe('telemetry:received');
+  });
+});

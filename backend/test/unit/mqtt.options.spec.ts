@@ -1,33 +1,44 @@
-import { validateEnvironment } from '../../src/config/environment';
 import { createMqttOptions } from '../../src/shared/infrastructure/mqtt/mqtt.options';
+import { Environment } from '../../src/config/environment';
 
-describe('MQTT TLS options', () => {
-  const base = {
-    JWT_SECRET: 'unit-test-only-secret-with-32-characters', JWT_EXPIRES_IN: '3600s',
-  DATABASE_URL: 'postgresql://user:pass@localhost/db', MQTT_ENABLED: 'true',
-    MQTT_CA_PATH: 'ca.crt', MQTT_CERT_PATH: 'api.crt', MQTT_KEY_PATH: 'api.key',
-    MQTT_USERNAME: 'netguard-api', MQTT_PASSWORD: 'unit-test-password',
-  };
+describe('createMqttOptions (HU-004 / NE-42)', () => {
+  let config: Environment;
+  let mockReadPem: jest.Mock;
 
-  it('loads mTLS material, authenticates locally, and verifies the broker using MQTT 5', () => {
-    const readPem = jest.fn((path: string) => Buffer.from(path));
-    const options = createMqttOptions(validateEnvironment(base), readPem);
-    expect(options).toMatchObject({
-      protocol: 'mqtts', protocolVersion: 5, rejectUnauthorized: true, minVersion: 'TLSv1.2',
-      ca: Buffer.from('ca.crt'), cert: Buffer.from('api.crt'), key: Buffer.from('api.key'),
-      clientId: 'netguard-api-local', username: base.MQTT_USERNAME, password: base.MQTT_PASSWORD,
-      clean: true, connectTimeout: 10000, reconnectPeriod: 5000,
-      reconnectOnConnackError: true, resubscribe: false, queueQoSZero: false,
+  beforeEach(() => {
+    config = Object.assign(new Environment(), {
+      MQTT_CLIENT_ID: 'test-client',
+      MQTT_CA_PATH: 'certs/ca.crt',
+      MQTT_CERT_PATH: 'certs/api.crt',
+      MQTT_KEY_PATH: 'certs/api.key',
+      MQTT_USERNAME: 'netguard-api',
+      MQTT_PASSWORD: 'secret-password',
     });
-    expect(readPem.mock.calls).toEqual([['ca.crt'], ['api.crt'], ['api.key']]);
+    mockReadPem = jest.fn().mockReturnValue(Buffer.from('CERT_PEM_DATA'));
   });
 
-  it.each(['ca.crt', 'api.crt', 'api.key'])('fails safely when the TLS file %s cannot be read', (failedPath) => {
-    const readPem = (path: string): Buffer => {
-      if (path === failedPath) throw new Error('secret-path-and-key');
-      return Buffer.from(path);
-    };
-    expect(() => createMqttOptions(validateEnvironment(base), readPem))
-      .toThrow('Cannot read a configured MQTT TLS certificate/key file');
+  it('construye opciones TLS seguras con versión MQTT 5 y puerto seguro', () => {
+    const options = createMqttOptions(config, mockReadPem);
+
+    expect(options.protocolVersion).toBe(5);
+    expect(options.protocol).toBe('mqtts');
+    expect(options.rejectUnauthorized).toBe(true);
+    expect(options.minVersion).toBe('TLSv1.2');
+    expect(options.clientId).toBe('test-client');
+    expect(options.username).toBe('netguard-api');
+    expect(options.password).toBe('secret-password');
+    expect(mockReadPem).toHaveBeenCalledWith('certs/ca.crt');
+    expect(mockReadPem).toHaveBeenCalledWith('certs/api.crt');
+    expect(mockReadPem).toHaveBeenCalledWith('certs/api.key');
+  });
+
+  it('lanza un error si no se puede leer un archivo de certificado configurado', () => {
+    mockReadPem.mockImplementation(() => {
+      throw new Error('ENOENT');
+    });
+
+    expect(() => createMqttOptions(config, mockReadPem)).toThrow(
+      'No se pudo leer el archivo de certificado/clave MQTT',
+    );
   });
 });

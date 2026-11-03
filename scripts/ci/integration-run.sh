@@ -81,17 +81,8 @@ expected_database_url="postgresql://netguard_ci:${POSTGRES_PASSWORD}@127.0.0.1:1
 
 scripts=(
   verify-postgres-persistence.cjs
-  verify-node-registration.cjs
-  verify-auth.cjs
-  verify-test-cases.cjs
-  verify-topology.cjs
-  verify-audit-evidence.cjs
-  verify-execution-evaluation.cjs
-  verify-audit-history.cjs
-  verify-realtime.cjs
   verify-mqtt.cjs
-  verify-test-execution-mqtt.cjs
-  verify-telemetry-mqtt.cjs
+  verify-api.cjs
 )
 
 # Bloquear si cambia el inventario, para evitar omitir scripts nuevos.

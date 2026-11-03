@@ -3,6 +3,10 @@ import type { ConnectionOptions } from 'node:tls';
 import type { IClientOptions } from 'mqtt';
 import type { Environment } from '../../../config/environment';
 
+/**
+ * Construye las opciones de conexión segura MQTT sobre TLS mutuo (mTLS).
+ * Valida la presencia de certificados PEM antes de intentar la conexión de red.
+ */
 export function createMqttOptions(
   config: Environment,
   readPem: (path: string) => Buffer = readFileSync,
@@ -12,9 +16,10 @@ export function createMqttOptions(
     try {
       return readPem(path);
     } catch {
-      throw new Error('Cannot read a configured MQTT TLS certificate/key file');
+      throw new Error(`No se pudo leer el archivo de certificado/clave MQTT: ${path}`);
     }
   };
+
   return {
     protocolVersion: 5,
     protocol: 'mqtts',

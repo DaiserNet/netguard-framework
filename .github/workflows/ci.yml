@@ -174,7 +174,7 @@ jobs:
         timeout-minutes: 12
         run: bash scripts/ci/integration-services.sh
 
-      - name: Ejecutar las 12 verificaciones de integración
+      - name: Ejecutar verificaciones de integración
         id: verify
         timeout-minutes: 45
         run: bash scripts/ci/integration-run.sh

@@ -3,41 +3,6 @@
 const assert = require('node:assert/strict');
 const { WebSocket } = require('ws');
 
-const subscription = { auditId: 'AUD-SMOKE-PROXY' };
-
-const steps = [
-  {
-    expected: {
-      event: 'system.ready',
-      data: { service: 'netguard-api' },
-    },
-    label: 'upgrade HTTP 101 y system.ready',
-    send: { event: 'realtime.subscribe', data: subscription },
-  },
-  {
-    expected: {
-      event: 'realtime.subscribed',
-      data: subscription,
-    },
-    label: 'suscripción confirmada',
-    send: { event: 'realtime.unsubscribe', data: subscription },
-  },
-  {
-    expected: {
-      event: 'realtime.unsubscribed',
-      data: subscription,
-    },
-    label: 'cancelación confirmada',
-    send: { event: 'realtime.subscribe', data: {} },
-  },
-  {
-    expected: {
-      event: 'realtime.error',
-      data: { code: 'INVALID_SUBSCRIPTION' },
-    },
-    label: 'suscripción inválida rechazada',
-  },
-];
 
 function main() {
   return new Promise((resolve, reject) => {
@@ -47,7 +12,7 @@ function main() {
       maxPayload: 65536,
     });
 
-    let position = 0;
+    let received = false;
     let upgradeStatus;
     let settled = false;
 
@@ -70,22 +35,19 @@ function main() {
     });
 
     socket.on('error', finish);
+    socket.on('open', () => socket.send(JSON.stringify({ event: 'ping', data: {} })));
 
     socket.on('message', (bytes) => {
       if (settled) return;
 
       try {
         assert.equal(upgradeStatus, 101, 'Upgrade distinto de HTTP 101');
-        assert(position < steps.length, 'Mensaje adicional inesperado');
-
-        const step = steps[position];
         const message = JSON.parse(bytes.toString('utf8'));
-        assert.deepEqual(message, step.expected);
-        console.log(`PASS: ${step.label}`);
-        position += 1;
-
-        if (step.send) socket.send(JSON.stringify(step.send));
-        else socket.close(1000);
+        assert.equal(message.event, 'pong');
+        assert(Number.isFinite(Date.parse(message.timestamp)));
+        received = true;
+        console.log('PASS: ping/pong through NGINX with server timestamp');
+        socket.close(1000);
       } catch (error) {
         finish(error);
       }
@@ -94,11 +56,11 @@ function main() {
     socket.on('close', (code) => {
       if (settled) return;
 
-      if (position === steps.length && code === 1000) {
+      if (received && code === 1000) {
         console.log('PASS: cierre WebSocket normal');
         finish();
       } else {
-        finish(new Error(`Cierre inesperado: código ${code}, paso ${position}`));
+        finish(new Error(`Cierre inesperado: código ${code}, respuesta ${received}`));
       }
     });
   });

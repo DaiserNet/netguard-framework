@@ -141,7 +141,7 @@ services:
             if (response.status !== 200 ||
                 body.status !== 'ok' ||
                 body.services?.backend !== 'up' ||
-                body.services?.postgres !== 'up' ||
+                body.services?.database !== 'up' ||
                 body.services?.mqtt !== 'up') {
               process.exit(1);
             }

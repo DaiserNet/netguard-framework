@@ -1,3 +1,8 @@
+// ------------------------------------------------------------------------------
+// NetGuard-ESP: Esquema de Base de Datos Relacional (Prisma ORM)
+// Alcance: Auditoría y Verificación de Postura de Infraestructuras de Red
+// ------------------------------------------------------------------------------
+
 generator client {
   provider     = "prisma-client"
   output       = "../src/generated/prisma"
@@ -8,18 +13,18 @@ datasource db {
   provider = "postgresql"
 }
 
+// ------------------------------------------------------------------------------
+// 1. GESTIÓN DE NODOS Y SONDAS FÍSICAS (ESP32 / Linux SBC)
+// ------------------------------------------------------------------------------
+
 enum NodeStatus {
-  ACTIVE
-  INACTIVE
-  EXECUTING
-  ERROR
+  ACTIVE     // Sonda conectada, operativa y disponible para ejecutar auditorías
+  INACTIVE   // Sonda sin enviar heartbeat dentro del umbral de tiempo (15s)
+  EXECUTING  // Sonda actualmente ejecutando una prueba en la red
+  ERROR      // Sonda reportó un fallo de hardware, firmware o red
 }
 
 model Esp32Node {
-  topologySources TopologyEdge[] @relation("SourceNode")
-  topologyTargets TopologyEdge[] @relation("TargetNode")
-  auditEvidence AuditEvidence[]
-  executions TestExecution[]
   nodeId          String      @id @map("node_id") @db.VarChar(50)
   firmwareVersion String      @map("firmware_version") @db.VarChar(50)
   ip              String      @db.Inet
@@ -27,15 +32,221 @@ model Esp32Node {
   status          NodeStatus  @default(ACTIVE) @map("status")
   lastActivityAt  DateTime    @default(now()) @map("last_activity_at") @db.Timestamptz(6)
   errorReason     String?     @map("error_reason") @db.VarChar(255)
-  /// Last registration received by the backend; not a heartbeat or operational status.
   registeredAt    DateTime    @default(now()) @map("registered_at") @db.Timestamptz(6)
   createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Relaciones
+  executions      TestExecution[]
+  auditEvidence   AuditEvidence[]
+  topologySources TopologyEdge[]  @relation("SourceNode")
+  topologyTargets TopologyEdge[]  @relation("TargetNode")
 
   @@index([status, lastActivityAt], map: "idx_esp32_nodes_status_activity")
   @@map("esp32_nodes")
 }
 
+// ------------------------------------------------------------------------------
+// 2. MODELO DE TOPOLOGÍA LÓGICA Y ACTIVOS DEL LABORATORIO
+// ------------------------------------------------------------------------------
+
+model NetworkSegment {
+  id      String         @id @db.VarChar(100)
+  name    String         @unique @db.VarChar(100)
+  cidr    String?        @db.VarChar(50)
+  type    String?        @db.VarChar(50)
+  assets  NetworkAsset[]
+  sources TopologyEdge[] @relation("SourceSegment")
+  targets TopologyEdge[] @relation("TargetSegment")
+
+  @@map("network_segments")
+}
+
+model NetworkAsset {
+  id        String         @id @db.VarChar(100)
+  name      String         @db.VarChar(100)
+  type      String         @db.VarChar(50)
+  ip        String?        @db.Inet
+  segmentId String         @map("segment_id") @db.VarChar(100)
+  segment   NetworkSegment @relation(fields: [segmentId], references: [id], onDelete: Restrict)
+  sources   TopologyEdge[] @relation("SourceAsset")
+  targets   TopologyEdge[] @relation("TargetAsset")
+
+  @@unique([segmentId, name], map: "uq_network_asset_segment_name")
+  @@map("network_assets")
+}
+
+model TopologyEdge {
+  id              String          @id @default(uuid()) @db.Uuid
+  sourceSegmentId String?         @map("source_segment_id") @db.VarChar(100)
+  sourceAssetId   String?         @map("source_asset_id") @db.VarChar(100)
+  sourceNodeId    String?         @map("source_node_id") @db.VarChar(50)
+  targetSegmentId String?         @map("target_segment_id") @db.VarChar(100)
+  targetAssetId   String?         @map("target_asset_id") @db.VarChar(100)
+  targetNodeId    String?         @map("target_node_id") @db.VarChar(50)
+  relation        String          @db.VarChar(50)
+
+  sourceSegment   NetworkSegment? @relation("SourceSegment", fields: [sourceSegmentId], references: [id], onDelete: Restrict)
+  sourceAsset     NetworkAsset?   @relation("SourceAsset", fields: [sourceAssetId], references: [id], onDelete: Restrict)
+  sourceNode      Esp32Node?      @relation("SourceNode", fields: [sourceNodeId], references: [nodeId], onDelete: Restrict)
+  targetSegment   NetworkSegment? @relation("TargetSegment", fields: [targetSegmentId], references: [id], onDelete: Restrict)
+  targetAsset     NetworkAsset?   @relation("TargetAsset", fields: [targetAssetId], references: [id], onDelete: Restrict)
+  targetNode      Esp32Node?      @relation("TargetNode", fields: [targetNodeId], references: [nodeId], onDelete: Restrict)
+
+  @@map("topology_edges")
+}
+
+// ------------------------------------------------------------------------------
+// 3. CASOS DE AUDITORÍA Y POLÍTICAS DECLARADAS
+// ------------------------------------------------------------------------------
+
+enum TestVector {
+  HID // Retained for existing records; new cases use TLS_AUDIT.
+  CONNECTIVITY   // HU-009: Verificación de socket TCP hacia destino y puerto puntual
+  RECONNAISSANCE // HU-010: Escaneo controlado de puertos TCP para detectar servicios expuestos
+  TLS_AUDIT      // HU-011: Inspección de certificados SSL/TLS y cabeceras de seguridad
+}
+
+enum ExpectedResult {
+  ALLOWED      // La política exige que el puerto/servicio esté abierto y accesible
+  BLOCKED      // La política exige que el puerto/servicio esté bloqueado por Firewall/VLAN
+  UNREACHABLE  // La política exige que el segmento sea inalcanzable (aislamiento total)
+}
+
+model TestCase {
+  id             String          @id @default(uuid()) @map("id") @db.Uuid
+  auditId        String          @map("audit_id") @db.VarChar(100)
+  sourceNodeId   String          @map("source_node_id") @db.VarChar(50)
+  targetId       String          @map("target_id") @db.VarChar(100)
+  protocol       String          @map("protocol") @db.VarChar(50)
+  port           Int?            @map("port")
+  vector         TestVector      @map("vector")
+  expectedResult ExpectedResult  @map("expected_result")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  executions     TestExecution[]
+  auditEvidence  AuditEvidence[]
+
+  @@index([auditId], map: "idx_test_cases_audit_id")
+  @@index([sourceNodeId], map: "idx_test_cases_source_node_id")
+  @@map("test_cases")
+}
+
+// ------------------------------------------------------------------------------
+// 4. EJECUCIÓN, TELEMETRÍA Y EVALUACIÓN PASS / FAIL
+// ------------------------------------------------------------------------------
+
+enum ExecutionStatus {
+  PENDING    // Orden creada en base de datos, en espera de envío
+  SENT       // Comando MQTT entregado al broker y enviado al ESP32
+  RECEIVED   // El ESP32 confirmó la recepción del comando
+  RUNNING    // El ESP32 se encuentra ejecutando la medición en la red física
+  COMPLETED  // La medición concluyó y se recibió la telemetría completa
+  ERROR      // Fallo de comunicación o error de ejecución técnica en la sonda
+}
+
+enum Evaluation {
+  PASS   // El resultado medido coincide exactamente con la política esperada
+  FAIL   // El resultado medido contradice la política (ej. puerto expuesto indebidamente)
+  ERROR  // La medición no pudo completarse por fallo técnico
+}
+
+model TestExecution {
+  executionId           String            @id @map("execution_id") @db.Uuid
+  testCaseId            String            @map("test_case_id") @db.Uuid
+  nodeId                String            @map("node_id") @db.VarChar(50)
+  status                ExecutionStatus   @default(PENDING)
+  evaluation            Evaluation?
+  evaluatedAt           DateTime?         @map("evaluated_at") @db.Timestamptz(6)
+  evaluationTelemetryId String?           @map("evaluation_telemetry_id") @db.Uuid
+  sentAt                DateTime?         @map("sent_at") @db.Timestamptz(6)
+  errorCode             String?           @map("error_code") @db.VarChar(100)
+  createdAt             DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  testCase              TestCase          @relation(fields: [testCaseId], references: [id], onDelete: Restrict)
+  node                  Esp32Node         @relation(fields: [nodeId], references: [nodeId], onDelete: Restrict)
+  telemetryEvents       TelemetryEvent[]
+  evaluationTelemetry   TelemetryEvent?   @relation("EvaluationSource", fields: [evaluationTelemetryId], references: [id], onDelete: Restrict)
+  auditEvidence         AuditEvidence[]
+
+  @@index([evaluation, testCaseId], map: "idx_test_executions_evaluation_case")
+  @@index([testCaseId], map: "idx_test_executions_test_case_id")
+  @@index([nodeId, status], map: "idx_test_executions_node_status")
+  @@map("test_executions")
+}
+
+// HU-012: Ingesta de observaciones técnicas brutas medidas por el ESP32
+model TelemetryEvent {
+  eventDigest String? @map("event_digest") @db.VarChar(64) @ignore
+  eventId String? @map("event_id") @db.VarChar(100) @ignore
+  id             String          @id @default(uuid()) @db.Uuid
+  executionId    String          @map("execution_id") @db.Uuid
+  auditId        String          @map("audit_id") @db.VarChar(100)
+  sourceNodeId   String          @map("source_node_id") @db.VarChar(50)
+  targetId       String          @map("target_id") @db.VarChar(100)
+  vector         TestVector
+  observedResult ExpectedResult  @map("observed_result")
+  eventKey       String          @map("event_key") @db.VarChar(140)
+  durationMs     Int?            @map("duration_ms")
+  timestamp      DateTime        @db.Timestamptz(6)
+  receivedAt     DateTime        @default(now()) @map("received_at") @db.Timestamptz(6)
+  details        Json            @db.JsonB
+
+  execution           TestExecution   @relation(fields: [executionId], references: [executionId], onDelete: Restrict)
+  evaluatedExecutions TestExecution[] @relation("EvaluationSource")
+  evidence            AuditEvidence?
+
+  @@unique([executionId, eventKey], map: "uq_telemetry_execution_event")
+  @@index([executionId], map: "idx_telemetry_execution_id")
+  @@map("telemetry_events")
+}
+
+// HU-013: Registro consolidado e inmutable para el informe técnico de la tesina
+model AuditEvidence {
+  telemetryId        String         @id @map("telemetry_id") @db.Uuid
+  auditId            String         @map("audit_id") @db.VarChar(100)
+  executionId        String         @map("execution_id") @db.Uuid
+  testCaseId         String         @map("test_case_id") @db.Uuid
+  nodeId             String         @map("node_id") @db.VarChar(50)
+  sourceNodeId       String         @map("source_node_id") @db.VarChar(50)
+  targetId           String         @map("target_id") @db.VarChar(100)
+  protocol           String         @db.VarChar(50)
+  port               Int?
+  vector             TestVector
+  expectedResult     ExpectedResult @map("expected_result")
+  executionCreatedAt DateTime       @map("execution_created_at") @db.Timestamptz(6)
+  sentAt             DateTime?      @map("sent_at") @db.Timestamptz(6)
+  durationMs         Int?           @map("duration_ms")
+
+  telemetry          TelemetryEvent @relation(fields: [telemetryId], references: [id], onDelete: Restrict)
+  execution          TestExecution  @relation(fields: [executionId], references: [executionId], onDelete: Restrict)
+  testCase           TestCase       @relation(fields: [testCaseId], references: [id], onDelete: Restrict)
+  node               Esp32Node      @relation(fields: [nodeId], references: [nodeId], onDelete: Restrict)
+
+  @@index([auditId, executionCreatedAt], map: "idx_audit_evidence_audit_time")
+  @@map("audit_evidence")
+}
+
+// ------------------------------------------------------------------------------
+// 5. CONTROL DE ACCESO Y OPERADORES DEL DASHBOARD (HU-018)
+// ------------------------------------------------------------------------------
+
+model User {
+  id           String   @id @default(uuid()) @map("id") @db.Uuid
+  username     String   @unique @map("username") @db.VarChar(50)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([username], map: "idx_users_username")
+  @@map("users")
+}
+
+
+
+// Preserve the existing audit log and its stored history.
 model AuditLog {
   /// UUIDv7 provided by the node; never replace it on MQTT redelivery.
   idLog             String   @id @map("id_log") @db.Uuid
@@ -52,179 +263,4 @@ model AuditLog {
   @@index([tipoEvento], map: "idx_logs_tipo_evento")
   @@index([payloadDetalles], type: Gin, map: "idx_logs_payload_gin")
   @@map("logs_auditoria")
-}
-
-enum TestVector {
-  CONNECTIVITY
-  RECONNAISSANCE
-  HID
-}
-
-enum ExpectedResult {
-  ALLOWED
-  BLOCKED
-  UNREACHABLE
-}
-
-model TestCase {
-  auditEvidence AuditEvidence[]
-  executions TestExecution[]
-  id             String         @id @default(uuid()) @map("id") @db.Uuid
-  auditId        String         @map("audit_id") @db.VarChar(100)
-  sourceNodeId   String         @map("source_node_id") @db.VarChar(50)
-  targetId       String         @map("target_id") @db.VarChar(100)
-  protocol       String         @map("protocol") @db.VarChar(50)
-  port           Int?           @map("port")
-  vector         TestVector     @map("vector")
-  expectedResult ExpectedResult @map("expected_result")
-  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  @@index([auditId], map: "idx_test_cases_audit_id")
-  @@index([sourceNodeId], map: "idx_test_cases_source_node_id")
-  @@map("test_cases")
-}
-
-enum ExecutionStatus {
-  PENDING
-  SENT
-  RECEIVED
-  RUNNING
-  COMPLETED
-  ERROR
-}
-
-enum Evaluation {
-  PASS
-  FAIL
-  ERROR
-}
-
-model TestExecution {
-  evaluation Evaluation?
-  evaluatedAt DateTime? @map("evaluated_at") @db.Timestamptz(6)
-  evaluationTelemetryId String? @map("evaluation_telemetry_id") @db.Uuid
-  evaluationTelemetry TelemetryEvent? @relation("EvaluationSource", fields: [evaluationTelemetryId], references: [id], onDelete: Restrict)
-  auditEvidence AuditEvidence[]
-  telemetryEvents TelemetryEvent[]
-  executionId String @id @map("execution_id") @db.Uuid
-  testCaseId String @map("test_case_id") @db.Uuid
-  nodeId String @map("node_id") @db.VarChar(50)
-  status ExecutionStatus @default(PENDING)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  sentAt DateTime? @map("sent_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  errorCode String? @map("error_code") @db.VarChar(100)
-  testCase TestCase @relation(fields: [testCaseId], references: [id], onDelete: Restrict)
-  node Esp32Node @relation(fields: [nodeId], references: [nodeId], onDelete: Restrict)
-
-  @@index([evaluation, testCaseId], map: "idx_test_executions_evaluation_case")
-  @@index([testCaseId], map: "idx_test_executions_test_case_id")
-  @@index([nodeId, status], map: "idx_test_executions_node_status")
-  @@map("test_executions")
-}
-// HU-012: minimal correlated observations; no evidence bundle or evaluation.
-model TelemetryEvent {
-  evaluatedExecutions TestExecution[] @relation("EvaluationSource")
-  evidence AuditEvidence?
-  eventKey String @map("event_key") @db.VarChar(140)
-  eventDigest String? @map("event_digest") @db.VarChar(64)
-  eventId String? @map("event_id") @db.VarChar(100)
-  durationMs Int? @map("duration_ms")
-  id String @id @default(uuid()) @db.Uuid
-  executionId String @map("execution_id") @db.Uuid
-  auditId String @map("audit_id") @db.VarChar(100)
-  sourceNodeId String @map("source_node_id") @db.VarChar(50)
-  targetId String @map("target_id") @db.VarChar(100)
-  vector TestVector
-  observedResult ExpectedResult @map("observed_result")
-  timestamp DateTime @db.Timestamptz(6)
-  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
-  details Json @db.JsonB
-  execution TestExecution @relation(fields: [executionId], references: [executionId], onDelete: Restrict)
-
-  @@unique([executionId, eventKey], map: "uq_telemetry_execution_event")
-  @@index([executionId], map: "idx_telemetry_execution_id")
-  @@map("telemetry_events")
-}
-
-// HU-013: append-only snapshot; observation and JSONB detail belong to the linked event.
-model AuditEvidence {
-  telemetryId String @id @map("telemetry_id") @db.Uuid
-  auditId String @map("audit_id") @db.VarChar(100)
-  executionId String @map("execution_id") @db.Uuid
-  testCaseId String @map("test_case_id") @db.Uuid
-  nodeId String @map("node_id") @db.VarChar(50)
-  sourceNodeId String @map("source_node_id") @db.VarChar(50)
-  targetId String @map("target_id") @db.VarChar(100)
-  protocol String @db.VarChar(50)
-  port Int?
-  vector TestVector
-  expectedResult ExpectedResult @map("expected_result")
-  executionCreatedAt DateTime @map("execution_created_at") @db.Timestamptz(6)
-  sentAt DateTime? @map("sent_at") @db.Timestamptz(6)
-  durationMs Int? @map("duration_ms")
-  telemetry TelemetryEvent @relation(fields: [telemetryId], references: [id], onDelete: Restrict)
-  execution TestExecution @relation(fields: [executionId], references: [executionId], onDelete: Restrict)
-  testCase TestCase @relation(fields: [testCaseId], references: [id], onDelete: Restrict)
-  node Esp32Node @relation(fields: [nodeId], references: [nodeId], onDelete: Restrict)
-
-  @@index([auditId, executionCreatedAt], map: "idx_audit_evidence_audit_time")
-  @@map("audit_evidence")
-}
-
-// HU-018: Operator authentication
-model User {
-  id           String   @id @default(uuid()) @map("id") @db.Uuid
-  username     String   @unique @map("username") @db.VarChar(50)
-  passwordHash String   @map("password_hash") @db.VarChar(255)
-  isActive     Boolean  @default(true) @map("is_active")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  @@index([username], map: "idx_users_username")
-  @@map("users")
-}
-
-// HU-006: configured logical resources; ESP32 identity and state remain in Esp32Node.
-model NetworkSegment {
-  id String @id @db.VarChar(100)
-  name String @unique @db.VarChar(100)
-  cidr String? @db.VarChar(50)
-  type String? @db.VarChar(50)
-  assets NetworkAsset[]
-  sources TopologyEdge[] @relation("SourceSegment")
-  targets TopologyEdge[] @relation("TargetSegment")
-  @@map("network_segments")
-}
-
-model NetworkAsset {
-  id String @id @db.VarChar(100)
-  name String @db.VarChar(100)
-  type String @db.VarChar(50)
-  ip String? @db.Inet
-  segmentId String @map("segment_id") @db.VarChar(100)
-  segment NetworkSegment @relation(fields: [segmentId], references: [id], onDelete: Restrict)
-  sources TopologyEdge[] @relation("SourceAsset")
-  targets TopologyEdge[] @relation("TargetAsset")
-  @@unique([segmentId, name], map: "uq_network_asset_segment_name")
-  @@map("network_assets")
-}
-
-// Exactly one FK per endpoint, and duplicate/self-edge checks, are enforced in SQL.
-model TopologyEdge {
-  id String @id @db.Uuid
-  sourceSegmentId String? @map("source_segment_id") @db.VarChar(100)
-  sourceAssetId String? @map("source_asset_id") @db.VarChar(100)
-  sourceNodeId String? @map("source_node_id") @db.VarChar(50)
-  targetSegmentId String? @map("target_segment_id") @db.VarChar(100)
-  targetAssetId String? @map("target_asset_id") @db.VarChar(100)
-  targetNodeId String? @map("target_node_id") @db.VarChar(50)
-  relation String @db.VarChar(50)
-  sourceSegment NetworkSegment? @relation("SourceSegment", fields: [sourceSegmentId], references: [id], onDelete: Restrict)
-  sourceAsset NetworkAsset? @relation("SourceAsset", fields: [sourceAssetId], references: [id], onDelete: Restrict)
-  sourceNode Esp32Node? @relation("SourceNode", fields: [sourceNodeId], references: [nodeId], onDelete: Restrict)
-  targetSegment NetworkSegment? @relation("TargetSegment", fields: [targetSegmentId], references: [id], onDelete: Restrict)
-  targetAsset NetworkAsset? @relation("TargetAsset", fields: [targetAssetId], references: [id], onDelete: Restrict)
-  targetNode Esp32Node? @relation("TargetNode", fields: [targetNodeId], references: [nodeId], onDelete: Restrict)
-  @@map("topology_edges")
 }
