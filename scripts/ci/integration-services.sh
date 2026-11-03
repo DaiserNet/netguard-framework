@@ -121,8 +121,33 @@ current_emqx_image_id="$(docker image inspect "$NETGUARD_EMQX_IMAGE" --format '{
 
 timeout --kill-after=10s 180s "${compose[@]}" pull postgres
 
-timeout --kill-after=10s 240s "${compose[@]}" up \
-  --detach --wait --wait-timeout 180 --pull never postgres emqx
+if timeout --kill-after=10s 240s "${compose[@]}" up \
+  --detach --wait --wait-timeout 180 --pull never postgres emqx; then
+  printf 'Healthchecks de PostgreSQL y EMQX completados.\n'
+else
+  startup_exit_code=$?
+  printf 'El arranque falló con código %s. Diagnóstico de EMQX:\n' \
+    "$startup_exit_code" >&2
+
+  if diagnostic_emqx_container="$("${compose[@]}" ps --all --quiet emqx)"; then
+    if [[ "$diagnostic_emqx_container" =~ ^[a-f0-9]{12,64}$ ]]; then
+      if ! docker container inspect "$diagnostic_emqx_container" \
+        --format 'Estado={{.State.Status}} Error={{json .State.Error}} Salud={{json .State.Health}}'; then
+        printf 'No se pudo consultar el estado de EMQX.\n' >&2
+      fi
+
+      if ! docker container logs --tail 100 "$diagnostic_emqx_container"; then
+        printf 'No se pudieron obtener los logs de EMQX.\n' >&2
+      fi
+    else
+      printf 'No se encontró un único contenedor de EMQX.\n' >&2
+    fi
+  else
+    printf 'No se pudo identificar el contenedor de EMQX.\n' >&2
+  fi
+
+  exit "$startup_exit_code"
+fi
 
 emqx_container="$("${compose[@]}" ps --all --quiet emqx)"
 [[ "$emqx_container" =~ ^[a-f0-9]{12,64}$ ]] ||

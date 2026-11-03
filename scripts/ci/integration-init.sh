@@ -71,7 +71,7 @@ printf '%s\n' "$project" > "$context/.netguard-ci-project"
 
 # Copiar únicamente archivos versionados del commit que se está probando.
 git -C "$workspace" archive --format=tar "$GITHUB_SHA" backend |
-  tar -xf - -C "$context"
+  tar --same-permissions -xf - -C "$context"
 
 [[ -f "$backend/package-lock.json" && -f "$backend/compose.yaml" ]] ||
   fail "La copia temporal no contiene los archivos requeridos."

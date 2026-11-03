@@ -130,10 +130,12 @@ docker run --rm \
   --mount "type=bind,src=$backend/certs/server.crt,dst=/ci/server.crt,readonly" \
   --mount "type=bind,src=$backend/certs/server.key,dst=/ci/server.key,readonly" \
   --mount "type=bind,src=$backend/infra/emqx/local/auth-bootstrap.json,dst=/ci/auth-bootstrap.json,readonly" \
+  --mount "type=bind,src=$backend/infra/emqx/emqx.conf,dst=/ci/emqx.conf,readonly" \
+  --mount "type=bind,src=$backend/infra/emqx/acl.conf,dst=/ci/acl.conf,readonly" \
   --entrypoint /bin/sh \
   "$emqx_image_id" -ec '
     test "$(id -u)" -ne 0
-    for file in /ci/ca.crt /ci/server.crt /ci/server.key /ci/auth-bootstrap.json
+    for file in /ci/ca.crt /ci/server.crt /ci/server.key /ci/auth-bootstrap.json /ci/emqx.conf /ci/acl.conf
     do
       test -s "$file"
       cat "$file" > /dev/null
