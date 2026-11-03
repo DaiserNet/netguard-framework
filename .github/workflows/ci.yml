@@ -193,3 +193,183 @@ jobs:
           path: ${{ env.NETGUARD_REPORT_DIR }}/results.csv
           if-no-files-found: error
           retention-days: 14
+
+  container-images:
+    name: Construcción y smoke de imágenes
+    needs: [backend-quality, frontend-quality, security, integration]
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, x64, netguard-ci]
+    timeout-minutes: 45
+
+    permissions:
+      contents: read
+
+    concurrency:
+      group: netguard-local-infra
+      cancel-in-progress: false
+
+    env:
+      NETGUARD_SMOKE_REPORT_DIR: ${{ github.workspace }}/reports/containers/${{ github.run_id }}-${{ github.run_attempt }}
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: .
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Preparar Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Preparar npm
+        run: npm install --global npm@11.19.0
+
+      - name: Comprobar herramientas
+        run: |
+          node --version
+          npm --version
+          docker version
+          docker compose version
+          openssl version
+          command -v setfacl
+          test "$(docker info --format '{{.OSType}}')" = linux
+
+      - name: Validar sintaxis de los scripts smoke
+        run: |
+          for script in scripts/ci/smoke-{prepare,permissions,http,websocket,auth,cleanup}.cjs; do
+            node --check "$script"
+          done
+
+      - name: Construir imagen del backend
+        timeout-minutes: 15
+        run: |
+          docker build --platform linux/amd64 --progress=plain \
+            --target runtime \
+            --tag netguard-backend:container-check ./backend
+
+      - name: Construir herramientas de migración
+        timeout-minutes: 15
+        run: |
+          docker build --platform linux/amd64 --progress=plain \
+            --target build \
+            --tag netguard-backend:smoke-tools ./backend
+
+      - name: Construir imagen del frontend
+        timeout-minutes: 15
+        run: |
+          docker build --platform linux/amd64 --progress=plain \
+            --tag netguard-frontend:container-check ./frontend
+
+      - name: Preparar ruta temporal del smoke
+        run: |
+          set -Eeuo pipefail
+          test -d "$RUNNER_TEMP"
+          printf 'TMPDIR=%s\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+
+      - name: Instalar dependencias para preparar certificados
+        working-directory: backend
+        timeout-minutes: 10
+        run: npm ci --include=dev
+
+      - name: Crear contexto temporal del smoke
+        id: smoke_init
+        timeout-minutes: 3
+        run: node scripts/ci/smoke-prepare.cjs
+
+      - name: Validar Compose y descargar infraestructura
+        timeout-minutes: 8
+        run: |
+          compose=(
+            docker compose
+            --project-name "$NETGUARD_SMOKE_PROJECT"
+            --env-file "$NETGUARD_SMOKE_ENV_FILE"
+            --file compose.smoke.yaml
+          )
+          "${compose[@]}" config --quiet
+          "${compose[@]}" pull postgres emqx
+
+      - name: Preparar permisos Linux y verificar lectura
+        timeout-minutes: 5
+        run: |
+          node scripts/ci/smoke-permissions.cjs \
+            "$NETGUARD_SMOKE_PROJECT" "$NETGUARD_SMOKE_DIR"
+
+      - name: Arrancar servicios smoke y aplicar migraciones
+        id: smoke_services
+        timeout-minutes: 10
+        run: |
+          set -Eeuo pipefail
+          compose=(
+            docker compose
+            --project-name "$NETGUARD_SMOKE_PROJECT"
+            --env-file "$NETGUARD_SMOKE_ENV_FILE"
+            --file compose.smoke.yaml
+          )
+
+          "${compose[@]}" up --detach --wait --wait-timeout 240 --no-build postgres emqx
+          "${compose[@]}" --profile tools run --rm --no-deps -T migrate
+          "${compose[@]}" up --detach --wait --wait-timeout 180 --no-build backend frontend
+          "${compose[@]}" ps
+
+      - name: Ejecutar smoke HTTP, WebSocket y autenticación
+        id: smoke_verify
+        timeout-minutes: 5
+        run: |
+          set -Eeuo pipefail
+          compose=(
+            docker compose
+            --project-name "$NETGUARD_SMOKE_PROJECT"
+            --env-file "$NETGUARD_SMOKE_ENV_FILE"
+            --file compose.smoke.yaml
+          )
+
+          mkdir -p -- "$NETGUARD_SMOKE_REPORT_DIR"
+          results="$NETGUARD_SMOKE_REPORT_DIR/results.csv"
+          printf 'check,result,pipeline_exit_code\n' > "$results"
+          overall=0
+
+          for name in http websocket auth; do
+            script="scripts/ci/smoke-${name}.cjs"
+            test -s "$script"
+
+            if "${compose[@]}" exec -T --workdir /app backend \
+              node --input-type=commonjs - < "$script" 2>&1 |
+              tee "$NETGUARD_SMOKE_REPORT_DIR/${name}.log"
+            then
+              printf '%s,PASS,0\n' "$name" >> "$results"
+            else
+              code=$?
+              printf '%s,FAIL,%s\n' "$name" "$code" >> "$results"
+              overall=1
+            fi
+          done
+
+          exit "$overall"
+
+      - name: Limpiar infraestructura y contexto smoke
+        if: always() && steps.smoke_init.outcome != 'skipped' && steps.smoke_init.outcome != '' && env.NETGUARD_SMOKE_PROJECT != '' && env.NETGUARD_SMOKE_DIR != ''
+        timeout-minutes: 5
+        run: |
+          node scripts/ci/smoke-cleanup.cjs \
+            "$NETGUARD_SMOKE_PROJECT" "$NETGUARD_SMOKE_DIR"
+
+      - name: Guardar resultados del smoke de imágenes
+        if: always() && steps.smoke_verify.outcome != 'skipped' && steps.smoke_verify.outcome != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        timeout-minutes: 3
+        with:
+          name: container-smoke-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ env.NETGUARD_SMOKE_REPORT_DIR }}/results.csv
+            ${{ env.NETGUARD_SMOKE_REPORT_DIR }}/http.log
+            ${{ env.NETGUARD_SMOKE_REPORT_DIR }}/websocket.log
+            ${{ env.NETGUARD_SMOKE_REPORT_DIR }}/auth.log
+          if-no-files-found: error
+          retention-days: 14
