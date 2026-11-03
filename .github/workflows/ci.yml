@@ -106,3 +106,90 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/security.yml
+
+  integration:
+    name: Integración del backend
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, x64, netguard-ci]
+    timeout-minutes: 60
+
+    concurrency:
+      group: netguard-local-infra
+      cancel-in-progress: false
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Preparar Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Preparar npm
+        run: npm install --global npm@11.19.0
+
+      - name: Mostrar versiones
+        run: |
+          node --version
+          npm --version
+          docker compose version
+
+      - name: Validar sintaxis de los scripts de CI
+        run: |
+          for script in scripts/ci/integration-{init,cleanup,tls,services,run}.sh; do
+            bash -n "$script"
+          done
+          node --check scripts/ci/integration-env.cjs
+
+      - name: Crear contexto temporal
+        id: init
+        run: bash scripts/ci/integration-init.sh
+
+      - name: Generar configuración y credenciales temporales
+        run: node scripts/ci/integration-env.cjs
+
+      - name: Instalar dependencias del backend temporal
+        working-directory: ${{ env.NETGUARD_BACKEND_DIR }}
+        timeout-minutes: 10
+        run: npm ci --include=dev
+
+      - name: Compilar backend temporal
+        working-directory: ${{ env.NETGUARD_BACKEND_DIR }}
+        timeout-minutes: 5
+        run: npm run build
+
+      - name: Preparar certificados y permisos de EMQX
+        timeout-minutes: 8
+        run: bash scripts/ci/integration-tls.sh
+
+      - name: Arrancar servicios temporales y aplicar migraciones
+        timeout-minutes: 12
+        run: bash scripts/ci/integration-services.sh
+
+      - name: Ejecutar las 12 verificaciones de integración
+        id: verify
+        timeout-minutes: 45
+        run: bash scripts/ci/integration-run.sh
+
+      - name: Limpiar infraestructura y contexto temporal
+        if: always() && steps.init.outcome != 'skipped' && steps.init.outcome != ''
+        timeout-minutes: 5
+        run: bash scripts/ci/integration-cleanup.sh
+
+      - name: Guardar resultados de integración
+        if: always() && steps.verify.outcome != 'skipped' && steps.verify.outcome != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        timeout-minutes: 3
+        with:
+          name: integration-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.NETGUARD_REPORT_DIR }}/results.csv
+          if-no-files-found: error
+          retention-days: 14
