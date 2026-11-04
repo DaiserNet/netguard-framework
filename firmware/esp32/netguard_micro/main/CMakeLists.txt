@@ -1,5 +1,5 @@
 idf_component_register(SRCS "main.c" "net_wifi.c" "ng_config.c" "ng_register.c"
-                            "ng_mqtt.c" "ng_worker.c"
+                            "ng_mqtt.c" "ng_worker.c" "ng_status.c"
     INCLUDE_DIRS "."
     REQUIRES ng_core nvs_flash esp_wifi esp_netif esp_event esp_http_client
              esp_app_format esp_timer esp_system espressif__mqtt)

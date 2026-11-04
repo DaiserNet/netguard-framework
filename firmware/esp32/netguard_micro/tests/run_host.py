@@ -21,6 +21,7 @@ cmd = [os.environ.get("CC", "gcc"), "-std=c11", "-Wall", "-Wextra", "-Werror",
        "-I" + str(unity), "-I" + str(cjson), "-I" + str(root / "components/ng_core"),
        "-I" + str(root / "tests"), str(unity / "unity.c"), str(cjson / "cJSON.c"),
        str(root / "components/ng_core/ng_core.c"), str(root / "components/ng_core/ng_tcp.c"),
+       str(root / "components/ng_core/ng_presence.c"),
        str(root / "tests/test_core.c"), "-o", str(binary)]
 subprocess.run(cmd, check=True)
 subprocess.run([str(binary)], check=True)

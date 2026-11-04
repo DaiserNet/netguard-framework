@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdatomic.h>
 #include "net_wifi.h"
+#include "ng_status.h"
 #include "sdkconfig.h"
 #include "esp_netif_sntp.h"
 
@@ -45,6 +46,7 @@ static void wifi_event_handler(
             wifi_events,
             WIFI_CONNECTED_BIT
         );
+        ng_status_registration_lost();
 
         ESP_LOGW(WIFI_TAG, "Wi-Fi desconectado");
 
@@ -55,6 +57,7 @@ static void wifi_event_handler(
     if (event_base == IP_EVENT &&
         event_id == IP_EVENT_STA_LOST_IP) {
         xEventGroupClearBits(wifi_events,WIFI_CONNECTED_BIT);
+        ng_status_registration_lost();
     }
 
     if (event_base == IP_EVENT &&

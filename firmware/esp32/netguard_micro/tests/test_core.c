@@ -1,5 +1,6 @@
 #include "unity.h"
 #include "ng_core.h"
+#include "ng_presence.h"
 #include "cJSON.h"
 #include <stdlib.h>
 #include <string.h>
@@ -157,6 +158,105 @@ static void events_and_technical_errors(void) {
 static void repeat_parse_serialize(void) {
     for(int i=0;i<1000;++i) { TEST_ASSERT_TRUE(parse(valid)); char *s=ng_registration_json("n","1.0.0","192.168.50.15","s"); TEST_ASSERT_NOT_NULL(s); free(s); }
 }
+static ng_presence_t operational_presence(void) {
+    ng_presence_t p; ng_presence_init(&p);
+    ng_presence_connected(&p,true); ng_presence_registered(&p,true,NULL);
+    ng_presence_subscribed(&p,true,NULL); ng_presence_worker_ready(&p,true,NULL);
+    return p;
+}
+static void presence_requires_registration_subscription_and_worker(void) {
+    ng_presence_t p; const char *reason; ng_presence_init(&p);
+    TEST_ASSERT_EQUAL_STRING("INACTIVE",ng_presence_state(&p,&reason));
+    TEST_ASSERT_FALSE(ng_presence_begin(&p));
+    ng_presence_connected(&p,true);
+    ng_heartbeat_schedule_t schedule={0};
+    TEST_ASSERT_FALSE(ng_heartbeat_due(&p,&schedule,0,4000,true));
+    TEST_ASSERT_EQUAL_STRING("ERROR",ng_presence_state(&p,&reason));
+    TEST_ASSERT_EQUAL_STRING("REGISTRATION_PENDING",reason);
+    ng_presence_registered(&p,true,NULL);
+    TEST_ASSERT_EQUAL_STRING("ERROR",ng_presence_state(&p,&reason));
+    TEST_ASSERT_EQUAL_STRING("COMMAND_SUBSCRIPTION_PENDING",reason);
+    ng_presence_subscribed(&p,true,NULL);
+    TEST_ASSERT_EQUAL_STRING("ERROR",ng_presence_state(&p,&reason));
+    TEST_ASSERT_EQUAL_STRING("WORKER_INITIALIZING",reason);
+    ng_presence_worker_ready(&p,true,NULL);
+    TEST_ASSERT_EQUAL_STRING("ACTIVE",ng_presence_state(&p,&reason));
+    TEST_ASSERT_NULL(reason);
+    ng_presence_subscribed(&p,false,"COMMAND_SUBSCRIPTION_REJECTED");
+    TEST_ASSERT_EQUAL_STRING("ERROR",ng_presence_state(&p,&reason));
+    TEST_ASSERT_FALSE(ng_presence_begin(&p));
+    TEST_ASSERT_TRUE(ng_heartbeat_due(&p,&schedule,1,4000,true));
+}
+static void presence_execution_recovery_and_fault_ownership(void) {
+    ng_presence_t p=operational_presence(); const char *reason;
+    TEST_ASSERT_TRUE(ng_presence_begin(&p));
+    TEST_ASSERT_EQUAL_STRING("EXECUTING",ng_presence_state(&p,&reason));
+    TEST_ASSERT_FALSE(ng_presence_begin(&p));
+    ng_presence_finish(&p,NULL);
+    TEST_ASSERT_EQUAL_STRING("ACTIVE",ng_presence_state(&p,&reason));
+    TEST_ASSERT_TRUE(ng_presence_begin(&p));
+    ng_presence_finish(&p,"PROBE_ERROR");
+    TEST_ASSERT_EQUAL_STRING("ERROR",ng_presence_state(&p,&reason));
+    TEST_ASSERT_EQUAL_STRING("PROBE_ERROR",reason);
+    TEST_ASSERT_FALSE(ng_presence_begin(&p));
+    ng_presence_registered(&p,true,NULL); ng_presence_subscribed(&p,true,NULL);
+    TEST_ASSERT_EQUAL_STRING("ERROR",ng_presence_state(&p,&reason));
+    TEST_ASSERT_EQUAL_STRING("PROBE_ERROR",reason);
+    ng_presence_finish(&p,NULL); ng_presence_fault(&p,NG_FAULT_DELIVERY,"MQTT_OUTBOX_EXPIRED");
+    ng_presence_finish(&p,NULL); /* A successful worker must not erase lost-delivery evidence. */
+    TEST_ASSERT_EQUAL_STRING("ERROR",ng_presence_state(&p,&reason));
+    TEST_ASSERT_EQUAL_STRING("MQTT_OUTBOX_EXPIRED",reason);
+}
+static void presence_disconnect_and_same_session_recovery(void) {
+    ng_presence_t p=operational_presence(); const char *reason;
+    TEST_ASSERT_TRUE(ng_presence_begin(&p));
+    ng_presence_connected(&p,false);
+    TEST_ASSERT_EQUAL_STRING("INACTIVE",ng_presence_state(&p,&reason));
+    TEST_ASSERT_FALSE(p.subscribed);
+    ng_presence_connected(&p,true);
+    TEST_ASSERT_EQUAL_STRING("ERROR",ng_presence_state(&p,&reason));
+    ng_presence_subscribed(&p,true,NULL);
+    TEST_ASSERT_EQUAL_STRING("EXECUTING",ng_presence_state(&p,&reason));
+    ng_presence_finish(&p,NULL);
+    TEST_ASSERT_EQUAL_STRING("ACTIVE",ng_presence_state(&p,&reason));
+    ng_presence_registered(&p,false,"REGISTRATION_REJECTED");
+    ng_presence_registration_lost(&p);
+    TEST_ASSERT_EQUAL_STRING("ERROR",ng_presence_state(&p,&reason));
+    TEST_ASSERT_EQUAL_STRING("REGISTRATION_REJECTED",reason);
+    ng_presence_registered(&p,true,NULL);
+    TEST_ASSERT_EQUAL_STRING("ACTIVE",ng_presence_state(&p,&reason));
+}
+static void heartbeat_scheduler_handles_changes_backpressure_and_disconnect(void) {
+    ng_presence_t p=operational_presence(); ng_heartbeat_schedule_t s={0};
+    TEST_ASSERT_TRUE(ng_heartbeat_due(&p,&s,0,4000,true));
+    ng_heartbeat_queued(&s,p.revision,0);
+    TEST_ASSERT_FALSE(ng_heartbeat_due(&p,&s,3999,4000,true));
+    TEST_ASSERT_TRUE(ng_heartbeat_due(&p,&s,4000,4000,true));
+    TEST_ASSERT_TRUE(ng_presence_begin(&p));
+    TEST_ASSERT_TRUE(ng_heartbeat_due(&p,&s,1,4000,true));
+    TEST_ASSERT_FALSE(ng_heartbeat_due(&p,&s,1,4000,false));
+    ng_heartbeat_queued(&s,p.revision,1); ng_presence_finish(&p,NULL);
+    TEST_ASSERT_TRUE(ng_heartbeat_due(&p,&s,2,4000,true));
+    ng_presence_connected(&p,false);
+    TEST_ASSERT_FALSE(ng_heartbeat_due(&p,&s,60000,4000,true));
+    ng_presence_connected(&p,true); ng_presence_subscribed(&p,true,NULL);
+    TEST_ASSERT_TRUE(ng_heartbeat_due(&p,&s,60001,4000,true));
+}
+static void heartbeat_payload_matches_consumer_and_escapes_reason(void) {
+    ng_presence_t p=operational_presence();
+    char *s=ng_presence_json(&p,"esp32-lab-01","1.1.1",1,1234); TEST_ASSERT_NOT_NULL(s);
+    cJSON *j=cJSON_Parse(s);
+    TEST_ASSERT_EQUAL_STRING("ACTIVE",cJSON_GetObjectItemCaseSensitive(j,"status")->valuestring);
+    TEST_ASSERT_EQUAL_STRING("esp32-lab-01",cJSON_GetObjectItemCaseSensitive(j,"nodeId")->valuestring);
+    TEST_ASSERT_EQUAL(1234,cJSON_GetObjectItemCaseSensitive(j,"uptimeMs")->valueint);
+    TEST_ASSERT_NULL(cJSON_GetObjectItemCaseSensitive(j,"errorReason")); cJSON_Delete(j);free(s);
+    ng_presence_fault(&p,NG_FAULT_WORKER,"Fallo \"socket\"\\red");
+    s=ng_presence_json(&p,"esp32-lab-01","1.1.1",2,2000); TEST_ASSERT_NOT_NULL(s);
+    j=cJSON_Parse(s);TEST_ASSERT_NOT_NULL(j);
+    TEST_ASSERT_EQUAL_STRING("ERROR",cJSON_GetObjectItemCaseSensitive(j,"status")->valuestring);
+    TEST_ASSERT_EQUAL_STRING("Fallo \"socket\"\\red",cJSON_GetObjectItemCaseSensitive(j,"errorReason")->valuestring);
+    cJSON_Delete(j);free(s);
+}
 static unsigned live_blocks, allocation_calls, fail_after;
 static void *test_alloc(size_t n) {
     if(allocation_calls++>=fail_after) return NULL;
@@ -171,6 +271,8 @@ static void allocation_failure_cleans_up(void) {
         (void)ng_command_parse(valid,"esp32-lab-01",&policy,&c,&reason);
         char *s=ng_registration_json("n","1.0.0","192.168.50.15","s");
         cJSON_free(s);
+        ng_presence_t p=operational_presence();
+        s=ng_presence_json(&p,"n","1.1.1",1,0);cJSON_free(s);
         cJSON_InitHooks(NULL);
         TEST_ASSERT_EQUAL(0,live_blocks);
     }
@@ -200,6 +302,11 @@ int ng_run_tests(void) {
     RUN_TEST(result_correlates_ports); RUN_TEST(repeat_parse_serialize);
     RUN_TEST(timestamps_and_freshness); RUN_TEST(events_and_technical_errors);
     RUN_TEST(allocation_failure_cleans_up);
+    RUN_TEST(presence_requires_registration_subscription_and_worker);
+    RUN_TEST(presence_execution_recovery_and_fault_ownership);
+    RUN_TEST(presence_disconnect_and_same_session_recovery);
+    RUN_TEST(heartbeat_scheduler_handles_changes_backpressure_and_disconnect);
+    RUN_TEST(heartbeat_payload_matches_consumer_and_escapes_reason);
 #ifndef ESP_PLATFORM
     RUN_TEST(tcp_success_refused_timeout_cleanup); RUN_TEST(unauthorized_emits_no_socket);
 #endif

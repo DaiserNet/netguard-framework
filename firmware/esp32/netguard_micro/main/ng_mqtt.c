@@ -1,10 +1,12 @@
 #include "ng_mqtt.h"
 #include "ng_worker.h"
+#include "ng_status.h"
 #include "ng_config.h"
 #include "net_wifi.h"
 #include "sdkconfig.h"
 #include "mqtt_client.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/task.h"
@@ -20,6 +22,7 @@ static char command_topic[120],heartbeat_topic[120],result_topic[120];
 static char assembled[NG_MAX_MESSAGE+1];
 static int used,total;
 static bool receiving;
+static int subscription_id=-1;
 bool ng_mqtt_connected(void) { return events && (xEventGroupGetBits(events)&BIT0); }
 int ng_mqtt_result(const char *json) {
     if (!ng_mqtt_connected()) return -1;
@@ -32,26 +35,44 @@ static void event(void *arg,esp_event_base_t base,int32_t id,void *data) {
     switch ((esp_mqtt_event_id_t)id) {
     case MQTT_EVENT_CONNECTED:
         xEventGroupSetBits(events,BIT0);
+        ng_status_connected(true);
+        ng_status_subscribed(false,NULL);
         receiving=false;
-        if (esp_mqtt_client_subscribe(client,command_topic,1)<0) ESP_LOGE("NG_MQTT","No se pudo solicitar suscripcion");
+        subscription_id=esp_mqtt_client_subscribe(client,command_topic,1);
+        if (subscription_id<0) {
+            ng_status_subscribed(false,"COMMAND_SUBSCRIPTION_FAILED");
+            ESP_LOGE("NG_MQTT","No se pudo solicitar suscripcion");
+        }
         ESP_LOGI("NG_MQTT","Conectado MQTT5/TLS"); break;
     case MQTT_EVENT_DISCONNECTED:
         xEventGroupClearBits(events,BIT0); receiving=false;
+        subscription_id=-1; ng_status_connected(false);
         ESP_LOGW("NG_MQTT","Desconectado; reconexion automatica"); break;
     case MQTT_EVENT_ERROR:
+        xEventGroupClearBits(events,BIT0); receiving=false;
+        ng_status_connected(false);
         if (e->error_handle) ESP_LOGW("NG_MQTT","Error tipo=%d tls=%d verify=0x%x errno=%d",
             e->error_handle->error_type,e->error_handle->esp_tls_last_esp_err,
             e->error_handle->esp_tls_cert_verify_flags,e->error_handle->esp_transport_sock_errno);
         break;
     case MQTT_EVENT_SUBSCRIBED:
-        if (!e->data || e->data_len!=1 || (unsigned char)e->data[0]!=1)
+        if(e->msg_id!=subscription_id) break;
+        if (!e->data || e->data_len!=1 || (unsigned char)e->data[0]!=1) {
+            ng_status_subscribed(false,"COMMAND_SUBSCRIPTION_REJECTED");
             ESP_LOGE("NG_MQTT","Broker no concedio comando QoS1; revisar ACL");
-        else ESP_LOGI("NG_MQTT","Comando suscrito QoS1");
+        } else {
+            ng_status_subscribed(true,NULL);
+            ESP_LOGI("NG_MQTT","Comando suscrito QoS1");
+        }
         break;
     case MQTT_EVENT_DELETED:
+        ng_status_fault(NG_FAULT_DELIVERY,"MQTT_OUTBOX_EXPIRED");
         ESP_LOGE("NG_MQTT","Outbox expiro sin confirmar id=%d: resultado/heartbeat no garantizado",e->msg_id);
         break;
     case MQTT_EVENT_PUBLISHED:
+        if(e->data && e->data_len==1 && (unsigned char)e->data[0]>=0x80)
+            ng_status_fault(NG_FAULT_DELIVERY,"MQTT_PUBLISH_REJECTED");
+        ng_status_notify();
         ESP_LOGD("NG_MQTT","PUBACK id=%d",e->msg_id); break;
     case MQTT_EVENT_DATA:
         if (e->current_data_offset==0) {
@@ -84,18 +105,31 @@ static void event(void *arg,esp_event_base_t base,int32_t id,void *data) {
     }
 }
 static void heartbeat(void *unused) {
-    TickType_t last=xTaskGetTickCount(); unsigned sent=0,failed=0;
+    ng_heartbeat_schedule_t schedule={0}; unsigned sent=0,failed=0;
+    ng_status_watch(xTaskGetCurrentTaskHandle());
     for (;;) {
-        if (ng_mqtt_connected()) {
-            char payload[320],status[16],reason[64];
-            ng_worker_health(status,reason);
-            snprintf(payload,sizeof(payload),"{\"nodeId\":\"%s\",\"firmwareVersion\":\"%s\",\"status\":\"%s\"%s%s%s}",
-                ng_node_id,ng_version(),status,reason[0]?",\"errorReason\":\"":"",reason,reason[0]?"\"":"");
-            int msg=esp_mqtt_client_enqueue(client,heartbeat_topic,payload,0,1,0,true);
+        ng_presence_t snapshot; ng_status_snapshot(&snapshot);
+        int64_t now=esp_timer_get_time()/1000;
+        /* Do not accumulate old heartbeats behind unacknowledged telemetry.
+         * store=false does NOT disable QoS1 persistence in ESP-MQTT. */
+        if (ng_heartbeat_due(&snapshot,&schedule,now,CONFIG_NG_HEARTBEAT_INTERVAL_MS,
+                             esp_mqtt_client_get_outbox_size(client)==0)) {
+            char *payload=ng_presence_json(&snapshot,ng_node_id,ng_version(),sent+1,now);
+            if(!payload) {
+                ng_status_fault(NG_FAULT_DELIVERY,"HEARTBEAT_ENCODING_FAILED");
+                ++failed;
+                ulTaskNotifyTake(pdTRUE,pdMS_TO_TICKS(250));
+                continue;
+            }
+            int msg=ng_mqtt_connected()?esp_mqtt_client_enqueue(client,heartbeat_topic,payload,0,1,0,true):-1;
+            free(payload);
             if(msg<0) ++failed; else ++sent;
+            if(msg>=0) ng_heartbeat_queued(&schedule,snapshot.revision,now);
             ESP_LOGI("NG_HB","queued=%u failed=%u stack_free=%u",sent,failed,(unsigned)uxTaskGetStackHighWaterMark(NULL));
         }
-        vTaskDelayUntil(&last,pdMS_TO_TICKS(4000));
+        /* State notifications wake immediately; polling also retries a full outbox.
+         * No socket, HTTP request or audit is executed by this task. */
+        ulTaskNotifyTake(pdTRUE,pdMS_TO_TICKS(250));
     }
 }
 static void mqtt_start_task(void *unused) {
@@ -127,6 +161,7 @@ static void mqtt_start_task(void *unused) {
     vTaskDelete(NULL);
 }
 void ng_mqtt_start(void) {
+    if(events) return; /* A single client and heartbeat task across reconnections. */
     if (!CONFIG_NG_MQTT_URI[0]) return;
     if (strncmp(CONFIG_NG_MQTT_URI,"mqtts://",8) || !ng_ca()) {
         ESP_LOGE("NG_MQTT","Se requiere mqtts:// y secrets/ca.pem"); return;

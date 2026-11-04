@@ -26,6 +26,13 @@ menu "NetGuard Configuration"
     config NG_LAB_TOPICS
         bool "Perfil topics Lite v1 (solo transporte, NO contrato Backend)"
         default n
+    config NG_HEARTBEAT_INTERVAL_MS
+        int "Intervalo maximo del heartbeat en ms"
+        range 1000 5000
+        default 4000
+        help
+            Menor que el umbral de inactividad del servidor (15 s por defecto).
+            Los cambios de estado notifican a la tarea sin esperar este intervalo.
     config NG_ALLOWED_TARGET
         string "Unica IPv4 RFC1918 autorizada (vacio deniega auditorias)"
         default ""

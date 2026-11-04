@@ -1,4 +1,5 @@
 #include "ng_config.h"
+#include "ng_status.h"
 #include "sdkconfig.h"
 #include "esp_app_desc.h"
 #include "esp_mac.h"
@@ -70,8 +71,10 @@ esp_err_t ng_config_init(void) {
     if (err!=ESP_OK || !valid_id(ng_node_id)) return ESP_ERR_INVALID_STATE;
     if (!CONFIG_NG_SEGMENT_ID[0] || strlen(CONFIG_NG_SEGMENT_ID)>100 || strlen(ng_version())>50)
         return ESP_ERR_INVALID_ARG;
-    if (!ng_policy_init(&ng_policy,CONFIG_NG_ALLOWED_TARGET,CONFIG_NG_ALLOWED_PORTS))
+    if (!ng_policy_init(&ng_policy,CONFIG_NG_ALLOWED_TARGET,CONFIG_NG_ALLOWED_PORTS)) {
+        ng_status_fault(NG_FAULT_POLICY,"INVALID_AUDIT_POLICY");
         ESP_LOGW("NG_CONFIG","Allowlist vacia/invalida: auditorias deshabilitadas");
+    }
     char *end=NULL; long long epoch=strtoll(CONFIG_NG_INITIAL_UNIX_TIME,&end,10);
     if (end && !*end && epoch>=1704067200LL) {
         struct timeval tv={.tv_sec=(time_t)epoch}; settimeofday(&tv,NULL);

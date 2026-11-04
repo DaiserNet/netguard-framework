@@ -1,6 +1,7 @@
 #include "ng_worker.h"
 #include "ng_config.h"
 #include "ng_mqtt.h"
+#include "ng_status.h"
 #include "net_wifi.h"
 #include "nvs.h"
 #include "esp_log.h"
@@ -16,18 +17,11 @@
 
 typedef struct { char json[NG_MAX_MESSAGE+1]; } message_t;
 static QueueHandle_t queue;
-static portMUX_TYPE busy_lock=portMUX_INITIALIZER_UNLOCKED;
-static bool busy;
-static char failure[64];
-static void set_health(bool value,const char *error) {
-    portENTER_CRITICAL(&busy_lock); busy=value;
-    snprintf(failure,sizeof(failure),"%s",error?error:""); portEXIT_CRITICAL(&busy_lock);
-}
-bool ng_worker_busy(void) { portENTER_CRITICAL(&busy_lock); bool value=busy; portEXIT_CRITICAL(&busy_lock); return value; }
+bool ng_worker_busy(void) { ng_presence_t p; ng_status_snapshot(&p); return p.executing; }
 void ng_worker_health(char status[16],char reason[64]) {
-    portENTER_CRITICAL(&busy_lock);
-    strcpy(status,busy?"EXECUTING":failure[0]?"ERROR":"ACTIVE"); strcpy(reason,failure);
-    portEXIT_CRITICAL(&busy_lock);
+    ng_presence_t p; const char *error; ng_status_snapshot(&p);
+    strcpy(status,ng_presence_state(&p,&error));
+    snprintf(reason,64,"%s",error?error:"");
 }
 static int64_t utc_now_ms(void) { struct timeval tv; gettimeofday(&tv,NULL); return (int64_t)tv.tv_sec*1000+tv.tv_usec/1000; }
 static bool publish_json(char *json) {
@@ -52,12 +46,17 @@ bool ng_worker_submit(const char *data,size_t n) {
 static void worker(void *unused) {
     static message_t message;
     static ng_dedup_t dedup;
-    nvs_handle_t h; ESP_ERROR_CHECK(nvs_open("ng_commands",NVS_READWRITE,&h));
+    nvs_handle_t h; esp_err_t opened=nvs_open("ng_commands",NVS_READWRITE,&h);
+    if(opened!=ESP_OK) {
+        ng_status_worker_ready(false,"DEDUP_STORAGE_OPEN_FAILED");
+        ESP_LOGE("NG_WORK","No se pudo abrir NVS; worker detenido"); vTaskDelete(NULL); return;
+    }
     size_t size=sizeof(dedup); esp_err_t err=nvs_get_blob(h,"recent_v1",&dedup,&size);
     if (err!=ESP_ERR_NVS_NOT_FOUND && (err!=ESP_OK || size!=sizeof(dedup) || dedup.next>=NG_DEDUP_SIZE)) {
         ESP_LOGE("NG_WORK","Deduplicacion NVS invalida: ejecucion detenida");
-        set_health(false,"INVALID_DEDUP_STORAGE"); nvs_close(h); vTaskDelete(NULL); return;
+        ng_status_worker_ready(false,"INVALID_DEDUP_STORAGE"); nvs_close(h); vTaskDelete(NULL); return;
     }
+    ng_status_worker_ready(true,NULL);
     for (;;) {
         xQueueReceive(queue,&message,portMAX_DELAY);
         ng_command_t cmd; const char *reason;
@@ -68,23 +67,28 @@ static void worker(void *unused) {
             continue;
         }
         if (ng_seen(&dedup,cmd.execution_id)) { ESP_LOGW("NG_WORK","Duplicado %s",cmd.execution_id); continue; }
+        ng_presence_t health; const char *health_reason; ng_status_snapshot(&health);
+        if(strcmp(ng_presence_state(&health,&health_reason),"ACTIVE")) {
+            (void)report(&cmd,"ERROR","NODE_NOT_READY"); continue;
+        }
         if(!ng_command_fresh(&cmd,utc_now_ms())) {
             ESP_LOGW("NG_WORK","Comando caducado/futuro %s (sin sockets)",cmd.execution_id);
             (void)report(&cmd,"ERROR","STALE_COMMAND"); continue;
         }
         char ip[16];
-        if (!net_wifi_ip(ip)) { set_health(false,"NETWORK_UNAVAILABLE"); (void)report(&cmd,"ERROR","NETWORK_UNAVAILABLE"); continue; }
+        if (!net_wifi_ip(ip)) { ng_status_finish("NETWORK_UNAVAILABLE"); (void)report(&cmd,"ERROR","NETWORK_UNAVAILABLE"); continue; }
         ng_dedup_t next=dedup; ng_remember(&next,cmd.execution_id);
         err=nvs_set_blob(h,"recent_v1",&next,sizeof(next));
         if (err==ESP_OK) err=nvs_commit(h);
-        if (err!=ESP_OK) { set_health(false,"DEDUP_STORAGE_ERROR"); (void)report(&cmd,"ERROR","DEDUP_STORAGE_ERROR"); continue; }
-        dedup=next; set_health(true,NULL);
+        if (err!=ESP_OK) { ng_status_finish("DEDUP_STORAGE_ERROR"); (void)report(&cmd,"ERROR","DEDUP_STORAGE_ERROR"); continue; }
+        dedup=next;
+        if(!ng_status_begin()) { (void)report(&cmd,"ERROR","NODE_NOT_READY"); continue; }
         if(!report(&cmd,"RECEIVED",NULL) || !report(&cmd,"RUNNING",NULL)) {
-            set_health(false,"EVENT_DELIVERY_FAILED"); continue;
+            ng_status_finish("EVENT_DELIVERY_FAILED"); continue;
         }
         /* Recheck after queueing events: reconnect/output backpressure can consume TTL. */
         if(!ng_command_fresh(&cmd,utc_now_ms())) {
-            (void)report(&cmd,"ERROR","STALE_COMMAND"); set_health(false,NULL); continue;
+            (void)report(&cmd,"ERROR","STALE_COMMAND"); ng_status_finish(NULL); continue;
         }
         cmd.started_at_ms=utc_now_ms(); int64_t start=esp_timer_get_time(); bool probe_error=false;
         ng_probe_t results[NG_MAX_PORTS];
@@ -96,13 +100,18 @@ static void worker(void *unused) {
                 results[i].error,(long long)results[i].latency_us);
         }
         cmd.duration_us=esp_timer_get_time()-start; cmd.completed_at_ms=utc_now_ms();
-        if(!publish_json(ng_result_json(&cmd,results))) set_health(false,"RESULT_DELIVERY_FAILED");
-        else set_health(false,probe_error?"PROBE_ERROR":NULL);
+        if(!publish_json(ng_result_json(&cmd,results))) ng_status_finish("RESULT_DELIVERY_FAILED");
+        else ng_status_finish(probe_error?"PROBE_ERROR":NULL);
         ESP_LOGI("NG_WORK","heap=%lu min_heap=%lu stack_free=%u",(unsigned long)esp_get_free_heap_size(),
             (unsigned long)esp_get_minimum_free_heap_size(),(unsigned)uxTaskGetStackHighWaterMark(NULL));
     }
 }
 void ng_worker_start(void) {
-    queue=xQueueCreate(4,sizeof(message_t)); configASSERT(queue);
-    configASSERT(xTaskCreate(worker,"ng_worker",8192,NULL,3,NULL)==pdPASS);
+    if(queue) return;
+    queue=xQueueCreate(4,sizeof(message_t));
+    if(!queue) { ng_status_worker_ready(false,"WORKER_QUEUE_INIT_FAILED"); return; }
+    if(xTaskCreate(worker,"ng_worker",8192,NULL,3,NULL)!=pdPASS) {
+        vQueueDelete(queue); queue=NULL;
+        ng_status_worker_ready(false,"WORKER_TASK_INIT_FAILED");
+    }
 }

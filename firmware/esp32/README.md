@@ -1,6 +1,9 @@
 # NetGuard Micro — ESP32 / ESP-IDF 6.1.0
 
-Versión actual **1.1.0**, compilada y probada en ESP32 físico con registro HTTP
+Versión preparada **1.1.1**: [revisión de HU-005, cambios y plan de prueba física](docs/HU005_REVISION_2026-11-03.md).
+Incluye pruebas host y compilación; no se ha cargado ni validado físicamente esta revisión.
+
+Antecedente **1.1.0**, compilado y probado en ESP32 físico con registro HTTP
 real y MQTT5/mTLS del perfil backend. Ver la
 [validación física y matriz de historias](docs/VALIDACION_FISICA_2026-11-02.md)
 para cambios, evidencias, límites y comandos Linux. El consumidor de telemetría,

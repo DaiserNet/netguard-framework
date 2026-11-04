@@ -1,5 +1,6 @@
 #include "ng_register.h"
 #include "ng_config.h"
+#include "ng_status.h"
 #include "net_wifi.h"
 #include "sdkconfig.h"
 #include "esp_http_client.h"
@@ -53,26 +54,34 @@ static void registration_task(void *unused) {
             unsigned current_generation=net_wifi_generation();
             if(current_generation!=generation) {
                 memset(&state,0,sizeof(state)); generation=current_generation;
+                ng_status_registered(false,NULL);
             }
             if (ng_registration_due(&state,current,esp_timer_get_time()/1000)) {
                 int status=register_once(current);
+                char latest[16];
+                if(status==200 && (generation!=net_wifi_generation() || !net_wifi_ip(latest) || strcmp(latest,current))) status=-1;
                 uint32_t delay=ng_registration_complete(&state,status,esp_timer_get_time()/1000,esp_random());
-                if (status==200) { ESP_LOGI("NG_REG","Registro validado ip=%s",current); }
+                if (status==200) { ng_status_registered(true,NULL); ESP_LOGI("NG_REG","Registro validado ip=%s",current); }
                 else if (status>=300 && status<500 && status!=408 && status!=429) {
+                    ng_status_registered(false,"REGISTRATION_REJECTED");
                     ESP_LOGE("NG_REG","Error permanente %d; sin reintento de estos datos hasta cambio IP/reinicio",status);
                 } else {
+                    ng_status_registered(false,"REGISTRATION_UNAVAILABLE");
                     ESP_LOGW("NG_REG","Reintento en %lu ms",(unsigned long)delay);
                 }
             }
         }
+        else ng_status_registration_lost();
         vTaskDelay(pdMS_TO_TICKS(200));
     }
 }
 void ng_register_start(void) {
-    if (!CONFIG_NG_REGISTER_URL[0]) return;
+    if (!CONFIG_NG_REGISTER_URL[0]) { ng_status_registered(false,"REGISTRATION_DISABLED"); return; }
     if (strncmp(CONFIG_NG_REGISTER_URL,"http://",7) || strstr(CONFIG_NG_REGISTER_URL,"localhost") ||
         strstr(CONFIG_NG_REGISTER_URL,"127.0.0.1") || strstr(CONFIG_NG_REGISTER_URL,"@")) {
+        ng_status_registered(false,"INVALID_REGISTRATION_URL");
         ESP_LOGE("NG_REG","Configurar URL HTTP accesible desde LAN, sin credenciales"); return;
     }
-    configASSERT(xTaskCreate(registration_task,"ng_register",6144,NULL,4,NULL)==pdPASS);
+    if(xTaskCreate(registration_task,"ng_register",6144,NULL,4,NULL)!=pdPASS)
+        ng_status_registered(false,"REGISTRATION_TASK_INIT_FAILED");
 }

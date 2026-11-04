@@ -7,6 +7,7 @@ import argparse
 from contextlib import ExitStack
 from datetime import datetime, timedelta, timezone
 import json
+import re
 from pathlib import Path
 import socket
 import time
@@ -19,6 +20,9 @@ from mqtt5_wire import Client
 
 def main():
     parser = argparse.ArgumentParser()
+    cmake=(Path(__file__).resolve().parents[1]/'CMakeLists.txt').read_text()
+    version=re.search(r'set\(PROJECT_VER\s+"([^"]+)"\)',cmake).group(1)
+    parser.add_argument('--firmware-version',default=version)
     parser.add_argument('--backend', type=Path, required=True)
     parser.add_argument('--host', default='192.168.0.22')
     parser.add_argument('--port', type=int, default=8884)
@@ -65,14 +69,14 @@ def main():
             while len(beats) < 3:
                 topic, body = receive(until)
                 if topic.endswith('/heartbeat'):
-                    assert body['nodeId'] == node and body['firmwareVersion'] == '1.1.0', body
+                    assert body['nodeId'] == node and body['firmwareVersion'] == args.firmware_version, body
                     beats.append(time.monotonic())
             intervals = [b-a for a,b in zip(beats,beats[1:])]
             assert all(3 <= v <= 5.5 for v in intervals), intervals
             record('check', name='physical_heartbeat', intervals=intervals)
             with urllib.request.urlopen(f'http://{args.host}:3000/api/v1/nodes/{node}',timeout=5) as r:
                 registered = json.load(r)
-            assert registered['firmwareVersion'] == '1.1.0' and registered['status'] == 'ACTIVE', registered
+            assert registered['firmwareVersion'] == args.firmware_version and registered['status'] == 'ACTIVE', registered
             record('check', name='physical_http_registration', node=registered)
 
             def command(port=8088, ports=None):
