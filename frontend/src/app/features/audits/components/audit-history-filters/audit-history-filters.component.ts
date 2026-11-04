@@ -33,7 +33,7 @@ export class AuditHistoryFiltersComponent implements OnInit {
     evaluation?: 'ALL' | EvaluationResult;
   }>();
   readonly pageSizeChanged = output<number>();
-  readonly reset = output<void>();
+  readonly resetRequested = output<void>();
 
   nodeId = '';
   evaluation: 'ALL' | EvaluationResult = 'ALL';
@@ -102,7 +102,7 @@ export class AuditHistoryFiltersComponent implements OnInit {
     this.evaluation = 'ALL';
     this.from = '';
     this.to = '';
-    this.reset.emit();
+    this.resetRequested.emit();
   }
 
   private toLocalDateInput(value: string): string {

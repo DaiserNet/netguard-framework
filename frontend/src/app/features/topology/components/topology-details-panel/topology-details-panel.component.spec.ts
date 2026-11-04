@@ -10,7 +10,7 @@ import { TopologyDetailsPanelComponent } from './topology-details-panel.componen
   template: `
     <app-topology-details-panel
       [element]="element()"
-      (close)="onClose()"
+      (closeRequested)="onClose()"
       (setAsOrigin)="onSetOrigin($event)"
       (setAsTarget)="onSetTarget($event)"
     />

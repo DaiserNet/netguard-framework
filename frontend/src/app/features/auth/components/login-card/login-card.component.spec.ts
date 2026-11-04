@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { LoginRequest } from '../../../../core/auth/models/auth.model';
 import { LoginCardComponent } from './login-card.component';
 
 describe('LoginCardComponent', () => {
@@ -30,7 +31,7 @@ describe('LoginCardComponent', () => {
   });
 
   it('should emit login output with entered credentials when form is valid', () => {
-    let emittedCredentials: any = null;
+    let emittedCredentials: LoginRequest | null = null;
     component.login.subscribe((creds) => {
       emittedCredentials = creds;
     });

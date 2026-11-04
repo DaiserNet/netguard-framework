@@ -73,7 +73,7 @@
         @for (node of facade.nodes(); track node.id) { <option [value]="node.id">{{ node.label }} · {{ node.kind }}</option> }
       </select>
       @if (facade.selectedElement()) {
-        <app-topology-details-panel [element]="facade.selectedElement()" (close)="facade.selectElement(null)" (setAsOrigin)="facade.setAuditPath($event, facade.targetAssetId())" (setAsTarget)="facade.setAuditPath(facade.originNodeId(), $event)" />
+        <app-topology-details-panel [element]="facade.selectedElement()" (closeRequested)="facade.selectElement(null)" (setAsOrigin)="facade.setAuditPath($event, facade.targetAssetId())" (setAsTarget)="facade.setAuditPath(facade.originNodeId(), $event)" />
       } @else {
         <div class="inspection-empty"><app-icon name="network" /><h3>Explora tu red</h3><p>Selecciona un elemento en el mapa o en la lista para ver sus detalles y fijarlo como origen o destino.</p></div>
       }
