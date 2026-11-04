@@ -465,3 +465,51 @@ jobs:
             ${{ env.NETGUARD_SMOKE_REPORT_DIR }}/auth.log
           if-no-files-found: error
           retention-days: 14
+
+  release-gate:
+    name: Control final de CI
+    needs: [backend-quality, frontend-quality, security, integration, container-images]
+    if: ${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: [self-hosted, linux, x64, netguard-ci]
+    timeout-minutes: 3
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Exigir éxito de todos los controles
+        shell: bash
+        env:
+          BACKEND_RESULT: ${{ needs.backend-quality.result }}
+          FRONTEND_RESULT: ${{ needs.frontend-quality.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+          INTEGRATION_RESULT: ${{ needs.integration.result }}
+          IMAGES_RESULT: ${{ needs.container-images.result }}
+        run: |
+          set -Eeuo pipefail
+
+          printf '## Control final de CI\n\n| Job | Resultado |\n| --- | --- |\n' \
+            >> "$GITHUB_STEP_SUMMARY"
+
+          overall=0
+          for check in \
+            "backend-quality:$BACKEND_RESULT" \
+            "frontend-quality:$FRONTEND_RESULT" \
+            "security:$SECURITY_RESULT" \
+            "integration:$INTEGRATION_RESULT" \
+            "container-images:$IMAGES_RESULT"
+          do
+            job="${check%%:*}"
+            result="${check#*:}"
+
+            printf '| %s | %s |\n' "$job" "$result" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+
+            if [ "$result" != success ]; then
+              printf '::error::El control %s no terminó correctamente: %s\n' \
+                "$job" "$result"
+              overall=1
+            fi
+          done
+
+          exit "$overall"
