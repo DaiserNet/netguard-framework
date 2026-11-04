@@ -75,7 +75,7 @@ async function main() {
 
   assert(health.status === 'ok', 'Health no devuelve status=ok');
 
-  for (const service of ['backend', 'postgres', 'mqtt']) {
+  for (const service of ['backend', 'database', 'mqtt']) {
     assert(
       health.services?.[service] === 'up',
       `Health: ${service} no está up`,

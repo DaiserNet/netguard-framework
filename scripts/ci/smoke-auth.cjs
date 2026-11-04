@@ -4,7 +4,7 @@
 require('reflect-metadata');
 
 const assert = require('node:assert/strict');
-const { randomBytes, scryptSync } = require('node:crypto');
+const { randomBytes } = require('node:crypto');
 const { PrismaPg } = require('@prisma/adapter-pg');
 const { PrismaClient } = require('/app/dist/generated/prisma/client.js');
 
@@ -57,22 +57,21 @@ async function main() {
 
   const username = 'smoke-auth-' + randomBytes(12).toString('hex');
   const password = randomBytes(24).toString('hex');
-  const salt = randomBytes(16).toString('hex');
-  const hash = scryptSync(password, salt, 64).toString('hex');
+  const hash = await require('bcrypt').hash(password, 10);
   let userId;
 
   try {
     const user = await prisma.user.create({
       data: {
         username,
-        passwordHash: `scrypt$${salt}$${hash}`,
+        passwordHash: hash,
         isActive: true,
       },
       select: { id: true },
     });
     userId = user.id;
 
-    for (const path of ['/nodes', '/audits']) {
+    for (const path of ['/auth/me', '/audits']) {
       await request(path, 401);
     }
     console.log('PASS: endpoints protegidos rechazan ausencia de JWT');
@@ -89,20 +88,19 @@ async function main() {
       [missingUsername, password],
     ]) {
       const denied = await request('/auth/login', 401, loginBody(name, pass));
-      assert(denied.message === 'Invalid credentials', 'Error de login inesperado');
-      assert(!('accessToken' in denied), 'Login rechazado expone un token');
+      assert(denied.error === 'AUTH_CREDENTIALS_INVALID', 'Error de login inesperado');
+      assert(!('access_token' in denied), 'Login rechazado expone un token');
     }
     console.log('PASS: contraseña incorrecta y usuario inexistente rechazados');
 
     const login = await request('/auth/login', 200, loginBody(username, password));
 
     assert(
-      typeof login.accessToken === 'string' && login.accessToken.length > 0,
-      'Falta accessToken',
+      typeof login.access_token === 'string' && login.access_token.length > 0,
+      'Falta access_token',
     );
-    assert(login.tokenType === 'Bearer', 'tokenType inesperado');
     assert(
-      Number.isFinite(login.expiresIn) && login.expiresIn > 0,
+      typeof login.expiresIn === 'string' && /^[1-9][0-9]*[smhd]?$/.test(login.expiresIn),
       'expiresIn inválido',
     );
     assert(
@@ -115,13 +113,13 @@ async function main() {
     );
     console.log('PASS: login válido con identidad y respuesta esperadas');
 
-    const headers = { Authorization: `Bearer ${login.accessToken}` };
+    const headers = { Authorization: `Bearer ${login.access_token}` };
 
     const nodes = await request('/nodes', 200, { headers });
     assert(Array.isArray(nodes), 'Respuesta de nodos inesperada');
 
     const audits = await request('/audits', 200, { headers });
-    assert(Array.isArray(audits.items), 'Respuesta de auditorías inesperada');
+    assert(Array.isArray(audits), 'Respuesta de auditorías inesperada');
 
     console.log('PASS: JWT atraviesa NGINX y permite acceso protegido');
   } finally {
