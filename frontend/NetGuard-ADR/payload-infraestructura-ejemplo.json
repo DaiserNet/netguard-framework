@@ -1,0 +1,16 @@
+{
+  "idAccion": "REGISTER_INFRA",
+  "alias": "Servidor de archivos",
+  "config": {
+    "host": "srv-01",
+    "dirIp": "192.168.10.20",
+    "mask": "255.255.255.0",
+    "gateway": "192.168.10.1",
+    "ports": [
+      80,
+      443
+    ],
+    "infraestructura": "Laboratorio principal",
+    "tipoNodo": "Servidor"
+  }
+}

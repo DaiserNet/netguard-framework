@@ -105,7 +105,7 @@ describe('AuditDetailViewComponent', () => {
 
   it('should emit close output when close button is clicked', () => {
     let closed = false;
-    component.closeRequested.subscribe(() => {
+    component.close.subscribe(() => {
       closed = true;
     });
 

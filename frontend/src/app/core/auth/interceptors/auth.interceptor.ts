@@ -5,6 +5,7 @@ import { AuthFacade } from '../facades/auth.facade';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authFacade = inject(AuthFacade);
+  if (authFacade.isDemo()) return throwError(() => new Error('Esta sección requiere backend. La demostración del formulario está en Topología.'));
   const token = authFacade.token();
 
   const isLoginRequest = req.url.includes('/auth/login');

@@ -1,4 +1,6 @@
 import { computed, inject, Injectable, OnDestroy, signal } from '@angular/core';
+import { AuthFacade } from '../../../core/auth/facades/auth.facade';
+import { InfrastructureStore } from '../infrastructure/infrastructure.store';
 import { Subscription } from 'rxjs';
 import { WebSocketService } from '../../../core/realtime/websocket.service';
 import { NodeStatusChangedEvent } from '../../nodes/models/node.model';
@@ -35,8 +37,11 @@ export class TopologyFacade implements OnDestroy {
   readonly targetAssetId = this.targetAssetIdState.asReadonly();
 
   // Computed Derived Signals
-  readonly nodes = computed<TopologyNode[]>(() => this.topologyState().nodes);
-  readonly edges = computed<TopologyEdge[]>(() => this.topologyState().edges);
+  private readonly auth = inject(AuthFacade);
+  private readonly infrastructure = inject(InfrastructureStore);
+  private readonly merged = computed(() => this.infrastructure.merge(this.topologyState()));
+  readonly nodes = computed<TopologyNode[]>(() => this.merged().nodes);
+  readonly edges = computed<TopologyEdge[]>(() => this.merged().edges);
 
   readonly segments = computed(() =>
     this.nodes().filter((n) => n.kind === 'SEGMENT')
@@ -98,6 +103,7 @@ export class TopologyFacade implements OnDestroy {
   }
 
   loadTopology(): void {
+    if (this.auth.isDemo()) { this.topologyState.set({nodes:[],edges:[]}); this.errorState.set(null); this.isLoadingState.set(false); return; }
     this.isLoadingState.set(true);
     this.errorState.set(null);
 

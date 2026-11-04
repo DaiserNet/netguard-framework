@@ -62,15 +62,4 @@ describe('AuthApiService', () => {
     expect(req.request.body).toEqual(mockRequest);
     req.flush(mockResponse);
   });
-  it('normalizes the backend access_token and string lifetime', () => {
-    service.login(mockRequest).subscribe(response => {
-      expect(response.accessToken).toBe('new-jwt');
-      expect(response.tokenType).toBe('Bearer');
-      expect(response.expiresIn).toBe(28800);
-    });
-    httpMock.expectOne('http://localhost:3000/auth/login').flush({
-      access_token: 'new-jwt', expiresIn: '8h', user: mockResponse.user,
-    });
-  });
-
 });

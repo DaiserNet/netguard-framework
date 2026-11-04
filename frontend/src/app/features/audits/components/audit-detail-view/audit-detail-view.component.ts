@@ -13,7 +13,7 @@ import { AuditDetail } from '../../models/audit.model';
 })
 export class AuditDetailViewComponent {
   readonly audit = input.required<AuditDetail>();
-  readonly closeRequested = output<void>();
+  readonly close = output<void>();
 
   readonly allExecutions = computed(() => {
     return this.audit().testCases.flatMap((tc) => tc.executions);

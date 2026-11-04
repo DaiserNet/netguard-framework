@@ -1,0 +1,102 @@
+<resources>
+    <string name="app_name">NetGuard-ESP</string>
+    <string name="brand_title">NetGuard-ESP</string>
+    <string name="brand_subtitle">Auditoría de segmentación</string>
+    <string name="brand_badge_air_gapped">AIR-GAPPED</string>
+    <string name="brand_lab_tag">Laboratorio air-gapped</string>
+
+    <!-- Navigation -->
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_topology">Topología</string>
+    <string name="nav_nodes">Nodos ESP32</string>
+    <string name="nav_test_cases">Casos de prueba</string>
+    <string name="nav_realtime">Eventos en vivo</string>
+    <string name="nav_audits">Historial</string>
+
+    <!-- Login -->
+    <string name="login_project_eyebrow">Proyecto de tesina</string>
+    <string name="login_hero_title">Auditoría\nde red.</string>
+    <string name="login_hero_desc">Framework experimental para evaluar la segmentación de red mediante nodos ESP32 en un laboratorio air-gapped.</string>
+    <string name="login_cap_1">01  Modelado de topología y segmentos</string>
+    <string name="login_cap_2">02  Pruebas de aislamiento y conectividad</string>
+    <string name="login_cap_3">03  Registro de resultados y evidencias</string>
+    <string name="login_env_tag">Laboratorio air-gapped / Entorno experimental</string>
+    <string name="login_tag">Acceso de operador</string>
+    <string name="login_card_title">Inicia sesión</string>
+    <string name="login_card_subtitle">Usa las credenciales de tu laboratorio.</string>
+    <string name="login_username_label">Nombre de usuario *</string>
+    <string name="login_password_label">Contraseña *</string>
+    <string name="login_btn">Iniciar sesión</string>
+    <string name="login_btn_loading">Iniciando sesión...</string>
+    <string name="login_footer_help">¿Necesitas acceso?\nSolicita tus credenciales al administrador.</string>
+    <string name="login_zero_trust">Acceso Seguro • Laboratorio Air-Gapped\nLas sesiones y ejecuciones de prueba son auditadas bajo política Zero Trust.</string>
+    <string name="logout">Cerrar sesión</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_eyebrow">Laboratorio / Dashboard</string>
+    <string name="dashboard_title">Centro de control</string>
+    <string name="dashboard_desc">Supervisa la red y ejecuta pruebas de segmentación desde un solo lugar.</string>
+    <string name="refresh_data">Actualizar datos</string>
+    <string name="metric_active_nodes">Nodos disponibles</string>
+    <string name="metric_test_cases">Casos de prueba</string>
+    <string name="metric_last_eval">Última evaluación</string>
+    <string name="metric_realtime_channel">Canal en tiempo real</string>
+
+    <!-- Execution Panel -->
+    <string name="order_test_title">Preparar y ejecutar prueba</string>
+    <string name="order_test_desc">Selecciona un nodo ESP32 activo y el caso que deseas verificar.</string>
+    <string name="select_source_node">Nodo ESP32 origen</string>
+    <string name="select_test_case">Caso de prueba</string>
+    <string name="btn_dispatch">Ejecutar prueba</string>
+    <string name="btn_dispatching">Enviando orden...</string>
+
+    <!-- Progress Tracker -->
+    <string name="tracker_title">Seguimiento de ejecución</string>
+    <string name="tracker_desc">Evolución de la orden enviada a la sonda ESP32.</string>
+
+    <!-- Topology -->
+    <string name="topology_eyebrow">Laboratorio / Topología</string>
+    <string name="topology_title">Topología de red</string>
+    <string name="topology_desc">Explora los segmentos, inspecciona los equipos y define la ruta de auditoría.</string>
+    <string name="refresh_topology">Actualizar topología</string>
+    <string name="audit_route_title">Ruta de auditoría</string>
+    <string name="audit_route_desc">Elige un nodo de origen y un activo de destino para resaltar el recorrido.</string>
+    <string name="route_origin">Origen: nodo ESP32</string>
+    <string name="route_target">Destino: activo objetivo</string>
+    <string name="clear_route">Limpiar ruta</string>
+    <string name="network_map_title">Mapa de la red</string>
+    <string name="inspection_title">Inspección de topología</string>
+
+    <!-- Nodes -->
+    <string name="nodes_eyebrow">Laboratorio / Nodos ESP32</string>
+    <string name="nodes_title">Nodos ESP32</string>
+    <string name="nodes_desc">Supervisa las sondas de auditoría y consulta su disponibilidad en la red.</string>
+    <string name="refresh_nodes">Actualizar nodos</string>
+    <string name="nodes_inventory_title">Inventario de nodos</string>
+    <string name="nodes_details_title">Detalle del nodo</string>
+
+    <!-- Test Cases -->
+    <string name="test_cases_eyebrow">Laboratorio / Casos de prueba</string>
+    <string name="test_cases_title">Casos de prueba</string>
+    <string name="test_cases_desc">Define qué quieres auditar y el resultado esperado de la política de segmentación.</string>
+    <string name="new_case_title">Nuevo caso de prueba</string>
+    <string name="new_case_desc">Define el origen, el objetivo y la política que quieres verificar.</string>
+    <string name="btn_save_case">Guardar caso de prueba</string>
+    <string name="registered_cases_title">Casos registrados</string>
+
+    <!-- Realtime Events -->
+    <string name="realtime_eyebrow">Laboratorio / Eventos en vivo</string>
+    <string name="realtime_title">Eventos en vivo</string>
+    <string name="realtime_desc">Supervisa las pruebas de red y detecta discrepancias en las políticas de segmentación.</string>
+    <string name="realtime_feed_title">Registro de la sesión</string>
+    <string name="clear_session">Limpiar sesión</string>
+
+    <!-- Audits -->
+    <string name="audits_eyebrow">Laboratorio / Historial</string>
+    <string name="audits_title">Historial de auditorías</string>
+    <string name="audits_desc">Consulta las pruebas guardadas y compara los resultados con las políticas de segmentación.</string>
+    <string name="filter_title">Filtros de búsqueda</string>
+    <string name="btn_filter">Filtrar</string>
+    <string name="btn_reset">Restablecer</string>
+    <string name="history_table_title">Auditorías registradas</string>
+</resources>

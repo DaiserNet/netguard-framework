@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_dashboard"
+        android:icon="@drawable/ic_dashboard"
+        android:title="@string/nav_dashboard" />
+    <item
+        android:id="@+id/nav_topology"
+        android:icon="@drawable/ic_network"
+        android:title="@string/nav_topology" />
+    <item
+        android:id="@+id/nav_nodes"
+        android:icon="@drawable/ic_cpu"
+        android:title="@string/nav_nodes" />
+    <item
+        android:id="@+id/nav_test_cases"
+        android:icon="@drawable/ic_flask"
+        android:title="@string/nav_test_cases" />
+    <item
+        android:id="@+id/nav_realtime"
+        android:icon="@drawable/ic_radio"
+        android:title="@string/nav_realtime" />
+    <item
+        android:id="@+id/nav_audits"
+        android:icon="@drawable/ic_history"
+        android:title="@string/nav_audits" />
+</menu>

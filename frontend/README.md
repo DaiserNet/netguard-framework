@@ -57,3 +57,15 @@ Angular CLI does not come with an end-to-end testing framework by default. You c
 ## Additional Resources
 
 For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+
+
+## Formulario de infraestructura y demostración web
+
+Ejecutar `npm start` y abrir http://127.0.0.1:4200/login (también localhost:4200).
+Pulsar **Explorar formulario sin credenciales →**. Abre Topología en modo demostración, sin token ni peticiones al backend. El modo dura la sesión de esa pestaña y se puede cerrar con Cerrar sesión. Las otras secciones requieren el backend; esta demostración se centra en el formulario.
+
+En **+ Nueva infraestructura** se capturan nombre, alias, Servidor/Host, acción y configuración JSON (host, dirIp, mask, gateway y propiedades adicionales). Se valida JSON estricto, IPv4, máscara contigua y alias duplicado por infraestructura. El payload puede copiarse o consultarse; los borradores se conservan en localStorage de este navegador y origen, separados entre demostración y usuario. Los equipos se agrupan en el mapa y en los selectores de inspección/destino. La pertenencia local no representa conectividad física descubierta.
+
+Solo front: no se implementó `/register/infra` ni almacenamiento remoto. `REGISTER_INFRA`, `config.infraestructura` y `config.tipoNodo` son propuestas pendientes de acordar con el equipo. El registro permanece local y la interfaz lo indica. Los TypeScript modificados contienen lógica del cliente, no backend.
+
+Verificación: `npm run build` y `npm test -- --watch=false`. Se probaron en navegador la entrada sin credenciales, apertura del modal, rechazo de JSON inválido, guardado y persistencia tras recargar.

@@ -1,0 +1,23 @@
+<section class="infra-section">
+  <div class="infra-heading"><div><h2>Infraestructuras locales</h2><p>Agrupa equipos y prepara su configuración para el futuro registro.</p></div><button type="button" class="primary" (click)="open()">+ Nueva infraestructura</button></div>
+  @if(notice()){<p role="status">{{notice()}}</p>}
+  @for(d of store.drafts();track d.localId){<article><div><strong>{{d.name}} / {{d.alias}}</strong><p>{{d.type}} · {{d.config['dirIp']}} · Borrador local</p></div><div><button type="button" (click)="inspect(d)">Ver JSON</button><button type="button" (click)="remove(d)">Eliminar</button></div></article>}
+  @empty {<p>No hay borradores. Crea una infraestructura para agregar equipos.</p>}
+  @if(payload() && !modal.open){<label for="infra-export">Payload exportable</label><textarea id="infra-export" readonly [value]="payload()" rows="12"></textarea>}
+</section>
+<dialog #modal aria-labelledby="infra-title" (close)="error.set('')">
+ <form (ngSubmit)="save()">
+  <div class="infra-heading"><h2 id="infra-title">Nueva infraestructura</h2><button type="button" aria-label="Cerrar formulario" (click)="close()">✕</button></div>
+  <p>Se guardará un borrador local. No se enviarán datos al backend.</p>
+  <label for="infra-name">Nombre de infraestructura *</label><input id="infra-name" name="infraName" [(ngModel)]="name" required maxlength="120" placeholder="Laboratorio principal" autofocus />
+  <label for="infra-alias">Alias del host *</label><input id="infra-alias" name="infraAlias" [(ngModel)]="alias" required maxlength="120" placeholder="Servidor de archivos" />
+  <label for="infra-type">Tipo de nodo *</label><select id="infra-type" name="infraType" [(ngModel)]="type"><option>Servidor</option><option>Host</option></select>
+  <label for="infra-action">Identificador de acción *</label><input id="infra-action" name="infraAction" [(ngModel)]="action" required maxlength="120" />
+  <label for="infra-config">Propiedades y configuración JSON *</label><textarea id="infra-config" name="infraConfig" [(ngModel)]="config" required maxlength="65536" rows="8" spellcheck="false"></textarea>
+  <p>Incluye host, dirIp, mask y gateway. Puedes pegar con Ctrl+V; se conservarán las propiedades adicionales.</p>
+  @if(error()){<p class="error" role="alert">{{error()}}</p>}
+  @if(payload()){<label for="infra-preview">Payload exportable</label><textarea id="infra-preview" readonly [value]="payload()" rows="10"></textarea>}
+  <div class="actions"><button type="button" (click)="copy()">Copiar payload JSON</button><button type="button" (click)="close()">Cancelar</button><button type="submit" class="primary">Guardar borrador local</button></div>
+  <p class="footnote">Integración pendiente con /register/infra. El valor de acción y los metadatos del contrato deben acordarse con el equipo.</p>
+ </form>
+</dialog>
