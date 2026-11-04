@@ -2,6 +2,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdatomic.h>
+#include <time.h>
 #include "net_wifi.h"
 #include "ng_status.h"
 #include "sdkconfig.h"
@@ -21,6 +22,16 @@
 static EventGroupHandle_t wifi_events;
 static esp_netif_t *sta;
 static atomic_uint generation;
+static atomic_bool clock_synchronized;
+static void time_synchronized(struct timeval *tv) {
+    (void)tv;
+    atomic_store(&clock_synchronized,true);
+    ESP_LOGI("NG_WIFI","Hora sincronizada con NTP local");
+}
+bool net_wifi_time_ready(void) {
+    return time(NULL)>=1704067200 &&
+        (!CONFIG_NG_NTP_SERVER[0] || atomic_load(&clock_synchronized));
+}
 unsigned net_wifi_generation(void) { return atomic_load(&generation); }
 static const char *WIFI_TAG = "NG_WIFI";
 
@@ -66,6 +77,8 @@ static void wifi_event_handler(
         ip_event_got_ip_t *event =
             (ip_event_got_ip_t *)event_data;
         atomic_fetch_add(&generation,1);
+        /* Start/restart only once the route exists, not before Wi-Fi DHCP. */
+        if (CONFIG_NG_NTP_SERVER[0]) ESP_ERROR_CHECK(esp_netif_sntp_start());
 
         ESP_LOGI(
             WIFI_TAG,
@@ -100,8 +113,8 @@ esp_err_t net_wifi_start(void)
     if (CONFIG_NG_NTP_SERVER[0]) {
         esp_sntp_config_t sntp=ESP_NETIF_SNTP_DEFAULT_CONFIG(CONFIG_NG_NTP_SERVER);
         sntp.start=false;
+        sntp.sync_cb=time_synchronized;
         ESP_ERROR_CHECK(esp_netif_sntp_init(&sntp));
-        ESP_ERROR_CHECK(esp_netif_sntp_start());
     }
 
     wifi_init_config_t init_cfg = WIFI_INIT_CONFIG_DEFAULT();

@@ -74,7 +74,13 @@ def main():
             intervals = [b-a for a,b in zip(beats,beats[1:])]
             assert all(3 <= v <= 5.5 for v in intervals), intervals
             record('check', name='physical_heartbeat', intervals=intervals)
-            with urllib.request.urlopen(f'http://{args.host}:3000/api/v1/nodes/{node}',timeout=5) as r:
+            login=urllib.request.Request(f'http://{args.host}:3000/api/v1/auth/login',
+                json.dumps({'username':cfg['OPERATOR_USERNAME'],'password':cfg['OPERATOR_PASSWORD']}).encode(),
+                headers={'Content-Type':'application/json'})
+            with urllib.request.urlopen(login,timeout=5) as r:token=json.load(r)['access_token']
+            node_request=urllib.request.Request(f'http://{args.host}:3000/api/v1/nodes/{node}',
+                headers={'Authorization':'Bearer '+token})
+            with urllib.request.urlopen(node_request,timeout=5) as r:
                 registered = json.load(r)
             assert registered['firmwareVersion'] == args.firmware_version and registered['status'] == 'ACTIVE', registered
             record('check', name='physical_http_registration', node=registered)
@@ -99,8 +105,9 @@ def main():
                     key=json.dumps(b,sort_keys=True)
                     if key in seen:continue  # QoS1 legitimately re-delivers identical observations.
                     seen.add(key)
-                    states.append(b['status'])
-                    if b['status'] in ('COMPLETED','ERROR'):
+                    phase=b.get('executionStatus',b['status'])
+                    states.append(phase)
+                    if phase in ('COMPLETED','ERROR'):
                         if error:
                             assert states==['ERROR'] and b['errorCode']==error,(states,b)
                         else:
@@ -149,7 +156,7 @@ def main():
                 pending={c['executionId'] for c in batch};rejected=0;until=time.monotonic()+25
                 while pending:
                     topic,b=receive(until)
-                    if b.get('executionId') in pending and b.get('status') in ('COMPLETED','ERROR'):
+                    if b.get('executionId') in pending and b.get('executionStatus',b.get('status')) in ('COMPLETED','ERROR'):
                         pending.remove(b['executionId'])
                         if b['status']=='ERROR':assert b['errorCode']=='COMMAND_QUEUE_FULL',b;rejected+=1
                 assert rejected>0,'Burst did not exercise a full queue'

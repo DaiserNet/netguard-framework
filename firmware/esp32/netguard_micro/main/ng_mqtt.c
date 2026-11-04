@@ -23,6 +23,7 @@ static char assembled[NG_MAX_MESSAGE+1];
 static int used,total;
 static bool receiving;
 static int subscription_id=-1;
+static int lite_registration_id=-1;
 bool ng_mqtt_connected(void) { return events && (xEventGroupGetBits(events)&BIT0); }
 int ng_mqtt_result(const char *json) {
     if (!ng_mqtt_connected()) return -1;
@@ -43,10 +44,24 @@ static void event(void *arg,esp_event_base_t base,int32_t id,void *data) {
             ng_status_subscribed(false,"COMMAND_SUBSCRIPTION_FAILED");
             ESP_LOGE("NG_MQTT","No se pudo solicitar suscripcion");
         }
+#ifdef CONFIG_NG_LAB_TOPICS
+        ng_status_registered(false,NULL);
+        char ip[16],topic[120]; struct timeval tv; gettimeofday(&tv,NULL);
+        char *registration=net_wifi_ip(ip)?ng_lite_registration_json(ng_node_id,ng_version(),ip,
+            CONFIG_NG_SEGMENT_ID,(int64_t)tv.tv_sec*1000+tv.tv_usec/1000):NULL;
+        snprintf(topic,sizeof(topic),"netguard/v1/nodes/%s/register",ng_node_id);
+        lite_registration_id=registration?esp_mqtt_client_enqueue(client,topic,registration,0,1,0,true):-1;
+        free(registration);
+        if(lite_registration_id<0) ng_status_registered(false,"LITE_REGISTRATION_FAILED");
+#endif
         ESP_LOGI("NG_MQTT","Conectado MQTT5/TLS"); break;
     case MQTT_EVENT_DISCONNECTED:
         xEventGroupClearBits(events,BIT0); receiving=false;
         subscription_id=-1; ng_status_connected(false);
+        lite_registration_id=-1;
+#ifdef CONFIG_NG_LAB_TOPICS
+        ng_status_registered(false,NULL);
+#endif
         ESP_LOGW("NG_MQTT","Desconectado; reconexion automatica"); break;
     case MQTT_EVENT_ERROR:
         xEventGroupClearBits(events,BIT0); receiving=false;
@@ -70,6 +85,13 @@ static void event(void *arg,esp_event_base_t base,int32_t id,void *data) {
         ESP_LOGE("NG_MQTT","Outbox expiro sin confirmar id=%d: resultado/heartbeat no garantizado",e->msg_id);
         break;
     case MQTT_EVENT_PUBLISHED:
+#ifdef CONFIG_NG_LAB_TOPICS
+        if(e->msg_id==lite_registration_id) {
+            bool accepted=!(e->data && e->data_len==1 && (unsigned char)e->data[0]>=0x80);
+            ng_status_registered(accepted,accepted?NULL:"LITE_REGISTRATION_REJECTED");
+            ESP_LOGI("NG_REG","Lite REGISTER PUBACK accepted=%d",accepted);
+        }
+#endif
         if(e->data && e->data_len==1 && (unsigned char)e->data[0]>=0x80)
             ng_status_fault(NG_FAULT_DELIVERY,"MQTT_PUBLISH_REJECTED");
         ng_status_notify();
@@ -134,7 +156,7 @@ static void heartbeat(void *unused) {
 }
 static void mqtt_start_task(void *unused) {
     char ip[16]; unsigned waits=0;
-    while (!net_wifi_ip(ip) || time(NULL)<1704067200) {
+    while (!net_wifi_ip(ip) || !net_wifi_time_ready()) {
         if (!(waits++%15)) ESP_LOGW("NG_MQTT","Esperando Wi-Fi/hora valida para TLS; usar NTP local o epoch configurado");
         vTaskDelay(pdMS_TO_TICKS(1000));
     }

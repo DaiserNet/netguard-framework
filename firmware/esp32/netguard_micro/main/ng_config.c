@@ -50,6 +50,11 @@ static bool valid_id(const char *s) {
     return true;
 }
 esp_err_t ng_config_init(void) {
+#ifdef CONFIG_NG_LAB_TOPICS
+    /* Lite owns a distinct ACL namespace. Never overwrite the native NVS ID. */
+    if(!valid_id(CONFIG_NG_NODE_ID)) return ESP_ERR_INVALID_ARG;
+    strcpy(ng_node_id,CONFIG_NG_NODE_ID);
+#else
     nvs_handle_t h; esp_err_t err=nvs_open("netguard",NVS_READWRITE,&h);
     if (err!=ESP_OK) return err;
     size_t len=sizeof(ng_node_id);
@@ -69,6 +74,7 @@ esp_err_t ng_config_init(void) {
     }
     nvs_close(h);
     if (err!=ESP_OK || !valid_id(ng_node_id)) return ESP_ERR_INVALID_STATE;
+#endif
     if (!CONFIG_NG_SEGMENT_ID[0] || strlen(CONFIG_NG_SEGMENT_ID)>100 || strlen(ng_version())>50)
         return ESP_ERR_INVALID_ARG;
     if (!ng_policy_init(&ng_policy,CONFIG_NG_ALLOWED_TARGET,CONFIG_NG_ALLOWED_PORTS)) {

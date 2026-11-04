@@ -100,7 +100,12 @@ static void worker(void *unused) {
                 results[i].error,(long long)results[i].latency_us);
         }
         cmd.duration_us=esp_timer_get_time()-start; cmd.completed_at_ms=utc_now_ms();
-        if(!publish_json(ng_result_json(&cmd,results))) ng_status_finish("RESULT_DELIVERY_FAILED");
+#ifdef CONFIG_NG_LAB_TOPICS
+        char *result=ng_result_json(&cmd,results);
+#else
+        char *result=ng_backend_result_json(&cmd,results);
+#endif
+        if(!publish_json(result)) ng_status_finish("RESULT_DELIVERY_FAILED");
         else ng_status_finish(probe_error?"PROBE_ERROR":NULL);
         ESP_LOGI("NG_WORK","heap=%lu min_heap=%lu stack_free=%u",(unsigned long)esp_get_free_heap_size(),
             (unsigned long)esp_get_minimum_free_heap_size(),(unsigned)uxTaskGetStackHighWaterMark(NULL));

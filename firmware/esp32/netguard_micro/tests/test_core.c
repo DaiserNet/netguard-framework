@@ -76,6 +76,15 @@ static void registration_exact_fields(void) {
     TEST_ASSERT_NULL(cJSON_GetObjectItemCaseSensitive(j,"ip")); cJSON_Delete(j); free(s);
     TEST_ASSERT_NULL(ng_registration_json("","1.0.0","ip","s"));
 }
+static void lite_registration_contract(void) {
+    char *s=ng_lite_registration_json("NG-MICRO-DEV","1.1.1","192.168.50.15","lab",1793678400000LL);
+    TEST_ASSERT_NOT_NULL(s); cJSON *j=cJSON_Parse(s);
+    TEST_ASSERT_EQUAL_STRING("NG-MICRO-DEV",cJSON_GetObjectItemCaseSensitive(j,"node_id")->valuestring);
+    TEST_ASSERT_EQUAL_STRING("1.1.1",cJSON_GetObjectItemCaseSensitive(j,"agent_version")->valuestring);
+    TEST_ASSERT_EQUAL_STRING("192.168.50.15",cJSON_GetObjectItemCaseSensitive(j,"ip_address")->valuestring);
+    TEST_ASSERT_NULL(cJSON_GetObjectItemCaseSensitive(j,"nodeId"));
+    cJSON_Delete(j);free(s);
+}
 static void registration_validates_response(void) {
     const char *s="{\"nodeId\":\"n\",\"firmwareVersion\":\"1.0.0\",\"ip\":\"192.168.50.15\",\"logicalSegment\":\"s\",\"status\":\"ACTIVE\",\"errorReason\":null,\"lastActivityAt\":\"2026-11-02T12:00:00.000Z\",\"registeredAt\":\"2026-11-02T12:00:00.000Z\",\"createdAt\":\"2026-11-02T12:00:00.000Z\",\"updatedAt\":\"2026-11-02T12:00:00.000Z\"}";
     TEST_ASSERT_TRUE(ng_registration_response(s,"n","1.0.0","192.168.50.15","s"));
@@ -139,6 +148,42 @@ static void timestamps_and_freshness(void) {
     TEST_ASSERT_TRUE(modified("timestamp",cJSON_CreateString("2026-11-02T12:00:00.123Z")));
     TEST_ASSERT_FALSE(modified("expiresAt",cJSON_CreateString("2026-11-02T12:01:01Z")));
     TEST_ASSERT_FALSE(modified("expiresAt",cJSON_CreateString("2026-11-02T11:59:59Z")));
+}
+static void native_connectivity_telemetry_contract(void) {
+    ng_command_t c; const char *reason;
+    TEST_ASSERT_TRUE(ng_command_parse(valid,"esp32-lab-01",&policy,&c,&reason));
+    c.started_at_ms=c.issued_at_ms; c.completed_at_ms=c.issued_at_ms+511; c.duration_us=510981;
+    const ng_probe_t probes[]={
+        {"ALLOWED","CONNECTED",0,100},
+        {"BLOCKED","CONNECTION_REFUSED",ECONNREFUSED,100},
+        {"BLOCKED","TIMEOUT",ETIMEDOUT,509111},
+        {"UNREACHABLE","NETWORK_UNREACHABLE",ENETUNREACH,100},
+        {"ERROR","SOCKET_ERROR",EMFILE,100},
+        {"BLOCKED","CONNECTION_RESET",ECONNRESET,100}
+    };
+    const char *states[]={"SUCCESS","REFUSED","TIMEOUT","UNREACHABLE","ERROR","REFUSED"};
+    for(size_t i=0;i<sizeof(probes)/sizeof(probes[0]);++i) {
+        char *s=ng_backend_result_json(&c,&probes[i]); TEST_ASSERT_NOT_NULL(s);
+        cJSON *j=cJSON_Parse(s); TEST_ASSERT_NOT_NULL(j);
+        TEST_ASSERT_EQUAL_STRING(states[i],cJSON_GetObjectItemCaseSensitive(j,"status")->valuestring);
+        TEST_ASSERT_EQUAL_DOUBLE(510,cJSON_GetObjectItemCaseSensitive(j,"durationMs")->valuedouble);
+        TEST_ASSERT_EQUAL_DOUBLE(510981,cJSON_GetObjectItemCaseSensitive(j,"durationUs")->valuedouble);
+        TEST_ASSERT_EQUAL_STRING(c.execution_id,cJSON_GetObjectItemCaseSensitive(j,"executionId")->valuestring);
+        if(i==4) {
+            TEST_ASSERT_NULL(cJSON_GetObjectItemCaseSensitive(j,"observedResult"));
+            TEST_ASSERT_EQUAL_STRING("PROBE_ERROR",cJSON_GetObjectItemCaseSensitive(j,"error")->valuestring);
+        } else TEST_ASSERT_EQUAL_STRING(probes[i].observed,cJSON_GetObjectItemCaseSensitive(j,"observedResult")->valuestring);
+        TEST_ASSERT_EQUAL_DOUBLE((double)probes[i].latency_us/1000,cJSON_GetObjectItemCaseSensitive(j,"latencyMs")->valuedouble);
+        cJSON_Delete(j);free(s);
+    }
+    /* Lite keeps its execution-status contract and fractional measurement. */
+    char *s=ng_result_json(&c,&probes[0]);cJSON *j=cJSON_Parse(s);
+    TEST_ASSERT_EQUAL_STRING("COMPLETED",cJSON_GetObjectItemCaseSensitive(j,"status")->valuestring);
+    TEST_ASSERT_EQUAL_DOUBLE(510.981,cJSON_GetObjectItemCaseSensitive(j,"durationMs")->valuedouble);
+    cJSON_Delete(j);free(s);
+    c.recon=true;s=ng_backend_result_json(&c,&probes[0]);j=cJSON_Parse(s);
+    TEST_ASSERT_EQUAL_STRING("COMPLETED",cJSON_GetObjectItemCaseSensitive(j,"status")->valuestring);
+    cJSON_Delete(j);free(s);
 }
 static void events_and_technical_errors(void) {
     ng_command_t c; const char *reason;
@@ -296,11 +341,13 @@ static void unauthorized_emits_no_socket(void) {
 int ng_run_tests(void) {
     UNITY_BEGIN();
     RUN_TEST(policy_rejects_unsafe); RUN_TEST(connectivity_contract); RUN_TEST(wrong_identity_and_scope);
+    RUN_TEST(lite_registration_contract);
     RUN_TEST(malformed_and_duplicate_keys); RUN_TEST(recon_explicit_bounded); RUN_TEST(registration_exact_fields);
     RUN_TEST(registration_validates_response); RUN_TEST(backoff_bounded); RUN_TEST(dedup_survives_copy_and_evicts);
     RUN_TEST(registration_400_never_repeats_same_data); RUN_TEST(registration_retries_transient_and_resets);
     RUN_TEST(result_correlates_ports); RUN_TEST(repeat_parse_serialize);
     RUN_TEST(timestamps_and_freshness); RUN_TEST(events_and_technical_errors);
+    RUN_TEST(native_connectivity_telemetry_contract);
     RUN_TEST(allocation_failure_cleans_up);
     RUN_TEST(presence_requires_registration_subscription_and_worker);
     RUN_TEST(presence_execution_recovery_and_fault_ownership);

@@ -240,14 +240,37 @@ char *ng_event_json(const ng_command_t *c,const char *status,const char *error,i
         cJSON_AddStringToObject(j,"nodeId",c->node_id) &&
         cJSON_AddStringToObject(j,"targetId",c->target_id) &&
         cJSON_AddStringToObject(j,"status",status) && timestamp(j,"timestamp",ms);
-    if(error) ok=ok && cJSON_AddStringToObject(j,"errorCode",error);
+    if(error) ok=ok && cJSON_AddStringToObject(j,"errorCode",error) &&
+        cJSON_AddStringToObject(j,"error",error);
     char *s=ok?cJSON_PrintUnformatted(j):NULL; cJSON_Delete(j); return s;
 }
-char *ng_result_json(const ng_command_t *c,const ng_probe_t *results) {
+char *ng_lite_registration_json(const char *id,const char *version,const char *ip,const char *segment,int64_t ms) {
+    if(!id||!*id||strlen(id)>50||!version||!*version||!ng_private_ipv4(ip)||!segment||!*segment) return NULL;
+    cJSON *j=cJSON_CreateObject(); if(!j) return NULL;
+    bool ok=cJSON_AddStringToObject(j,"schema_version","1.0") &&
+        cJSON_AddStringToObject(j,"node_id",id) && cJSON_AddStringToObject(j,"node_type","MICRO") &&
+        cJSON_AddStringToObject(j,"agent_version",version) && cJSON_AddStringToObject(j,"ip_address",ip) &&
+        cJSON_AddStringToObject(j,"site_id","HOME-LAB") && cJSON_AddStringToObject(j,"segment_id",segment) &&
+        timestamp(j,"registered_at",ms) && cJSON_AddArrayToObject(j,"capabilities");
+    cJSON *limits=cJSON_AddObjectToObject(j,"limits");
+    ok=ok && limits && cJSON_AddNumberToObject(limits,"max_concurrent_tests",1);
+    char *s=ok?cJSON_PrintUnformatted(j):NULL; cJSON_Delete(j); return s;
+}
+static char *result_json(const ng_command_t *c,const ng_probe_t *results,bool backend) {
     cJSON *j=cJSON_CreateObject(), *ports=cJSON_CreateArray();
     if (!j || !ports) { cJSON_Delete(j); cJSON_Delete(ports); return NULL; }
     bool error=false;
     for(size_t i=0;i<c->count;++i) if(!strcmp(results[i].observed,"ERROR")) error=true;
+    const char *status=error?"ERROR":"COMPLETED";
+    if(backend && !error) {
+        status="SUCCESS";
+        if(c->count==1) {
+            if(!strcmp(results[0].observed,"UNREACHABLE")) status="UNREACHABLE";
+            else if(!strcmp(results[0].diagnostic,"TIMEOUT")) status="TIMEOUT";
+            else if(!strcmp(results[0].diagnostic,"CONNECTION_REFUSED") ||
+                    !strcmp(results[0].diagnostic,"CONNECTION_RESET")) status="REFUSED";
+        }
+    }
     bool ok = cJSON_AddStringToObject(j,"schemaVersion","1.0") &&
         cJSON_AddStringToObject(j,"executionId",c->execution_id) &&
         cJSON_AddStringToObject(j,"nodeId",c->node_id) &&
@@ -257,11 +280,19 @@ char *ng_result_json(const ng_command_t *c,const ng_probe_t *results) {
         cJSON_AddStringToObject(j,"targetIp",c->ip) &&
         cJSON_AddStringToObject(j,"vector",c->recon?"RECONNAISSANCE":"CONNECTIVITY") &&
         cJSON_AddStringToObject(j,"operation",c->recon?"LIMITED_RECON":"TCP_CONNECT") &&
-        cJSON_AddStringToObject(j,"status",error?"ERROR":"COMPLETED") &&
+        cJSON_AddStringToObject(j,"status",status) &&
         timestamp(j,"timestamp",c->completed_at_ms) && timestamp(j,"startedAt",c->started_at_ms) &&
-        cJSON_AddNumberToObject(j,"durationMs",(double)c->duration_us/1000.0);
-    if(c->count==1) ok=ok && cJSON_AddStringToObject(j,"observedResult",results[0].observed) &&
-        cJSON_AddNumberToObject(j,"latencyMs",(double)results[0].latency_us/1000.0);
+        cJSON_AddNumberToObject(j,"durationMs",backend?(double)(c->duration_us/1000):(double)c->duration_us/1000.0);
+    if(c->count==1) {
+        /* ERROR is a technical state, not a valid native observedResult. */
+        if(!backend || !error) ok=ok && cJSON_AddStringToObject(j,"observedResult",results[0].observed);
+        ok=ok && cJSON_AddNumberToObject(j,"latencyMs",(double)results[0].latency_us/1000.0);
+    }
+    if(backend) {
+        ok=ok && cJSON_AddStringToObject(j,"executionStatus",error?"ERROR":"COMPLETED") &&
+            cJSON_AddNumberToObject(j,"durationUs",(double)c->duration_us);
+        if(error) ok=ok && cJSON_AddStringToObject(j,"error","PROBE_ERROR");
+    }
     if(error) ok=ok && cJSON_AddStringToObject(j,"errorCode","PROBE_ERROR");
     if (!cJSON_AddItemToObject(j,"ports",ports)) { cJSON_Delete(ports); cJSON_Delete(j); return NULL; }
     for(size_t i=0;i<c->count && ok;++i) {
@@ -277,4 +308,12 @@ char *ng_result_json(const ng_command_t *c,const ng_probe_t *results) {
         if (!cJSON_AddItemToArray(ports,p)) { cJSON_Delete(p); ok=false; }
     }
     char *s=ok?cJSON_PrintUnformatted(j):NULL; cJSON_Delete(j); return s;
+}
+char *ng_result_json(const ng_command_t *c,const ng_probe_t *results) {
+    return result_json(c,results,false);
+}
+char *ng_backend_result_json(const ng_command_t *c,const ng_probe_t *results) {
+    /* The backend only evaluates a scalar outcome. Preserve scan evidence until
+     * it supports per-port evaluation; never fabricate ALLOWED for a mixed scan. */
+    return result_json(c,results,!c->recon);
 }

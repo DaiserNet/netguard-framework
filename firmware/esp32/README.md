@@ -1,13 +1,20 @@
 # NetGuard Micro — ESP32 / ESP-IDF 6.1.0
 
-Versión preparada **1.1.1**: [revisión de HU-005, cambios y plan de prueba física](docs/HU005_REVISION_2026-11-03.md).
-Incluye pruebas host y compilación; no se ha cargado ni validado físicamente esta revisión.
+[Aceptación de todas las historias relacionadas con firmware](docs/ACEPTACION_HU_FIRMWARE_2026-11-03.md):
+57 comprobaciones con backend real y ESP32 físico, 48 aprobadas y 9 pendientes/fallidas.
+La matriz separa el comportamiento correcto del ESP de los bloqueos del servidor y del entorno.
 
-Antecedente **1.1.0**, compilado y probado en ESP32 físico con registro HTTP
-real y MQTT5/mTLS del perfil backend. Ver la
-[validación física y matriz de historias](docs/VALIDACION_FISICA_2026-11-02.md)
-para cambios, evidencias, límites y comandos Linux. El consumidor de telemetría,
-evaluación y cierre de auditorías del backend sigue pendiente.
+Versión actual **1.1.2**: [integración con el backend de main y pruebas físicas](docs/INTEGRACION_MAIN_2026-11-03.md).
+Adapta la telemetría TCP al contrato nativo y sincroniza NTP antes de MQTT.
+Se comprobaron ingesta, persistencia y evaluación con el ESP físico. HU-005 sigue
+parcial por los defectos de transición y eventos del servidor documentados allí;
+HU-010 requiere cambios en el contrato de reconocimiento del backend.
+
+Antecedentes: [conexión física Lite 1.1.1](docs/LAB_LITE_192_168_50_252.md),
+[revisión del modelo de presencia](docs/HU005_REVISION_2026-11-03.md) y
+[validación física 1.1.0](docs/VALIDACION_FISICA_2026-11-02.md).
+El backend de main ya incluye consumidor de telemetría y gateway WebSocket;
+las limitaciones de versiones anteriores son históricas.
 
 Firmware incremental en `netguard_micro`, target real **esp32**.
 

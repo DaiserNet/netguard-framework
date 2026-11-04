@@ -58,9 +58,13 @@ bool ng_seen(const ng_dedup_t *state, const char *id);
 void ng_remember(ng_dedup_t *state, const char *id);
 uint32_t ng_backoff_ms(unsigned attempt, uint32_t random);
 char *ng_registration_json(const char *id, const char *version, const char *ip, const char *segment);
+char *ng_lite_registration_json(const char *id, const char *version, const char *ip,
+                                 const char *segment, int64_t timestamp_ms);
 bool ng_registration_response(const char *json, const char *id, const char *version,
                               const char *ip, const char *segment);
 char *ng_result_json(const ng_command_t *cmd, const ng_probe_t *results);
+/* Native NestJS TCP telemetry uses technical status and integer durationMs. */
+char *ng_backend_result_json(const ng_command_t *cmd, const ng_probe_t *results);
 char *ng_event_json(const ng_command_t *cmd, const char *status,
                     const char *error_code, int64_t timestamp_ms);
 /* Enforces allowlist again immediately before creating a socket. */

@@ -76,6 +76,11 @@ static void registration_task(void *unused) {
     }
 }
 void ng_register_start(void) {
+#ifdef CONFIG_NG_LAB_TOPICS
+    /* Lite has MQTT registration, not NestJS POST /nodes/register. */
+    ng_status_registered(false,NULL);
+    return;
+#endif
     if (!CONFIG_NG_REGISTER_URL[0]) { ng_status_registered(false,"REGISTRATION_DISABLED"); return; }
     if (strncmp(CONFIG_NG_REGISTER_URL,"http://",7) || strstr(CONFIG_NG_REGISTER_URL,"localhost") ||
         strstr(CONFIG_NG_REGISTER_URL,"127.0.0.1") || strstr(CONFIG_NG_REGISTER_URL,"@")) {
