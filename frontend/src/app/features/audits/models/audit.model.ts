@@ -91,3 +91,23 @@ export interface AuditDetail {
   readonly auditId: string;
   readonly testCases: AuditTestCaseDetail[];
 }
+
+export interface AuditFindingItem {
+  readonly id: string;
+  readonly testCaseId: string;
+  readonly executionId: string | null;
+  readonly sourceNodeId: string;
+  readonly targetId: string;
+  readonly vector: TestVector | string;
+  readonly protocol: string;
+  readonly port: number | null;
+  readonly exposedPortLabel: string;
+  readonly isPortExposed: boolean;
+  readonly serviceBanner: string;
+  readonly expectedResult: ExpectedResult;
+  readonly observedResult: ExpectedResult | null;
+  readonly evaluation: EvaluationResult | null;
+  readonly status: ExecutionStatus | 'PENDING';
+  readonly durationMs: number | null;
+  readonly securityRecommendation: string;
+}

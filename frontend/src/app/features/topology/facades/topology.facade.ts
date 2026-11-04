@@ -1,7 +1,9 @@
 import { computed, inject, Injectable, OnDestroy, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { WebSocketService } from '../../../core/realtime/websocket.service';
-import { NodeStatusChangedEvent } from '../../nodes/models/node.model';
+import { ExecutionStatusChangedEvent } from '../../dashboard/models/execution.model';
+import { NodeStatus, NodeStatusChangedEvent } from '../../nodes/models/node.model';
+import { AuditEvaluatedEvent } from '../../realtime/models/realtime-event.model';
 import { TopologyApiService } from '../data-access/topology-api.service';
 import {
   AuditPath,
@@ -65,7 +67,7 @@ export class TopologyFacade implements OnDestroy {
     if (!orig) return null;
     return (
       this.segments().find(
-        (s) => s.id === orig.segmentId || s.resourceId === orig.logicalSegment
+        (s) => s.id === orig.segmentId || s.resourceId === orig.logicalSegment || s.resourceId === orig.segmentId
       ) ?? null
     );
   });
@@ -139,13 +141,45 @@ export class TopologyFacade implements OnDestroy {
   }
 
   handleNodeStatusChanged(event: NodeStatusChangedEvent): void {
+    if (!event?.nodeId || !event?.payload?.status) return;
+    this.updateEsp32NodeStatus(event.nodeId, event.payload.status);
+  }
+
+  handleExecutionStatusChanged(event: ExecutionStatusChangedEvent): void {
+    if (!event?.nodeId || !event?.payload?.status) return;
+    const execStatus = event.payload.status;
+    let mappedNodeStatus: NodeStatus | null = null;
+
+    if (execStatus === 'SENT' || execStatus === 'RECEIVED' || execStatus === 'RUNNING') {
+      mappedNodeStatus = 'EXECUTING';
+    } else if (execStatus === 'COMPLETED') {
+      mappedNodeStatus = 'ACTIVE';
+    } else if (execStatus === 'ERROR') {
+      mappedNodeStatus = 'ERROR';
+    }
+
+    if (mappedNodeStatus) {
+      this.updateEsp32NodeStatus(event.nodeId, mappedNodeStatus);
+    }
+  }
+
+  handleAuditEvaluated(event: AuditEvaluatedEvent): void {
+    if (!event?.nodeId || !event?.payload) return;
+    const nextStatus: NodeStatus =
+      event.payload.status === 'ERROR' || event.payload.evaluation === 'ERROR'
+        ? 'ERROR'
+        : 'ACTIVE';
+    this.updateEsp32NodeStatus(event.nodeId, nextStatus);
+  }
+
+  private updateEsp32NodeStatus(nodeId: string, status: NodeStatus): void {
     this.topologyState.update((current) => ({
       ...current,
       nodes: current.nodes.map((node) => {
-        if (node.kind === 'ESP32' && node.resourceId === event.nodeId) {
+        if (node.kind === 'ESP32' && (node.resourceId === nodeId || node.id === `ESP32:${nodeId}`)) {
           return {
             ...node,
-            status: event.payload.status,
+            status,
           };
         }
         return node;
@@ -158,7 +192,29 @@ export class TopologyFacade implements OnDestroy {
       this.wsService
         .onEvent<NodeStatusChangedEvent>('node.status.changed')
         .subscribe((event) => {
-          this.handleNodeStatusChanged(event);
+          if (!event?.eventType || event.eventType === 'node.status.changed') {
+            this.handleNodeStatusChanged(event);
+          }
+        })
+    );
+
+    this.subscriptions.add(
+      this.wsService
+        .onEvent<ExecutionStatusChangedEvent>('execution.status.changed')
+        .subscribe((event) => {
+          if (event?.eventType === 'execution.status.changed') {
+            this.handleExecutionStatusChanged(event);
+          }
+        })
+    );
+
+    this.subscriptions.add(
+      this.wsService
+        .onEvent<AuditEvaluatedEvent>('audit.evaluated')
+        .subscribe((event) => {
+          if (event?.eventType === 'audit.evaluated') {
+            this.handleAuditEvaluated(event);
+          }
         })
     );
   }
