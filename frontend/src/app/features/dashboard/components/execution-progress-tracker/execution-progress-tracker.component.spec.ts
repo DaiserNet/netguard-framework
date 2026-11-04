@@ -57,7 +57,7 @@ class TestHostComponent {
 
 describe('ExecutionProgressTrackerComponent', () => {
   let fixture: ComponentFixture<TestHostComponent>;
-  let host: TestHostComponent;
+
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -65,7 +65,7 @@ describe('ExecutionProgressTrackerComponent', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(TestHostComponent);
-    host = fixture.componentInstance;
+
     fixture.detectChanges();
   });
 

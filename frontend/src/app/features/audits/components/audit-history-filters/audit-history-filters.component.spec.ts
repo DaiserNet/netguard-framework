@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { AuditHistoryFilters } from '../../models/audit.model';
 import { AuditHistoryFiltersComponent } from './audit-history-filters.component';
 
 describe('AuditHistoryFiltersComponent', () => {
@@ -21,7 +22,7 @@ describe('AuditHistoryFiltersComponent', () => {
   });
 
   it('should emit filtersChanged with converted UTC dates and values on form submit', () => {
-    let emittedFilters: any = null;
+    let emittedFilters: Partial<AuditHistoryFilters> = {};
     component.filtersChanged.subscribe((val) => {
       emittedFilters = val;
     });
@@ -40,7 +41,7 @@ describe('AuditHistoryFiltersComponent', () => {
 
   it('should emit reset event and clear internal model when onReset is invoked', () => {
     let resetEmitted = false;
-    component.reset.subscribe(() => {
+    component.resetRequested.subscribe(() => {
       resetEmitted = true;
     });
 
