@@ -248,6 +248,7 @@ jobs:
           for script in scripts/ci/smoke-{prepare,permissions,http,websocket,auth,cleanup}.cjs; do
             node --check "$script"
           done
+          node --check scripts/ci/export-tested-images.cjs
 
       - name: Construir imagen del backend
         timeout-minutes: 15
@@ -445,7 +446,14 @@ jobs:
 
           exit "$overall"
 
+      - name: Exportar imágenes verificadas
+        id: export_tested_images
+        if: success() && steps.trivy_images.outcome == 'success' && steps.smoke_verify.outcome == 'success'
+        timeout-minutes: 15
+        run: node scripts/ci/export-tested-images.cjs
+
       - name: Limpiar infraestructura y contexto smoke
+        id: smoke_cleanup
         if: always() && steps.smoke_init.outcome != 'skipped' && steps.smoke_init.outcome != '' && env.NETGUARD_SMOKE_PROJECT != '' && env.NETGUARD_SMOKE_DIR != ''
         timeout-minutes: 5
         run: |
@@ -465,6 +473,21 @@ jobs:
             ${{ env.NETGUARD_SMOKE_REPORT_DIR }}/auth.log
           if-no-files-found: error
           retention-days: 14
+
+      - name: Guardar imágenes verificadas
+        if: success() && steps.export_tested_images.outcome == 'success' && steps.smoke_cleanup.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        timeout-minutes: 10
+        with:
+          name: tested-images-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ steps.export_tested_images.outputs.directory }}/backend.tar
+            ${{ steps.export_tested_images.outputs.directory }}/frontend.tar
+            ${{ steps.export_tested_images.outputs.directory }}/manifest.json
+            ${{ steps.export_tested_images.outputs.directory }}/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 1
 
   release-gate:
     name: Control final de CI
