@@ -9,7 +9,12 @@ import { AuditPath, TopologyEdge, TopologyNode } from '../../../topology/models/
 import { TopologyFacade } from '../../../topology/facades/topology.facade';
 import { TestCase } from '../../../test-cases/models/test-case.model';
 import { DashboardFacade } from '../../facades/dashboard.facade';
-import { ExecutionStatus, ExecutionTimelineStep, TestExecutionResponse } from '../../models/execution.model';
+import {
+  DashboardTestCaseItem,
+  ExecutionStatus,
+  ExecutionTimelineStep,
+  TestExecutionResponse,
+} from '../../models/execution.model';
 import { DashboardPageComponent } from './dashboard-page.component';
 
 describe('DashboardPageComponent', () => {
@@ -37,6 +42,15 @@ describe('DashboardPageComponent', () => {
     vector: 'CONNECTIVITY',
     expectedResult: 'BLOCKED',
     createdAt: new Date().toISOString(),
+  };
+
+  const mockDashboardTestCaseItem: DashboardTestCaseItem = {
+    ...mockTestCase,
+    executionId: 'exec-01',
+    executionStatus: 'COMPLETED',
+    observedResult: 'BLOCKED',
+    evaluation: 'PASS',
+    lastUpdatedAt: new Date().toISOString(),
   };
 
   const mockTimeline: ExecutionTimelineStep[] = [
@@ -84,6 +98,7 @@ describe('DashboardPageComponent', () => {
     selectedNodeId: ReturnType<typeof signal<string | null>>;
     selectedNode: ReturnType<typeof signal<Esp32Node | null>>;
     availableTestCases: ReturnType<typeof signal<TestCase[]>>;
+    dashboardTestCases: ReturnType<typeof signal<DashboardTestCaseItem[]>>;
     selectedTestCase: ReturnType<typeof signal<TestCase | null>>;
     canDispatch: ReturnType<typeof signal<boolean>>;
     isDispatching: ReturnType<typeof signal<boolean>>;
@@ -92,7 +107,11 @@ describe('DashboardPageComponent', () => {
     dispatchSuccess: ReturnType<typeof signal<string | null>>;
     dispatchError: ReturnType<typeof signal<string | null>>;
     executionTimeline: ReturnType<typeof signal<ExecutionTimelineStep[]>>;
-    nodesFacade: { nodes: ReturnType<typeof signal<Esp32Node[]>>; isLoading: ReturnType<typeof signal<boolean>>; error: ReturnType<typeof signal<string | null>> };
+    nodesFacade: {
+      nodes: ReturnType<typeof signal<Esp32Node[]>>;
+      isLoading: ReturnType<typeof signal<boolean>>;
+      error: ReturnType<typeof signal<string | null>>;
+    };
   };
 
   let mockTopologyFacade: {
@@ -118,6 +137,7 @@ describe('DashboardPageComponent', () => {
       selectedNodeId: signal('esp32-01'),
       selectedNode: signal(mockNode),
       availableTestCases: signal([mockTestCase]),
+      dashboardTestCases: signal([mockDashboardTestCaseItem]),
       selectedTestCase: signal(mockTestCase),
       canDispatch: signal(true),
       isDispatching: signal(false),
@@ -126,7 +146,11 @@ describe('DashboardPageComponent', () => {
       dispatchSuccess: signal(null),
       dispatchError: signal(null),
       executionTimeline: signal(mockTimeline),
-      nodesFacade: { nodes: signal([mockNode]), isLoading: signal(false), error: signal(null) },
+      nodesFacade: {
+        nodes: signal([mockNode]),
+        isLoading: signal(false),
+        error: signal(null),
+      },
     };
 
     mockTopologyFacade = {
@@ -172,6 +196,26 @@ describe('DashboardPageComponent', () => {
     expect(el.textContent).toContain('Topología de red');
     expect(el.textContent).toContain('Nodos ESP32');
     expect(el.textContent).toContain('Seguimiento de ejecución');
+  });
+
+  it('renders test cases list panel with execution status and evaluation results (NE-53 / HU-013)', () => {
+    const panel = fixture.nativeElement.querySelector(
+      '[data-testid="dashboard-test-cases-panel"]'
+    ) as HTMLElement;
+    expect(panel).not.toBeNull();
+    expect(panel.textContent).toContain('Casos y resultados de prueba');
+    expect(panel.textContent).toContain('tc-01');
+    expect(panel.textContent).toContain('esp32-01 → db-server');
+    expect(panel.textContent).toContain('COMPLETED');
+    expect(panel.textContent).toContain('PASS');
+
+    const selectBtn = panel.querySelector(
+      '[data-testid="select-case-btn-tc-01"]'
+    ) as HTMLButtonElement;
+    expect(selectBtn).not.toBeNull();
+    selectBtn.click();
+    expect(mockDashboardFacade.selectNode).toHaveBeenCalledWith('esp32-01');
+    expect(mockDashboardFacade.selectTestCase).toHaveBeenCalledWith('tc-01');
   });
 
   it('should trigger dispatchCurrentTest when onDispatch is invoked', () => {

@@ -9,6 +9,7 @@ import { NodesPageComponent } from './nodes-page.component';
 describe('NodesPageComponent', () => {
   let fixture: ComponentFixture<NodesPageComponent>;
 
+
   const mockNodes: Esp32Node[] = [
     {
       nodeId: 'esp32-01',
@@ -67,6 +68,7 @@ describe('NodesPageComponent', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(NodesPageComponent);
+
     fixture.detectChanges();
   });
 

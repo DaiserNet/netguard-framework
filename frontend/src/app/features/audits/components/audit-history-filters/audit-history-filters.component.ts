@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, input, OnInit, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  input,
+  OnInit,
+  output,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { EvaluationResult } from '../../../realtime/models/realtime-event.model';
 
@@ -35,6 +42,16 @@ export class AuditHistoryFiltersComponent implements OnInit {
   pageSize = 20;
   validationError = '';
 
+  constructor() {
+    effect(() => {
+      this.nodeId = this.initialNodeId();
+      this.evaluation = this.initialEvaluation();
+      this.pageSize = this.initialPageSize();
+      this.from = this.toLocalDateInput(this.initialFrom());
+      this.to = this.toLocalDateInput(this.initialTo());
+    });
+  }
+
   ngOnInit(): void {
     this.nodeId = this.initialNodeId();
     this.evaluation = this.initialEvaluation();
@@ -49,7 +66,7 @@ export class AuditHistoryFiltersComponent implements OnInit {
       this.validationError = 'La fecha de inicio debe ser anterior o igual a la fecha final.';
       return;
     }
-    // Format dates to ISO UTC strings with Z if provided
+
     let fromUtc = '';
     let toUtc = '';
 
@@ -85,7 +102,7 @@ export class AuditHistoryFiltersComponent implements OnInit {
     this.evaluation = 'ALL';
     this.from = '';
     this.to = '';
-    this.resetRequested.emit()
+    this.resetRequested.emit();
   }
 
   private toLocalDateInput(value: string): string {
@@ -93,6 +110,7 @@ export class AuditHistoryFiltersComponent implements OnInit {
     const date = new Date(value);
     if (isNaN(date.getTime())) return '';
     return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-      .toISOString().slice(0, 16);
+      .toISOString()
+      .slice(0, 16);
   }
 }

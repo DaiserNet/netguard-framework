@@ -11,6 +11,8 @@
     </button>
   </header>
 
+  <app-infrastructure-form />
+
   <section class="network-summary" aria-label="Resumen de la topología" [attr.aria-busy]="facade.isLoading()">
     <div class="metric"><span>Segmentos lógicos</span><strong>{{ segments().length }}</strong><small>Áreas de la red</small></div>
     <div class="metric"><span>Nodos ESP32</span><strong>{{ esp32Nodes().length }}</strong><small>Sondas de auditoría</small></div>

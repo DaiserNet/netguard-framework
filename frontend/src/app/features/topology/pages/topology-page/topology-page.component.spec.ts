@@ -12,6 +12,7 @@ import { TopologyPageComponent } from './topology-page.component';
 describe('TopologyPageComponent', () => {
   let fixture: ComponentFixture<TopologyPageComponent>;
 
+
   const mockNodes: TopologyNode[] = [
     {
       id: 'SEGMENT:vlan-users',
@@ -99,6 +100,7 @@ describe('TopologyPageComponent', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(TopologyPageComponent);
+
     fixture.detectChanges();
   });
 

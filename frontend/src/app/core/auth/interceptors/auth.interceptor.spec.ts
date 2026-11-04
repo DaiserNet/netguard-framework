@@ -9,12 +9,14 @@ describe('authInterceptor', () => {
   let httpClient: HttpClient;
   let httpMock: HttpTestingController;
   let mockAuthFacade: {
+    isDemo: ReturnType<typeof vi.fn>;
     token: ReturnType<typeof vi.fn>;
     logout: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
     mockAuthFacade = {
+      isDemo: vi.fn().mockReturnValue(false),
       token: vi.fn().mockReturnValue('test-token-123'),
       logout: vi.fn(),
     };

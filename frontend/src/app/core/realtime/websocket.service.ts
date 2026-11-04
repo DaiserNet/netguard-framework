@@ -1,5 +1,6 @@
-import { inject, Injectable, OnDestroy, signal } from '@angular/core';
+import { effect, inject, Injectable, OnDestroy, signal } from '@angular/core';
 import { filter, map, Observable, Subject } from 'rxjs';
+import { AuthFacade } from '../auth/facades/auth.facade';
 import { API_CONFIG } from '../api/api.config';
 
 export interface WebSocketMessage<T = unknown> {
@@ -20,11 +21,22 @@ export class WebSocketService implements OnDestroy {
 
   readonly isConnected = signal(false);
 
+  private readonly auth = inject(AuthFacade);
   constructor() {
     this.connect();
+    effect(() => {
+      if (this.auth.isDemo()) {
+        this.shouldReconnect = false;
+        if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+        this.socket?.close();
+        this.isConnected.set(false);
+      } else { this.shouldReconnect = true; this.connect(); }
+    });
   }
 
   connect(): void {
+    if (this.auth.isDemo()) return;
     if (this.socket && (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING)) {
       return;
     }

@@ -28,11 +28,15 @@ import { LoginCardComponent } from '../../components/login-card/login-card.compo
           [error]="authFacade.error()"
           (login)="onLogin($event)"
         />
+        <button class="demo-entry" type="button" (click)="authFacade.enterDemo()" [disabled]="authFacade.isLoading()">Explorar formulario sin credenciales →</button>
+        <p class="demo-help">Demostración local. No requiere servidor ni registra datos en el backend.</p>
       </section>
     </div>
   `,
   styles: [`
     :host { display: block; }
+    .demo-entry { width:100%; min-height:48px; margin-top:16px; border:1px solid #67ddeb; border-radius:8px; background:#163344; color:#67ddeb; font:inherit; cursor:pointer; }
+    .demo-help {color:#a7b7ca;font-size:12px;line-height:1.6;text-align:center}
     .login-page {
       box-sizing: border-box;
       min-height: calc(100dvh - 9rem);

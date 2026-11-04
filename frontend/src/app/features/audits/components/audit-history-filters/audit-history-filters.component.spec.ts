@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AuditHistoryFiltersComponent } from './audit-history-filters.component';
 import { AuditHistoryFilters } from '../../models/audit.model';
+import { AuditHistoryFiltersComponent } from './audit-history-filters.component';
 
 describe('AuditHistoryFiltersComponent', () => {
   let component: AuditHistoryFiltersComponent;
@@ -22,10 +22,9 @@ describe('AuditHistoryFiltersComponent', () => {
   });
 
   it('should emit filtersChanged with converted UTC dates and values on form submit', () => {
-    const emittedFilters: Partial<AuditHistoryFilters>[] = [];
-
-    component.filtersChanged.subscribe((value) => {
-      emittedFilters.push(value);
+    let emittedFilters: Partial<AuditHistoryFilters> = {};
+    component.filtersChanged.subscribe((val) => {
+      emittedFilters = val;
     });
 
     component.nodeId = 'ESP32-01';
@@ -33,11 +32,11 @@ describe('AuditHistoryFiltersComponent', () => {
     component.from = '2026-09-06T10:00';
     component.applyFilters();
 
-    expect(emittedFilters).toHaveLength(1);
-    expect(emittedFilters[0]?.nodeId).toBe('ESP32-01');
-    expect(emittedFilters[0]?.evaluation).toBe('FAIL');
-    expect(emittedFilters[0]?.from).toContain('2026-09-06');
-    expect(emittedFilters[0]?.from).toContain('Z');
+    expect(emittedFilters).not.toBeNull();
+    expect(emittedFilters.nodeId).toBe('ESP32-01');
+    expect(emittedFilters.evaluation).toBe('FAIL');
+    expect(emittedFilters.from).toContain('2026-09-06');
+    expect(emittedFilters.from).toContain('Z');
   });
 
   it('should emit reset event and clear internal model when onReset is invoked', () => {

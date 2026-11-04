@@ -3,10 +3,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuditsFacade } from '../../facades/audits.facade';
 import { AuditDetail, AuditHistoryItem } from '../../models/audit.model';
-import { AuditsPageComponent } from './audits-page.component';
 import { EvaluationResult } from '../../../realtime/models/realtime-event.model';
+import { AuditsPageComponent } from './audits-page.component';
 
 describe('AuditsPageComponent', () => {
+
   let fixture: ComponentFixture<AuditsPageComponent>;
 
   const mockItem: AuditHistoryItem = {
@@ -82,6 +83,7 @@ describe('AuditsPageComponent', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(AuditsPageComponent);
+
     fixture.detectChanges();
   });
 

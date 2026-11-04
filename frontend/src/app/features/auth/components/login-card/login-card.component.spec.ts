@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { LoginCardComponent } from './login-card.component';
 import { LoginRequest } from '../../../../core/auth/models/auth.model';
+import { LoginCardComponent } from './login-card.component';
 
 describe('LoginCardComponent', () => {
   let component: LoginCardComponent;

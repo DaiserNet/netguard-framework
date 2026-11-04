@@ -26,12 +26,14 @@ class TestHostComponent {
 describe('TestCaseCardComponent', () => {
   let fixture: ComponentFixture<TestHostComponent>;
 
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TestHostComponent],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TestHostComponent);
+
     fixture.detectChanges();
   });
 

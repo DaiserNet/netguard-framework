@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocketService } from '../../../core/realtime/websocket.service';
 import { NodesFacade } from '../../nodes/facades/nodes.facade';
 import { Esp32Node } from '../../nodes/models/node.model';
+import { AuditEvaluatedEvent } from '../../realtime/models/realtime-event.model';
 import { TestCasesFacade } from '../../test-cases/facades/test-cases.facade';
 import { TestCase } from '../../test-cases/models/test-case.model';
 import { ExecutionsApiService } from '../data-access/executions-api.service';
@@ -68,6 +69,12 @@ describe('DashboardFacade', () => {
   };
 
   beforeEach(() => {
+    try {
+      localStorage.removeItem('netguard_dashboard_executions_v1');
+    } catch {
+      // Ignore if localStorage is unavailable
+    }
+
     wsEventSubject = new Subject();
 
     mockExecutionsApi = {
@@ -161,6 +168,46 @@ describe('DashboardFacade', () => {
 
     wsEventSubject.next(completedEvent);
     expect(facade.currentStatus()).toBe('COMPLETED');
+  });
+
+  it('persists and restores per-test-case execution status and evaluation results (NE-53 / HU-013)', () => {
+    facade.selectNode('esp32-01');
+    facade.selectTestCase('tc-01');
+    facade.dispatchCurrentTest().subscribe();
+
+    const evaluatedEvent: AuditEvaluatedEvent = {
+      eventType: 'audit.evaluated',
+      version: 1,
+      occurredAt: '2026-09-06T21:45:12.000Z',
+      auditId: 'audit-01',
+      executionId: 'exec-999',
+      testCaseId: 'tc-01',
+      nodeId: 'esp32-01',
+      payload: {
+        sourceNodeId: 'esp32-01',
+        targetId: 'db-server',
+        expectedResult: 'BLOCKED',
+        observedResult: 'BLOCKED',
+        status: 'COMPLETED',
+        evaluation: 'PASS',
+      },
+    };
+
+    wsEventSubject.next(evaluatedEvent);
+
+    const row = facade.dashboardTestCases().find((tc) => tc.id === 'tc-01');
+    expect(row?.executionStatus).toBe('COMPLETED');
+    expect(row?.observedResult).toBe('BLOCKED');
+    expect(row?.evaluation).toBe('PASS');
+
+    // Verify localStorage persistence and restoration
+    const raw = localStorage.getItem('netguard_dashboard_executions_v1');
+    expect(raw).not.toBeNull();
+
+    facade.restorePersistedExecutions();
+    const restoredRow = facade.dashboardTestCases().find((tc) => tc.id === 'tc-01');
+    expect(restoredRow?.executionStatus).toBe('COMPLETED');
+    expect(restoredRow?.evaluation).toBe('PASS');
   });
 
   it('should prevent dispatch when no active node is selected', () => {

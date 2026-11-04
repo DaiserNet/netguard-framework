@@ -82,5 +82,91 @@
     <app-order-test-panel [activeNodes]="dashboardFacade.activeNodes()" [selectedNode]="dashboardFacade.selectedNode()" [availableTestCases]="dashboardFacade.availableTestCases()" [selectedTestCase]="dashboardFacade.selectedTestCase()" [canDispatch]="dashboardFacade.canDispatch()" [isDispatching]="dashboardFacade.isDispatching()" (selectNode)="dashboardFacade.selectNode($event)" (selectTestCase)="dashboardFacade.selectTestCase($event)" (dispatch)="onDispatch()" />
     <app-execution-progress-tracker [timeline]="dashboardFacade.executionTimeline()" [currentStatus]="dashboardFacade.currentStatus()" />
   </div>
+
+  <!-- NE-53 (HU-013): Listado de casos y resultados de prueba en el panel del dashboard -->
+  <section
+    class="panel test-cases-panel"
+    aria-labelledby="dashboard-test-cases-title"
+    data-testid="dashboard-test-cases-panel"
+  >
+    <div class="panel-heading">
+      <div>
+        <h2 id="dashboard-test-cases-title">Casos y resultados de prueba</h2>
+        <p>Estado de ejecución persistido y resultados observados para los casos del laboratorio.</p>
+      </div>
+      <div class="panel-actions">
+        <span class="status-chip">{{ dashboardTestCaseRows().length }} casos</span>
+        <a routerLink="/test-cases">Gestionar casos ↗</a>
+      </div>
+    </div>
+
+    @if (dashboardTestCaseRows().length > 0) {
+      <div class="cases-table-wrap">
+        <table class="cases-table" aria-label="Listado de casos y resultados de prueba">
+          <thead>
+            <tr>
+              <th scope="col">Caso / Auditoría</th>
+              <th scope="col">Ruta</th>
+              <th scope="col">Vector / Servicio</th>
+              <th scope="col">Estado de Ejecución</th>
+              <th scope="col">Esperado vs Observado</th>
+              <th scope="col">Evaluación</th>
+              <th scope="col">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (tc of dashboardTestCaseRows(); track tc.id) {
+              <tr
+                [class.selected-row]="dashboardFacade.selectedTestCase()?.id === tc.id"
+                [attr.data-testcase-id]="tc.id"
+              >
+                <td data-label="Caso">
+                  <strong>{{ tc.id }}</strong>
+                  <small>{{ tc.auditId }}</small>
+                </td>
+                <td data-label="Ruta">
+                  <span class="route-pill">{{ tc.sourceNodeId }} → {{ tc.targetId }}</span>
+                </td>
+                <td data-label="Servicio">
+                  <span>{{ tc.vector }}</span>
+                  <small>{{ tc.protocol }}{{ tc.port ? ':' + tc.port : '' }}</small>
+                </td>
+                <td data-label="Estado">
+                  <span
+                    class="exec-status-badge"
+                    [attr.data-exec-status]="tc.executionStatus"
+                  >
+                    {{ executionStatusLabel(tc.executionStatus) }}
+                  </span>
+                </td>
+                <td data-label="Resultado">
+                  <span>Esp: <strong>{{ tc.expectedResult }}</strong></span>
+                  <small>Obs: <strong>{{ tc.observedResult ?? 'Sin telemetría' }}</strong></small>
+                </td>
+                <td data-label="Evaluación">
+                  <app-evaluation-badge [evaluation]="tc.evaluation" size="sm" />
+                </td>
+                <td data-label="Acción">
+                  <button
+                    type="button"
+                    class="select-case-btn"
+                    [attr.data-testid]="'select-case-btn-' + tc.id"
+                    (click)="onSelectTestCaseRow(tc)"
+                  >
+                    {{ dashboardFacade.selectedTestCase()?.id === tc.id ? 'Seleccionado' : 'Seleccionar' }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="inline-state">
+        No hay casos de prueba disponibles para mostrar en el panel. Registra nuevos casos en el catálogo de pruebas.
+      </p>
+    }
+  </section>
+
   <app-realtime-events-feed maxHeight="450px" />
 </div>

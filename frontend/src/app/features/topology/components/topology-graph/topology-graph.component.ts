@@ -170,6 +170,7 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
 
   private cy: Core | null = null;
   private isInitialized = false;
+  private renderedStructureKey: string | null = null;
   private resizeObserver: ResizeObserver | null = null;
 
   constructor() {
@@ -178,7 +179,7 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
       const nodeList = this.nodes();
       const edgeList = this.edges();
       if (this.isInitialized && this.cy) {
-        this.renderGraph(nodeList, edgeList);
+        this.syncGraphData(nodeList, edgeList);
       }
     });
 
@@ -198,7 +199,7 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
 
     this.initCytoscape(container);
     this.isInitialized = true;
-    this.renderGraph(this.nodes(), this.edges());
+    this.syncGraphData(this.nodes(), this.edges());
     this.applyHighlights(this.auditPath(), this.selectedElementId());
 
     if (typeof ResizeObserver !== 'undefined' && container) {
@@ -210,6 +211,10 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
       });
       this.resizeObserver.observe(container);
     }
+  }
+
+  getCytoscapeInstance(): Core | null {
+    return this.cy;
   }
 
   fitGraph(): void {
@@ -405,33 +410,97 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private renderGraph(nodes: TopologyNode[], edges: TopologyEdge[]): void {
+  private resolveParentSegmentId(
+    node: TopologyNode,
+    segments: TopologyNode[]
+  ): string | undefined {
+    if (node.kind === 'SEGMENT') return undefined;
+    const rawSegment = node.segmentId ?? node.logicalSegment ?? null;
+    if (!rawSegment) return undefined;
+
+    const matched = segments.find(
+      (s) =>
+        s.id === rawSegment ||
+        s.resourceId === rawSegment ||
+        `SEGMENT:${s.resourceId}` === rawSegment ||
+        s.label === rawSegment
+    );
+    if (matched) return matched.id;
+    return rawSegment.startsWith('SEGMENT:') ? rawSegment : undefined;
+  }
+
+  private computeStructureKey(nodes: TopologyNode[], edges: TopologyEdge[]): string {
+    const segments = nodes.filter((n) => n.kind === 'SEGMENT');
+    const nodePart = nodes
+      .map((n) => `${n.id}|${n.kind}|${this.resolveParentSegmentId(n, segments) ?? ''}`)
+      .join(';');
+    const edgePart = edges
+      .map((e) => `${e.id}|${e.source}|${e.target}|${e.relation}`)
+      .join(';');
+    return `${nodePart}::${edgePart}`;
+  }
+
+  private syncGraphData(nodes: TopologyNode[], edges: TopologyEdge[]): void {
     if (!this.cy) return;
 
     if (!nodes || nodes.length === 0) {
       this.cy.elements().remove();
+      this.renderedStructureKey = null;
       return;
     }
+
+    const nextKey = this.computeStructureKey(nodes, edges);
+
+    // If topology structure is unchanged, update node data (e.g. status, label) in-place
+    // using getElementById so WebSocket updates reflect immediately without resetting layout.
+    if (this.renderedStructureKey === nextKey && this.cy.nodes().length === nodes.length) {
+      this.cy.batch(() => {
+        for (const n of nodes) {
+          const ele = this.cy?.getElementById(n.id);
+          if (ele && ele.length > 0) {
+            ele.data({
+              label: n.label,
+              status: n.status,
+              type: n.type,
+              ip: n.ip,
+              cidr: n.cidr,
+              logicalSegment: n.logicalSegment,
+            });
+          }
+        }
+      });
+      this.applyHighlights(this.auditPath(), this.selectedElementId());
+      return;
+    }
+
+    this.renderGraph(nodes, edges);
+    this.renderedStructureKey = nextKey;
+    this.applyHighlights(this.auditPath(), this.selectedElementId());
+  }
+
+  private renderGraph(nodes: TopologyNode[], edges: TopologyEdge[]): void {
+    if (!this.cy) return;
+
+    const segments = nodes.filter((n) => n.kind === 'SEGMENT');
 
     this.cy.batch(() => {
       this.cy?.elements().remove();
 
       // 1. Add compound parents first (SEGMENT nodes)
-      const segmentNodes: NodeDefinition[] = nodes
-        .filter((n) => n.kind === 'SEGMENT')
-        .map((n) => ({
-          group: 'nodes',
-          data: {
-            id: n.id,
-            resourceId: n.resourceId,
-            label: n.label,
-            kind: n.kind,
-            status: n.status,
-            type: n.type,
-          },
-        }));
+      const segmentNodes: NodeDefinition[] = segments.map((n) => ({
+        group: 'nodes',
+        data: {
+          id: n.id,
+          resourceId: n.resourceId,
+          label: n.label,
+          kind: n.kind,
+          status: n.status,
+          type: n.type,
+          cidr: n.cidr,
+        },
+      }));
 
-      // 2. Add children (ESP32 and ASSET nodes)
+      // 2. Add children (ESP32 and ASSET nodes) grouped inside their logical segment
       const childNodes: NodeDefinition[] = nodes
         .filter((n) => n.kind !== 'SEGMENT')
         .map((n) => ({
@@ -443,7 +512,9 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
             kind: n.kind,
             status: n.status,
             type: n.type,
-            parent: n.segmentId ?? undefined,
+            ip: n.ip,
+            logicalSegment: n.logicalSegment,
+            parent: this.resolveParentSegmentId(n, segments),
           },
         }));
 
@@ -506,29 +577,56 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
       // Clear all custom classes
       this.cy?.elements().removeClass('highlight-origin highlight-target highlight-path-edge');
 
-      // Highlight origin node
+      // Highlight origin node safely using getElementById or resourceId attribute
       if (path?.originNodeId) {
-        this.cy?.$(`[resourceId = "${path.originNodeId}"]`).addClass('highlight-origin');
+        const byId = this.cy?.getElementById(path.originNodeId);
+        const byPrefixedId = this.cy?.getElementById(`ESP32:${path.originNodeId}`);
+        if (byId && byId.length > 0) {
+          byId.addClass('highlight-origin');
+        } else if (byPrefixedId && byPrefixedId.length > 0) {
+          byPrefixedId.addClass('highlight-origin');
+        } else {
+          this.cy?.$(`[resourceId = "${path.originNodeId}"]`).addClass('highlight-origin');
+        }
       }
 
-      // Highlight target asset
+      // Highlight target asset safely using getElementById or resourceId attribute
       if (path?.targetAssetId) {
-        this.cy?.$(`[resourceId = "${path.targetAssetId}"]`).addClass('highlight-target');
+        const byId = this.cy?.getElementById(path.targetAssetId);
+        const byPrefixedId = this.cy?.getElementById(`ASSET:${path.targetAssetId}`);
+        if (byId && byId.length > 0) {
+          byId.addClass('highlight-target');
+        } else if (byPrefixedId && byPrefixedId.length > 0) {
+          byPrefixedId.addClass('highlight-target');
+        } else {
+          this.cy?.$(`[resourceId = "${path.targetAssetId}"]`).addClass('highlight-target');
+        }
       }
 
       // If both origin segment and target segment exist, highlight connecting edge
       if (path?.originSegmentId && path?.targetSegmentId) {
-        const originSegId = `SEGMENT:${path.originSegmentId}`;
-        const targetSegId = `SEGMENT:${path.targetSegmentId}`;
-        this.cy?.$(`edge[source = "${originSegId}"][target = "${targetSegId}"]`).addClass('highlight-path-edge');
-        this.cy?.$(`edge[source = "${targetSegId}"][target = "${originSegId}"]`).addClass('highlight-path-edge');
+        const originSegId = path.originSegmentId.startsWith('SEGMENT:')
+          ? path.originSegmentId
+          : `SEGMENT:${path.originSegmentId}`;
+        const targetSegId = path.targetSegmentId.startsWith('SEGMENT:')
+          ? path.targetSegmentId
+          : `SEGMENT:${path.targetSegmentId}`;
+        this.cy?.edges().forEach((edge) => {
+          const src = edge.data('source');
+          const tgt = edge.data('target');
+          if (
+            (src === originSegId && tgt === targetSegId) ||
+            (src === targetSegId && tgt === originSegId)
+          ) {
+            edge.addClass('highlight-path-edge');
+          }
+        });
       }
 
-      // Apply selection
+      // Apply selection using getElementById to avoid broken CSS selectors on IDs containing colons (:)
+      this.cy?.elements().unselect();
       if (selectedId) {
-        this.cy?.$(`#${selectedId}`).select();
-      } else {
-        this.cy?.elements().unselect();
+        this.cy?.getElementById(selectedId).select();
       }
     });
   }
@@ -539,5 +637,6 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
     this.cy?.destroy();
     this.cy = null;
     this.isInitialized = false;
+    this.renderedStructureKey = null;
   }
 }

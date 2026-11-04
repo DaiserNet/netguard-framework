@@ -2,7 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocketService } from '../../../core/realtime/websocket.service';
+import { ExecutionStatusChangedEvent } from '../../dashboard/models/execution.model';
 import { NodeStatusChangedEvent } from '../../nodes/models/node.model';
+import { AuditEvaluatedEvent } from '../../realtime/models/realtime-event.model';
 import { TopologyApiService } from '../data-access/topology-api.service';
 import { LogicalTopology } from '../models/topology.model';
 import { TopologyFacade } from './topology.facade';
@@ -178,5 +180,50 @@ describe('TopologyFacade', () => {
 
     const updatedNode = facade.esp32Nodes().find((n) => n.resourceId === 'esp32-01');
     expect(updatedNode?.status).toBe('EXECUTING');
+  });
+
+  it('should update ESP32 node status dynamically on execution.status.changed and audit.evaluated events', () => {
+    facade.loadTopology();
+
+    const execRunningEvent: ExecutionStatusChangedEvent = {
+      eventType: 'execution.status.changed',
+      version: 1,
+      occurredAt: '2026-09-06T18:11:00.000Z',
+      nodeId: 'esp32-01',
+      auditId: 'audit-01',
+      executionId: 'exec-01',
+      testCaseId: 'tc-01',
+      payload: {
+        sourceNodeId: 'esp32-01',
+        targetId: 'db-server',
+        expectedResult: 'BLOCKED',
+        observedResult: null,
+        status: 'RUNNING',
+      },
+    };
+
+    wsEventSubject.next(execRunningEvent);
+    expect(facade.esp32Nodes().find((n) => n.resourceId === 'esp32-01')?.status).toBe('EXECUTING');
+
+    const evaluatedEvent: AuditEvaluatedEvent = {
+      eventType: 'audit.evaluated',
+      version: 1,
+      occurredAt: '2026-09-06T18:11:05.000Z',
+      nodeId: 'esp32-01',
+      auditId: 'audit-01',
+      executionId: 'exec-01',
+      testCaseId: 'tc-01',
+      payload: {
+        sourceNodeId: 'esp32-01',
+        targetId: 'db-server',
+        expectedResult: 'BLOCKED',
+        observedResult: 'BLOCKED',
+        status: 'COMPLETED',
+        evaluation: 'PASS',
+      },
+    };
+
+    wsEventSubject.next(evaluatedEvent);
+    expect(facade.esp32Nodes().find((n) => n.resourceId === 'esp32-01')?.status).toBe('ACTIVE');
   });
 });
