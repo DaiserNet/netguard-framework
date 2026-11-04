@@ -31,6 +31,7 @@
       </div>
     }
   </header>
+  @if (authFacade.isDemo()) { <div class="demo-banner" role="status">Demostración local · Sin credenciales · Los borradores solo se guardan en este navegador. El registro en servidor está pendiente.</div> }
   <main class="app-main"><router-outlet /></main>
   <footer class="app-footer">NetGuard-ESP &bull; Framework de Auditoría de Red</footer>
 </div>

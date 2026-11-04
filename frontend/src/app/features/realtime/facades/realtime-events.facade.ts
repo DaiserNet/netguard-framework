@@ -5,6 +5,7 @@ import { ExecutionStatusChangedEvent } from '../../dashboard/models/execution.mo
 import {
   AuditEvaluatedEvent,
   EvaluationResult,
+  EvidenceStoredEvent,
   RealtimeAuditRecord,
   RealtimeTimeRange,
 } from '../models/realtime-event.model';
@@ -132,6 +133,42 @@ export class RealtimeEventsFacade implements OnDestroy {
     });
   }
 
+  handleEvidenceStored(event: EvidenceStoredEvent): void {
+    if (!event?.payload) return;
+    const execId = event.executionId ?? `ev-${event.occurredAt}`;
+
+    this.recordsState.update((current) => {
+      const idx = current.findIndex((r) => r.executionId === execId);
+      if (idx >= 0) {
+        const updated = [...current];
+        updated[idx] = {
+          ...updated[idx],
+          executionStatus: event.payload.status ?? updated[idx].executionStatus,
+          expectedResult: event.payload.expectedResult ?? updated[idx].expectedResult,
+          observedResult: event.payload.observedResult ?? updated[idx].observedResult,
+          timestamp: event.occurredAt,
+        };
+        return updated;
+      }
+
+      const newRecord: RealtimeAuditRecord = {
+        executionId: execId,
+        auditId: event.auditId ?? 'audit-unspecified',
+        testCaseId: event.testCaseId ?? 'tc-unspecified',
+        nodeId: event.nodeId,
+        sourceNodeId: event.payload.sourceNodeId,
+        targetId: event.payload.targetId,
+        expectedResult: event.payload.expectedResult,
+        observedResult: event.payload.observedResult,
+        executionStatus: event.payload.status,
+        evaluation: null,
+        timestamp: event.occurredAt,
+      };
+
+      return [newRecord, ...current];
+    });
+  }
+
   handleAuditEvaluated(event: AuditEvaluatedEvent): void {
     const execId = event.executionId ?? `eval-${event.occurredAt}`;
 
@@ -210,6 +247,14 @@ export class RealtimeEventsFacade implements OnDestroy {
         .onEvent<ExecutionStatusChangedEvent>('execution.status.changed')
         .subscribe((event) => {
           this.handleExecutionStatusChanged(event);
+        })
+    );
+
+    this.subscriptions.add(
+      this.wsService
+        .onEvent<EvidenceStoredEvent>('evidence.stored')
+        .subscribe((event) => {
+          this.handleEvidenceStored(event);
         })
     );
 

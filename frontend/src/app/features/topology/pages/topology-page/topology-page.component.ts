@@ -3,12 +3,13 @@ import { IconComponent } from '../../../../shared/components/icon/icon.component
 import { TopologyDetailsPanelComponent } from '../../components/topology-details-panel/topology-details-panel.component';
 import { TopologyGraphComponent } from '../../components/topology-graph/topology-graph.component';
 import { TopologyLegendComponent } from '../../components/topology-legend/topology-legend.component';
+import { InfrastructureFormComponent } from '../../infrastructure/infrastructure-form.component';
 import { TopologyFacade } from '../../facades/topology.facade';
 
 @Component({
   selector: 'app-topology-page',
   standalone: true,
-  imports: [IconComponent, TopologyGraphComponent, TopologyDetailsPanelComponent, TopologyLegendComponent],
+  imports: [InfrastructureFormComponent, IconComponent, TopologyGraphComponent, TopologyDetailsPanelComponent, TopologyLegendComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './topology-page.component.html',
   styleUrl: './topology-page.component.scss',

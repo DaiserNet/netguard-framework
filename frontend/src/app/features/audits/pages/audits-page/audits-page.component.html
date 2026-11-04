@@ -21,13 +21,13 @@
     [initialNodeId]="facade.filterNodeId()" [initialEvaluation]="facade.filterEvaluation()"
     [initialPageSize]="facade.pageSize()" [hasActiveFilters]="facade.hasActiveFilters()"
     [isLoading]="facade.isLoadingHistory()" (filtersChanged)="facade.setFilters($event)"
-    (pageSizeChanged)="facade.changePageSize($event)" (resetRequested)="facade.resetFilters()" />
+    (pageSizeChanged)="facade.changePageSize($event)" (reset)="facade.resetFilters()" />
   @if (facade.isLoadingDetail()) {
     <p class="detail-loading" role="status">Cargando el detalle de la auditoría…</p>
   }
   @if (facade.selectedAudit(); as detail) {
     <section aria-label="Detalle de la auditoría" [attr.aria-busy]="facade.isLoadingDetail()">
-      <app-audit-detail-view [audit]="detail" (closeRequested)="facade.clearSelectedAudit()" />
+      <app-audit-detail-view [audit]="detail" (close)="facade.clearSelectedAudit()" />
     </section>
   }
   <app-audit-history-table

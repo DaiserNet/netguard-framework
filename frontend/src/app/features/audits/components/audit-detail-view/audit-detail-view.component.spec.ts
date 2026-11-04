@@ -37,7 +37,32 @@ describe('AuditDetailViewComponent', () => {
             status: 'COMPLETED',
             createdAt: '2026-09-06T10:00:01.000Z',
             sentAt: '2026-09-06T10:00:02.000Z',
-            evidence: [],
+            evidence: [
+              {
+                telemetryId: 'telem-01',
+                eventId: 'evt-01',
+                auditId: 'audit-sec-01',
+                executionId: 'exec-01',
+                testCaseId: 'tc-01',
+                nodeId: 'ESP32-01',
+                sourceNodeId: 'ESP32-01',
+                targetId: 'SRV-DB',
+                protocol: 'TCP',
+                port: 5432,
+                vector: 'CONNECTIVITY',
+                expectedResult: 'BLOCKED',
+                observedResult: 'ALLOWED',
+                executionCreatedAt: '2026-09-06T10:00:01.000Z',
+                sentAt: '2026-09-06T10:00:02.000Z',
+                timestamp: '2026-09-06T10:00:04.000Z',
+                receivedAt: '2026-09-06T10:00:05.000Z',
+                durationMs: 35,
+                details: {
+                  ports: [5432],
+                  banner: 'PostgreSQL 16.2 (Debian)',
+                },
+              },
+            ],
           },
         ],
       },
@@ -97,6 +122,21 @@ describe('AuditDetailViewComponent', () => {
     expect(component.failCount()).toBe(1);
   });
 
+  it('should render findings table with exposed ports, service banners and security recommendations (HU-016 Criterio 2)', () => {
+    const table = fixture.nativeElement.querySelector(
+      '[data-testid="audit-findings-table"]'
+    ) as HTMLTableElement;
+    expect(table).not.toBeNull();
+
+    const text = table.textContent ?? '';
+    expect(text).toContain('TCP/5432 (Expuesto)');
+    expect(text).toContain('PostgreSQL 16.2 (Debian)');
+    expect(text).toContain('Restringir en firewall/ACL el puerto expuesto');
+    expect(text).toContain('TCP/80 (Expuesto)');
+    expect(text).toContain('HTTP/1.1 200 OK');
+    expect(component.exposedPortsCount()).toBe(2);
+  });
+
   it('should render latency and security alert banner for FAIL execution', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('35 ms');
@@ -105,7 +145,7 @@ describe('AuditDetailViewComponent', () => {
 
   it('should emit close output when close button is clicked', () => {
     let closed = false;
-    component.closeRequested.subscribe(() => {
+    component.close.subscribe(() => {
       closed = true;
     });
 

@@ -27,7 +27,14 @@ export class AuthFacade {
   readonly error = this.errorState.asReadonly();
 
   // Computed Signals
-  readonly isAuthenticated = computed(() => !!this.tokenState());
+  readonly isDemo = signal(sessionStorage.getItem('netguard_demo') === 'true');
+  readonly isAuthenticated = computed(() => !!this.tokenState() || this.isDemo());
+
+  enterDemo(): void {
+    this.isDemo.set(true);
+    sessionStorage.setItem('netguard_demo', 'true');
+    this.router.navigate(['/topology']);
+  }
 
   constructor() {
     this.restoreSession();
@@ -39,9 +46,12 @@ export class AuthFacade {
 
     return this.api.login(credentials).pipe(
       tap((response) => {
-        this.tokenState.set(response.accessToken);
+        this.isDemo.set(false);
+        sessionStorage.removeItem('netguard_demo');
+        const resolvedToken = response.accessToken ?? response.access_token ?? '';
+        this.tokenState.set(resolvedToken);
         this.currentUserState.set(response.user);
-        this.saveToStorage(response.accessToken, response.user);
+        this.saveToStorage(resolvedToken, response.user);
       }),
       catchError((err) => {
         const errorMsg =
@@ -58,6 +68,8 @@ export class AuthFacade {
   }
 
   logout(): void {
+    this.isDemo.set(false);
+    sessionStorage.removeItem('netguard_demo');
     this.tokenState.set(null);
     this.currentUserState.set(null);
     this.errorState.set(null);

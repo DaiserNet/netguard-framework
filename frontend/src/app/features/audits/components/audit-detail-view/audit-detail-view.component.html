@@ -9,14 +9,14 @@
             </span>
           </div>
           <h2 class="text-lg font-bold text-slate-900 tracking-tight mt-1">
-            Casos de Prueba y Telemetría Observada
+            Casos de Prueba, Hallazgos y Telemetría Observada
           </h2>
         </div>
 
         <div class="flex items-center gap-3">
           <button
             type="button"
-            (click)="closeRequested.emit()"
+            (click)="close.emit()"
             class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-semibold border border-slate-300 transition-colors"
             data-testid="close-detail-btn"
           >
@@ -45,6 +45,88 @@
         <div class="p-3 bg-rose-50 border border-rose-200 rounded-lg">
           <span class="text-[10px] font-bold text-rose-700 uppercase tracking-wider block">Brechas (FAIL)</span>
           <span class="text-xl font-bold font-mono text-rose-700">{{ failCount() }}</span>
+        </div>
+      </div>
+
+      <!-- Findings Table (HU-016 Criterion 2: Puertos expuestos, Banners de servicio y Recomendaciones) -->
+      <div class="border border-slate-200 rounded-lg overflow-hidden">
+        <div class="bg-slate-50 p-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800">Tabla de hallazgos de seguridad</h3>
+            <p class="text-[11px] text-slate-500">
+              Puertos expuestos, banners de servicio capturados y recomendaciones de mitigación asociadas.
+            </p>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px] font-semibold border border-slate-200">
+            Puertos expuestos: {{ exposedPortsCount() }}
+          </span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table
+            aria-label="Tabla de hallazgos de seguridad"
+            data-testid="audit-findings-table"
+            class="w-full text-left border-collapse text-xs"
+          >
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 font-semibold uppercase tracking-wider text-[10px] border-b border-slate-200">
+                <th scope="col" class="p-3">Ruta / Vector</th>
+                <th scope="col" class="p-3">Puerto Expuesto</th>
+                <th scope="col" class="p-3">Banner de Servicio</th>
+                <th scope="col" class="p-3">Evaluación</th>
+                <th scope="col" class="p-3">Recomendación de Seguridad</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              @for (finding of findings(); track finding.id) {
+                <tr
+                  [attr.data-finding-id]="finding.id"
+                  [class.bg-rose-50]="finding.evaluation === 'FAIL'"
+                >
+                  <td data-label="Ruta" class="p-3">
+                    <div class="font-mono font-bold text-slate-800">
+                      {{ finding.sourceNodeId }} &rarr; {{ finding.targetId }}
+                    </div>
+                    <div class="text-[11px] text-slate-500 font-mono">
+                      {{ finding.testCaseId }} &bull; {{ finding.vector }}
+                    </div>
+                  </td>
+
+                  <td data-label="Puerto" class="p-3 font-mono">
+                    <span
+                      class="px-2 py-0.5 rounded text-[11px] font-bold border"
+                      [class.bg-rose-50]="finding.isPortExposed && finding.evaluation === 'FAIL'"
+                      [class.text-rose-700]="finding.isPortExposed && finding.evaluation === 'FAIL'"
+                      [class.border-rose-300]="finding.isPortExposed && finding.evaluation === 'FAIL'"
+                      [class.bg-emerald-50]="!finding.isPortExposed || finding.evaluation === 'PASS'"
+                      [class.text-emerald-700]="!finding.isPortExposed || finding.evaluation === 'PASS'"
+                      [class.border-emerald-200]="!finding.isPortExposed || finding.evaluation === 'PASS'"
+                    >
+                      {{ finding.exposedPortLabel }}
+                    </span>
+                  </td>
+
+                  <td data-label="Banner" class="p-3 font-mono text-slate-700">
+                    {{ finding.serviceBanner }}
+                  </td>
+
+                  <td data-label="Evaluación" class="p-3">
+                    <app-evaluation-badge [evaluation]="finding.evaluation" size="sm" />
+                  </td>
+
+                  <td data-label="Recomendación" class="p-3 text-slate-700">
+                    {{ finding.securityRecommendation }}
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="p-4 text-center text-slate-400 italic">
+                    No se registraron hallazgos para esta auditoría.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
         </div>
       </div>
 

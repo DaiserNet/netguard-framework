@@ -11,6 +11,7 @@ import { TopologyPageComponent } from './topology-page.component';
 
 describe('TopologyPageComponent', () => {
   let fixture: ComponentFixture<TopologyPageComponent>;
+  let component: TopologyPageComponent;
 
   const mockNodes: TopologyNode[] = [
     {
@@ -99,6 +100,7 @@ describe('TopologyPageComponent', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(TopologyPageComponent);
+    component = fixture.componentInstance;
     fixture.detectChanges();
   });
 

@@ -1,4 +1,4 @@
-import { DOCUMENT, inject, InjectionToken, isDevMode } from '@angular/core';
+import { InjectionToken, isDevMode } from '@angular/core';
 
 export interface ApiConfig {
   readonly restBaseUrl: string;
@@ -11,23 +11,23 @@ export const DEFAULT_API_CONFIG: ApiConfig = {
 };
 
 export function resolveApiConfig(
-  development: boolean,
-  location: Pick<Location, 'protocol' | 'host'>,
+  devMode: boolean = isDevMode(),
+  loc: Pick<Location, 'protocol' | 'host'> | null = typeof window !== 'undefined'
+    ? window.location
+    : null
 ): ApiConfig {
-  if (development) {
+  if (devMode || !loc) {
     return DEFAULT_API_CONFIG;
   }
 
-  const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-
+  const wsProtocol = loc.protocol === 'https:' ? 'wss:' : 'ws:';
   return {
     restBaseUrl: '/api/v1',
-    wsUrl: `${wsProtocol}//${location.host}/ws`,
+    wsUrl: `${wsProtocol}//${loc.host}/ws`,
   };
 }
 
 export const API_CONFIG = new InjectionToken<ApiConfig>('API_CONFIG', {
   providedIn: 'root',
-  factory: () =>
-    resolveApiConfig(isDevMode(), inject(DOCUMENT).location),
+  factory: () => resolveApiConfig(),
 });

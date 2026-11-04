@@ -36,6 +36,12 @@ describe('TestCasesFacade', () => {
   };
 
   beforeEach(() => {
+    try {
+      localStorage.removeItem('netguard_test_cases_catalog_v1');
+    } catch {
+      // Ignore if localStorage is unavailable
+    }
+
     mockApi = {
       createTestCase: vi.fn().mockReturnValue(of(sampleCase)),
       getTestCases: vi.fn().mockReturnValue(of([sampleCase])),
@@ -82,6 +88,17 @@ describe('TestCasesFacade', () => {
     expect(facade.isSubmitting()).toBe(false);
     expect(facade.successMessage()).toContain('Caso de prueba definido exitosamente');
     expect(facade.error()).toBeNull();
+  });
+
+  it('preserves persisted test cases when loadTestCases() without auditId returns empty array (NE-53 / HU-013)', () => {
+    facade.createTestCase(sampleRequest).subscribe();
+    expect(facade.testCases().length).toBe(1);
+
+    mockApi.getTestCases.mockReturnValue(of([]));
+    facade.loadTestCases();
+
+    expect(facade.testCases().length).toBe(1);
+    expect(facade.testCases()[0].id).toBe('tc-1');
   });
 
   it('should handle error when creation fails', () => {
