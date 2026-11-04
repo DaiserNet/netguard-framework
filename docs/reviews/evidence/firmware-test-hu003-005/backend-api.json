@@ -1,0 +1,109 @@
+[
+  {
+    "method": "GET",
+    "path": "/health",
+    "status": 503,
+    "body": {
+      "status": "degraded",
+      "timestamp": "2026-11-03T04:22:19.844Z",
+      "uptimeSeconds": 11,
+      "services": {
+        "backend": "up",
+        "database": "up",
+        "mqtt": "down"
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/nodes",
+    "status": 200,
+    "body": []
+  },
+  {
+    "method": "POST",
+    "path": "/nodes/register",
+    "status": 400,
+    "body": {
+      "message": [
+        "property schema_version should not exist",
+        "property node_id should not exist",
+        "property node_type should not exist",
+        "property architecture should not exist",
+        "property agent_version should not exist",
+        "property ip_address should not exist",
+        "property site_id should not exist",
+        "property segment_id should not exist",
+        "property registered_at should not exist",
+        "property capabilities should not exist",
+        "property limits should not exist",
+        "nodeId must be shorter than or equal to 50 characters",
+        "nodeId should not be empty",
+        "nodeId must be a string",
+        "firmwareVersion must be shorter than or equal to 50 characters",
+        "firmwareVersion should not be empty",
+        "firmwareVersion must be a string",
+        "ipAddress should not be empty",
+        "ipAddress must be a string",
+        "logicalSegment must be shorter than or equal to 100 characters",
+        "logicalSegment should not be empty",
+        "logicalSegment must be a string"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/nodes/register",
+    "status": 200,
+    "body": {
+      "nodeId": "review-backend-node",
+      "firmwareVersion": "review-0.2.0",
+      "ip": "192.168.0.15",
+      "logicalSegment": "REVIEW-SEGMENT",
+      "status": "ACTIVE",
+      "lastActivityAt": "2026-11-03T04:22:19.905Z",
+      "errorReason": null,
+      "registeredAt": "2026-11-03T04:22:19.905Z",
+      "createdAt": "2026-11-03T04:22:19.921Z",
+      "updatedAt": "2026-11-03T04:22:19.921Z"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/nodes/register",
+    "status": 200,
+    "body": {
+      "nodeId": "review-backend-node",
+      "firmwareVersion": "review-0.2.0",
+      "ip": "192.168.0.16",
+      "logicalSegment": "REVIEW-SEGMENT",
+      "status": "ACTIVE",
+      "lastActivityAt": "2026-11-03T04:22:19.951Z",
+      "errorReason": null,
+      "registeredAt": "2026-11-03T04:22:19.905Z",
+      "createdAt": "2026-11-03T04:22:19.921Z",
+      "updatedAt": "2026-11-03T04:22:19.952Z"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/nodes",
+    "status": 200,
+    "body": [
+      {
+        "nodeId": "review-backend-node",
+        "firmwareVersion": "review-0.2.0",
+        "ip": "192.168.0.16",
+        "logicalSegment": "REVIEW-SEGMENT",
+        "status": "ACTIVE",
+        "lastActivityAt": "2026-11-03T04:22:19.951Z",
+        "errorReason": null,
+        "registeredAt": "2026-11-03T04:22:19.905Z",
+        "createdAt": "2026-11-03T04:22:19.921Z",
+        "updatedAt": "2026-11-03T04:22:19.952Z"
+      }
+    ]
+  }
+]

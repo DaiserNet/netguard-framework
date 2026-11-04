@@ -1,0 +1,54 @@
+menu "NetGuard Configuration"
+    config NG_WIFI_SSID
+        string "SSID laboratorio 2.4 GHz"
+        default ""
+    config NG_WIFI_PASSWORD
+        string "Password Wi-Fi (secreto local)"
+        default ""
+    config NG_NODE_ID
+        string "ID inicial persistente (vacio = esp32-MAC)"
+        default ""
+    config NG_SEGMENT_ID
+        string "Segmento logico"
+        default "laboratorio-b"
+    config NG_REGISTER_URL
+        string "URL HTTP completa de registro (vacio deshabilita)"
+        default "http://192.168.50.10:3000/api/v1/nodes/register"
+    config NG_MQTT_URI
+        string "Broker mqtts:// (vacio deshabilita MQTT)"
+        default ""
+    config NG_MQTT_USERNAME
+        string "Usuario MQTT propio"
+        default ""
+    config NG_MQTT_PASSWORD
+        string "Password MQTT propia (secreto local)"
+        default ""
+    config NG_LAB_TOPICS
+        bool "Perfil topics Lite v1 (solo transporte, NO contrato Backend)"
+        default n
+    config NG_HEARTBEAT_INTERVAL_MS
+        int "Intervalo maximo del heartbeat en ms"
+        range 1000 5000
+        default 4000
+        help
+            Menor que el umbral de inactividad del servidor (15 s por defecto).
+            Los cambios de estado notifican a la tarea sin esperar este intervalo.
+    config NG_ALLOWED_TARGET
+        string "Unica IPv4 RFC1918 autorizada (vacio deniega auditorias)"
+        default ""
+    config NG_ALLOWED_PORTS
+        string "Puertos autorizados CSV, maximo 8"
+        default ""
+    config NG_NTP_SERVER
+        string "Servidor NTP local real (vacio = sin SNTP)"
+        default ""
+    config NG_INITIAL_UNIX_TIME
+        string "Hora UTC UNIX inicial para laboratorio offline (0 deshabilita)"
+        default "0"
+    config NG_TCP_SELF_TEST
+        bool "Prueba TCP directa unica antes de iniciar MQTT, usando allowlist"
+        default n
+    config NG_RUN_UNITY
+        bool "Ejecutar Unity de logica pura al arrancar"
+        default n
+endmenu

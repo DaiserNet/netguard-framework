@@ -1,0 +1,11 @@
+Revision local: 2026-11-02 America/Mexico_City
+Firmware: ESP-IDF 6.1.0, esp32, agent_version 0.2.0
+Build: exit 0; 936864 bytes; sha256 282f3fa3418f47f399e87d6881ff9120e5df2c90298fa1a5d8c181c6969c1b0a
+Lite compatibility tests: 4/4 passed
+Physical payload schema validation: 17/17 passed (1 REGISTER, 16 heartbeat)
+Backend: Node 22.16.0; Prisma 7.10.1; build exit 0; Jest 8 suites / 61 tests passed
+Backend runtime launch: node dist/src/main.js (package script points to missing dist/main.js)
+Backend npm ci: EUSAGE missing webpack@5.112.2; fallback npm install only in temporary copy
+Backend mTLS checks: valid client accepted; wrong password rejected; missing client certificate rejected; host port 1883 refused
+Physical packet capture: unavailable, tcpdump denied CAP_NET_RAW
+No flashing or configuration changes to ESP32.

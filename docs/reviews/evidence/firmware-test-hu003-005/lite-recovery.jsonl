@@ -1,0 +1,3 @@
+{"label": "before_broker_stop", "at": 1793679698.3460946, "node": {"node_id": "NG-MICRO-DEV", "capabilities": [], "online": true, "last_seen": "2026-11-03T04:21:34.575410Z", "lab_mode": "SIMULATED"}, "matchingEntries": 1}
+{"label": "after_25_seconds_without_broker", "at": 1793679727.2588336, "node": {"node_id": "NG-MICRO-DEV", "capabilities": [], "online": false, "last_seen": "2026-11-03T04:21:34.575410Z", "lab_mode": "SIMULATED"}, "matchingEntries": 1}
+{"label": "physical_node_recovered", "at": 1793679748.5765119, "node": {"node_id": "NG-MICRO-DEV", "capabilities": [], "online": true, "last_seen": "2026-11-03T04:22:27.420954Z", "lab_mode": "SIMULATED"}, "matchingEntries": 1}
