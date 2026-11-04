@@ -74,6 +74,8 @@ export class AuthService {
 
     return {
       access_token,
+      accessToken: access_token,
+      tokenType: 'Bearer',
       expiresIn,
       user,
     };

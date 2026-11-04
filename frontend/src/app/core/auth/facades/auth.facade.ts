@@ -48,9 +48,10 @@ export class AuthFacade {
       tap((response) => {
         this.isDemo.set(false);
         sessionStorage.removeItem('netguard_demo');
-        this.tokenState.set(response.accessToken);
+        const resolvedToken = response.accessToken ?? response.access_token ?? '';
+        this.tokenState.set(resolvedToken);
         this.currentUserState.set(response.user);
-        this.saveToStorage(response.accessToken, response.user);
+        this.saveToStorage(resolvedToken, response.user);
       }),
       catchError((err) => {
         const errorMsg =

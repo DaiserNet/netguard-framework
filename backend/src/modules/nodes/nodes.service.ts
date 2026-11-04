@@ -57,6 +57,13 @@ export class NodesService implements OnModuleInit {
       },
     });
     this.eventsGateway?.emitNodeStatus({ nodeId: nodeResult.nodeId, status: nodeResult.status, ip: nodeResult.ip });
+    this.eventsGateway?.emitNodeStatusChanged({
+      eventType: 'node.status.changed',
+      version: 1,
+      occurredAt: now.toISOString(),
+      nodeId: nodeResult.nodeId,
+      payload: { status: nodeResult.status },
+    });
     return nodeResult;
   }
 
@@ -122,6 +129,13 @@ export class NodesService implements OnModuleInit {
     });
     this.logger.log(`💓 Heartbeat recibido de sonda '${nodeId}' -> Estado: ${targetStatus}`);
     this.eventsGateway?.emitNodeStatus({ nodeId, status: targetStatus });
+    this.eventsGateway?.emitNodeStatusChanged({
+      eventType: 'node.status.changed',
+      version: 1,
+      occurredAt: new Date().toISOString(),
+      nodeId,
+      payload: { status: targetStatus },
+    });
   }
 
   @Cron(CronExpression.EVERY_5_SECONDS)

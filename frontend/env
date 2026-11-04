@@ -1,0 +1,50 @@
+# ------------------------------------------------------------------------------
+# NetGuard-ESP: Variables de Entorno del Backend
+# ------------------------------------------------------------------------------
+
+# Entorno de ejecución y red HTTP
+NODE_ENV=development
+HOST=127.0.0.1
+PORT=3000
+CORS_ORIGINS=http://localhost:4200
+
+# Parámetros del Entorno Aislado del Laboratorio (Air-Gapped)
+LAB_BIND_ADDRESS=127.0.0.1
+
+# Conexión Relacional a PostgreSQL
+POSTGRES_USER=netguard
+POSTGRES_PASSWORD=netguard_dev_secret
+POSTGRES_DB=netguard
+POSTGRES_PORT=5433
+DATABASE_URL=postgresql://netguard:netguard_dev_secret@127.0.0.1:5433/netguard?schema=public
+DATABASE_TIMEOUT_MS=5000
+
+# Monitoreo de Heartbeats y Disponibilidad de Nodos (HU-005 / NE-21)
+# Si una sonda ESP32 pasa más de 15 segundos sin reportar, se marca INACTIVE
+NODE_HEARTBEAT_TIMEOUT_MS=15000
+NODE_HEARTBEAT_CHECK_INTERVAL_MS=5000
+
+# Broker EMQX (MQTT sobre TLS - HU-004 / NE-16 / NE-42)
+EMQX_NODE_COOKIE=emqx_dev_cookie_secret
+MQTT_PORT=8883
+MQTT_ENABLED=true
+MQTT_URL=mqtts://localhost:8883
+MQTT_CLIENT_ID=netguard-api-local
+MQTT_CA_PATH=certs/ca.crt
+MQTT_CERT_PATH=certs/api.crt
+MQTT_KEY_PATH=certs/api.key
+MQTT_USERNAME=netguard-api
+MQTT_PASSWORD=netguard_api_secret_dev
+
+# Control de Acceso y Autenticación JWT
+JWT_SECRET=super_secret_jwt_key_netguard_tesina_2026_dev
+JWT_EXPIRES_IN=8h
+
+# Operador Administrador Inicial del Sistema
+OPERATOR_USERNAME=admin
+OPERATOR_PASSWORD=AdminNetGuard2026!
+# Credenciales MQTT locales autogeneradas
+MQTT_TEST_NODE_ID=esp32-test-001
+MQTT_TEST_PASSWORD=b2482cc902e6eb29718692b9daced2a6d3f88f94f106f9ab737e88d89e3df8a1
+MQTT_TEST_CERT_PATH=certs/test-node.crt
+MQTT_TEST_KEY_PATH=certs/test-node.key

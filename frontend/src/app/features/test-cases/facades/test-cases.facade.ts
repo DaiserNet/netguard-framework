@@ -4,6 +4,8 @@ import { catchError, Observable, Subscription, tap, throwError } from 'rxjs';
 import { TestCasesApiService } from '../data-access/test-cases-api.service';
 import { CreateTestCaseRequest, TestCase } from '../models/test-case.model';
 
+const TEST_CASES_STORAGE_KEY = 'netguard_test_cases_catalog_v1';
+
 @Injectable({
   providedIn: 'root',
 })
@@ -47,7 +49,18 @@ export class TestCasesFacade implements OnDestroy {
     this.subscriptions.add(
       this.testCasesApi.getTestCases(auditId).subscribe({
         next: (cases) => {
-          this.testCasesState.set(cases);
+          if (cases.length > 0) {
+            this.testCasesState.set(cases);
+            this.persistTestCases(cases);
+          } else if (!auditId) {
+            // Preserve persisted/in-memory catalog when GET /test-cases without auditId returns []
+            const persisted = this.readPersistedTestCases();
+            const current = this.testCasesState();
+            const merged = current.length > 0 ? current : persisted;
+            this.testCasesState.set(merged);
+          } else {
+            this.testCasesState.set([]);
+          }
           this.isLoadingState.set(false);
         },
         error: (err) => {
@@ -66,7 +79,11 @@ export class TestCasesFacade implements OnDestroy {
 
     return this.testCasesApi.createTestCase(request).pipe(
       tap((created) => {
-        this.testCasesState.update((current) => [created, ...current]);
+        this.testCasesState.update((current) => {
+          const next = [created, ...current.filter((item) => item.id !== created.id)];
+          this.persistTestCases(next);
+          return next;
+        });
         this.isSubmittingState.set(false);
         this.successMessageState.set(`Caso de prueba definido exitosamente (ID: ${created.id})`);
       }),
@@ -82,6 +99,28 @@ export class TestCasesFacade implements OnDestroy {
   clearMessages(): void {
     this.errorState.set(null);
     this.successMessageState.set(null);
+  }
+
+  private persistTestCases(cases: TestCase[]): void {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(TEST_CASES_STORAGE_KEY, JSON.stringify(cases));
+      }
+    } catch {
+      // Ignore storage quota or SSR errors
+    }
+  }
+
+  private readPersistedTestCases(): TestCase[] {
+    try {
+      if (typeof localStorage === 'undefined') return [];
+      const raw = localStorage.getItem(TEST_CASES_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as TestCase[]) : [];
+    } catch {
+      return [];
+    }
   }
 
   private extractErrorMessage(err: unknown, fallback: string): string {

@@ -310,6 +310,29 @@ export class TestCasesService {
     };
 
     this.eventsGateway?.emitExecutionDispatched(responseDto);
+    this.eventsGateway?.emitNodeStatusChanged({
+      eventType: 'node.status.changed',
+      version: 1,
+      occurredAt: responseDto.sentAt,
+      nodeId,
+      payload: { status: NodeStatus.EXECUTING },
+    });
+    this.eventsGateway?.emitExecutionStatusChanged({
+      eventType: 'execution.status.changed',
+      version: 1,
+      occurredAt: responseDto.sentAt,
+      auditId: testCase.auditId,
+      executionId,
+      testCaseId: testCase.id,
+      nodeId,
+      payload: {
+        sourceNodeId: testCase.sourceNodeId,
+        targetId: testCase.targetId,
+        expectedResult: testCase.expectedResult,
+        observedResult: null,
+        status: ExecutionStatus.SENT,
+      },
+    });
     return responseDto;
   }
 

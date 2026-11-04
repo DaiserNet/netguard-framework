@@ -1,4 +1,5 @@
-import { ExpectedResult } from '../../test-cases/models/test-case.model';
+import { EvaluationResult } from '../../realtime/models/realtime-event.model';
+import { ExpectedResult, TestCase } from '../../test-cases/models/test-case.model';
 
 export type ExecutionStatus =
   | 'PENDING'
@@ -48,4 +49,23 @@ export interface ExecutionTimelineStep {
   readonly isCurrent: boolean;
   readonly isCompleted: boolean;
   readonly isFailed: boolean;
+}
+
+export interface DashboardTestCaseExecutionRecord {
+  readonly testCaseId: string;
+  readonly executionId: string | null;
+  readonly nodeId: string;
+  readonly status: ExecutionStatus;
+  readonly expectedResult: ExpectedResult | null;
+  readonly observedResult: ExpectedResult | null;
+  readonly evaluation: EvaluationResult | null;
+  readonly updatedAt: string;
+}
+
+export interface DashboardTestCaseItem extends TestCase {
+  readonly executionId: string | null;
+  readonly executionStatus: ExecutionStatus | 'IDLE';
+  readonly observedResult: ExpectedResult | null;
+  readonly evaluation: EvaluationResult | null;
+  readonly lastUpdatedAt: string | null;
 }

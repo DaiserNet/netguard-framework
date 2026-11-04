@@ -215,6 +215,106 @@ export class EvidenceService implements OnModuleInit {
       telemetryId,
     });
 
+    const finalStatus = evaluation.verdict === 'ERROR' ? ExecutionStatus.ERROR : ExecutionStatus.COMPLETED;
+    const occurredAt = now.toISOString();
+
+    this.eventsGateway?.emitExecutionStatusChanged({
+      eventType: 'execution.status.changed',
+      version: 1,
+      occurredAt,
+      auditId: execution.testCase.auditId,
+      executionId: execution.executionId,
+      testCaseId: execution.testCase.id,
+      nodeId: dto.nodeId,
+      payload: {
+        sourceNodeId: execution.testCase.sourceNodeId,
+        targetId: execution.testCase.targetId,
+        expectedResult: execution.testCase.expectedResult,
+        observedResult: null,
+        status: ExecutionStatus.RECEIVED,
+      },
+    });
+
+    this.eventsGateway?.emitExecutionStatusChanged({
+      eventType: 'execution.status.changed',
+      version: 1,
+      occurredAt,
+      auditId: execution.testCase.auditId,
+      executionId: execution.executionId,
+      testCaseId: execution.testCase.id,
+      nodeId: dto.nodeId,
+      payload: {
+        sourceNodeId: execution.testCase.sourceNodeId,
+        targetId: execution.testCase.targetId,
+        expectedResult: execution.testCase.expectedResult,
+        observedResult: null,
+        status: ExecutionStatus.RUNNING,
+      },
+    });
+
+    this.eventsGateway?.emitEvidenceStored({
+      eventType: 'evidence.stored',
+      version: 1,
+      occurredAt,
+      auditId: execution.testCase.auditId,
+      executionId: execution.executionId,
+      testCaseId: execution.testCase.id,
+      nodeId: dto.nodeId,
+      payload: {
+        telemetryId,
+        sourceNodeId: execution.testCase.sourceNodeId,
+        targetId: execution.testCase.targetId,
+        expectedResult: execution.testCase.expectedResult,
+        observedResult: observed,
+        durationMs,
+        status: finalStatus,
+      },
+    });
+
+    this.eventsGateway?.emitExecutionStatusChanged({
+      eventType: 'execution.status.changed',
+      version: 1,
+      occurredAt,
+      auditId: execution.testCase.auditId,
+      executionId: execution.executionId,
+      testCaseId: execution.testCase.id,
+      nodeId: dto.nodeId,
+      payload: {
+        sourceNodeId: execution.testCase.sourceNodeId,
+        targetId: execution.testCase.targetId,
+        expectedResult: execution.testCase.expectedResult,
+        observedResult: observed,
+        status: finalStatus,
+      },
+    });
+
+    this.eventsGateway?.emitAuditEvaluated({
+      eventType: 'audit.evaluated',
+      version: 1,
+      occurredAt,
+      auditId: execution.testCase.auditId,
+      executionId: execution.executionId,
+      testCaseId: execution.testCase.id,
+      nodeId: dto.nodeId,
+      payload: {
+        sourceNodeId: execution.testCase.sourceNodeId,
+        targetId: execution.testCase.targetId,
+        expectedResult: execution.testCase.expectedResult,
+        observedResult: observed,
+        status: finalStatus,
+        evaluation: evaluation.verdict,
+      },
+    });
+
+    this.eventsGateway?.emitNodeStatusChanged({
+      eventType: 'node.status.changed',
+      version: 1,
+      occurredAt,
+      nodeId: dto.nodeId,
+      payload: { status: NodeStatus.ACTIVE },
+      telemetryId,
+    });
+
     return txResult;
   }
 

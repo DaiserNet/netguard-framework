@@ -78,6 +78,38 @@ export class AuditEventsGateway
     this.broadcast('telemetry:received', data);
   }
 
+  emitExecutionStatusChanged(data: unknown): void {
+    this.broadcast('execution.status.changed', data);
+  }
+
+  emitEvidenceStored(data: unknown): void {
+    this.broadcast('evidence.stored', data);
+  }
+
+  emitAuditEvaluated(data: unknown): void {
+    this.broadcast('audit.evaluated', data);
+  }
+
+  emitNodeStatusChanged(data: unknown): void {
+    this.broadcast('node.status.changed', data);
+  }
+
+  @SubscribeMessage('realtime.subscribe')
+  handleSubscribe(): { event: string; timestamp: string } {
+    return {
+      event: 'realtime.subscribed',
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  @SubscribeMessage('realtime.unsubscribe')
+  handleUnsubscribe(): { event: string; timestamp: string } {
+    return {
+      event: 'realtime.unsubscribed',
+      timestamp: new Date().toISOString(),
+    };
+  }
+
   @SubscribeMessage('ping')
   handlePing(): { event: string; timestamp: string } {
     return {

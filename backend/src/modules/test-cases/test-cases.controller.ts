@@ -24,6 +24,7 @@ import {
   TopologyReferenceNotFoundError,
 } from '../topology/domain/topology.errors';
 
+@UseGuards(JwtAuthGuard)
 @Controller('test-cases')
 export class TestCasesController {
   constructor(private readonly testCasesService: TestCasesService) {}
