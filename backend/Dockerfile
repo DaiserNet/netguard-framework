@@ -1,4 +1,5 @@
-ARG NODE_IMAGE=node:24-bookworm-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c
+ARG NODE_IMAGE=node:24-trixie-slim@sha256:54f84b4cf8432b21aaffd5d3ce8d41e12cea0d10d33c09d2f3c9879d49d6b446
+ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs24-debian13:nonroot@sha256:b8cec4b2f2126ff7bd034ec9ac207ffb3272667dfdc48376e3b035d3270549ba
 
 FROM ${NODE_IMAGE} AS base
 
@@ -30,21 +31,25 @@ FROM build AS production-dependencies
 # El cliente ya está generado y compilado.
 RUN npm prune --omit=dev --omit=optional --ignore-scripts
 
-FROM base AS runtime
+FROM ${RUNTIME_IMAGE} AS runtime
+
+WORKDIR /app
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
-    PORT=3000
+    PORT=3000 \
+    PATH="/nodejs/bin:${PATH}"
 
 COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/package.json ./package.json
 
-USER node
+USER 65532:65532
 
-# Comprueba que el usuario final puede cargar el cliente y su adaptador.
-RUN node -e "require('reflect-metadata'); require('./dist/generated/prisma/client.js'); require('@prisma/adapter-pg');"
+# Verificar el usuario final y la carga del cliente Prisma.
+RUN ["/nodejs/bin/node", "-e", "if (process.getuid() === 0) throw new Error('Root user'); require('reflect-metadata'); require('./dist/generated/prisma/client.js'); require('@prisma/adapter-pg'); console.log('Runtime OK', process.version, process.getuid());"]
 
 EXPOSE 3000
 
-CMD ["node", "dist/main.js"]
+ENTRYPOINT ["/nodejs/bin/node"]
+CMD ["dist/main.js"]

@@ -210,6 +210,8 @@ jobs:
 
     env:
       NETGUARD_SMOKE_REPORT_DIR: ${{ github.workspace }}/reports/containers/${{ github.run_id }}-${{ github.run_attempt }}
+      NETGUARD_TRIVY_REPORT_DIR: ${{ github.workspace }}/reports/trivy/${{ github.run_id }}-${{ github.run_attempt }}
+      NETGUARD_TRIVY_IMAGE: aquasec/trivy:0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c
 
     defaults:
       run:
@@ -266,6 +268,96 @@ jobs:
         run: |
           docker build --platform linux/amd64 --progress=plain \
             --tag netguard-frontend:container-check ./frontend
+
+      - name: Analizar imágenes con Trivy
+        id: trivy_images
+        timeout-minutes: 35
+        run: |
+          set -Eeuo pipefail
+          report_dir="$NETGUARD_TRIVY_REPORT_DIR"
+          mkdir -p -- "$report_dir"
+          results="$report_dir/results.csv"
+          printf 'component,image_id,scanner_exit,report_exit,result\n' > "$results"
+
+          docker pull --platform linux/amd64 "$NETGUARD_TRIVY_IMAGE" \
+            2>&1 | tee "$report_dir/scanner-pull.log"
+
+          docker run --rm --pull never --platform linux/amd64 \
+            --network none "$NETGUARD_TRIVY_IMAGE" --version \
+            2>&1 | tee "$report_dir/scanner-version.log"
+
+          overall=0
+          for component in backend frontend; do
+            image="netguard-${component}:container-check"
+            image_id="$(docker image inspect "$image" --format '{{.Id}}')"
+            report="$report_dir/${component}.json"
+
+            if docker run --rm --pull never --platform linux/amd64 \
+              --workdir /tmp \
+              --mount "type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock,readonly" \
+              --mount "type=bind,source=$report_dir,target=/reports" \
+              --mount "type=volume,source=netguard-trivy-cache,target=/cache" \
+              "$NETGUARD_TRIVY_IMAGE" image \
+              --cache-dir /cache \
+              --image-src docker \
+              --scanners vuln,secret \
+              --severity HIGH,CRITICAL \
+              --ignorefile /dev/null \
+              --exit-code 1 \
+              --timeout 15m \
+              --format json \
+              --output "/reports/${component}.json" \
+              "$image_id" 2>&1 | tee "$report_dir/${component}.log"
+            then
+              scanner_exit=0
+            else
+              scanner_exit=$?
+            fi
+
+            if node -e '
+              try {
+                const r = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+                if (r.ArtifactType !== "container_image" ||
+                    r.Metadata?.ImageID !== process.argv[2] ||
+                    !Array.isArray(r.Results) || r.Results.length === 0) {
+                  throw new Error();
+                }
+              } catch {
+                console.error("Informe Trivy ausente, inválido o de otra imagen.");
+                process.exit(1);
+              }
+            ' "$report" "$image_id"
+            then
+              report_exit=0
+            else
+              report_exit=$?
+            fi
+
+            result=PASS
+            if [ "$scanner_exit" -ne 0 ] || [ "$report_exit" -ne 0 ]; then
+              result=FAIL
+              overall=1
+              printf '::error::Trivy falló para %s; scanner=%s informe=%s\n' \
+                "$component" "$scanner_exit" "$report_exit"
+            fi
+
+            printf '%s,%s,%s,%s,%s\n' \
+              "$component" "$image_id" "$scanner_exit" "$report_exit" "$result" \
+              >> "$results"
+          done
+
+          cat "$results"
+          exit "$overall"
+
+      - name: Guardar informes de Trivy
+        if: always() && steps.trivy_images.outcome != 'skipped' && steps.trivy_images.outcome != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        timeout-minutes: 3
+        with:
+          name: trivy-images-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.NETGUARD_TRIVY_REPORT_DIR }}
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Preparar ruta temporal del smoke
         run: |

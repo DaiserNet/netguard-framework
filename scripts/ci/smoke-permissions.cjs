@@ -92,9 +92,14 @@ try {
     ]);
     assert(/^sha256:[a-f0-9]{64}$/.test(imageId), 'ID de imagen inválido');
 
-    const uid = run('docker', [
-      ...containerArgs, '--entrypoint', 'id', imageId, '-u',
-    ]);
+    const uidArgs = name === 'backend'
+      ? [
+        '--entrypoint', 'node', imageId, '-e',
+        'process.stdout.write(String(process.geteuid()));',
+      ]
+      : ['--entrypoint', 'id', imageId, '-u'];
+    const uid = run('docker', [...containerArgs, ...uidArgs]);
+
     assert(/^[0-9]+$/.test(uid) && Number(uid) > 0, `${name}: UID inválido`);
 
     for (const relative of privateFiles) {
@@ -143,17 +148,41 @@ try {
       );
     }
 
-    run('docker', [
-      ...containerArgs,
-      ...mountArgs,
-      '--entrypoint', '/bin/sh',
-      imageId,
-      '-ec',
-      'test "$(id -u)" -ne 0; ' +
-        'for file in "$@"; do test -s "$file"; cat "$file" > /dev/null; done',
-      'smoke-read-check',
-      ...mounts.map((mount) => mount.target),
-    ]);
+    if (name === 'backend') {
+      const readCheck = [
+        "const assert = require('node:assert/strict');",
+        "const fs = require('node:fs');",
+        'assert(process.geteuid() > 0);',
+        'const files = process.argv.slice(1);',
+        'assert(files.length > 0);',
+        'for (const file of files) {',
+        '  assert(fs.statSync(file).isFile());',
+        '  assert(fs.readFileSync(file).length > 0);',
+        '}',
+      ].join('\n');
+
+      run('docker', [
+        ...containerArgs,
+        ...mountArgs,
+        '--entrypoint', 'node',
+        imageId,
+        '-e', readCheck,
+        '--',
+        ...mounts.map((mount) => mount.target),
+      ]);
+    } else {
+      run('docker', [
+        ...containerArgs,
+        ...mountArgs,
+        '--entrypoint', '/bin/sh',
+        imageId,
+        '-ec',
+        'test "$(id -u)" -ne 0; ' +
+          'for file in "$@"; do test -s "$file"; cat "$file" > /dev/null; done',
+        'smoke-read-check',
+        ...mounts.map((mount) => mount.target),
+      ]);
+    }
 
     console.log(`PASS: permisos y lectura de ${name}, UID ${uid}`);
   }
