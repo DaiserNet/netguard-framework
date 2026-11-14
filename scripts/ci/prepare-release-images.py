@@ -222,12 +222,26 @@ def verify_oci_archive(archive, expected_id, expected_user):
               index.get("mediaType") == OCI_INDEX,
               "Índice OCI inválido.")
         roots = index.get("manifests")
-        check(isinstance(roots, list) and len(roots) == 1,
-              "El TAR debe contener una única raíz OCI.")
-        root = roots[0]
-        check(isinstance(root, dict) and root.get("digest") == expected_id and
-              root.get("mediaType") == OCI_INDEX,
-              "La raíz OCI no corresponde al ID aprobado.")
+        check(isinstance(roots, list) and roots and
+              all(isinstance(item, dict) for item in roots),
+              "Descriptores raíz OCI inválidos.")
+
+        digests = [item.get("digest") for item in roots]
+        check(all(matches(r"sha256:[a-f0-9]{64}", digest)
+                  for digest in digests) and
+              len(set(digests)) == len(digests),
+              "Digests raíz OCI inválidos o duplicados.")
+
+        approved = [
+            item for item in roots
+            if item.get("digest") == expected_id
+        ]
+        check(len(approved) == 1 and
+              approved[0].get("mediaType") == OCI_INDEX,
+              "Se requiere un único índice OCI con el ID aprobado.")
+        root = approved[0]
+        extra_roots = [item for item in roots if item is not root]
+
         check(index.get("annotations") in (None, {}) and
               root.get("annotations") in (None, {}),
               "El TAR contiene referencias de imagen inesperadas.")
@@ -278,6 +292,76 @@ def verify_oci_archive(archive, expected_id, expected_user):
                     runtime[0].get("digest"),
                     "El índice contiene una plataforma adicional no aprobada.",
                 )
+
+        attestation_type = (
+            "application/vnd.docker.attestation.manifest.v1+json"
+        )
+        expected_subject = {
+            "mediaType": OCI_MANIFEST,
+            "digest": runtime[0]["digest"],
+            "size": runtime[0]["size"],
+        }
+
+        for descriptor in extra_roots:
+            check(
+                set(descriptor) == {
+                    "mediaType", "digest", "size",
+                    "annotations", "artifactType",
+                } and
+                descriptor.get("mediaType") == OCI_MANIFEST and
+                descriptor.get("artifactType") == attestation_type and
+                descriptor.get("annotations") == {
+                    "io.containerd.manifest.subject":
+                        runtime[0]["digest"],
+                },
+                "Descriptor adicional de attestation no permitido.",
+            )
+
+            document = read_json(blob_name(descriptor))
+            check(
+                isinstance(document, dict) and
+                set(document) == {
+                    "schemaVersion", "mediaType", "artifactType",
+                    "config", "layers", "subject",
+                } and
+                type(document.get("schemaVersion")) is int and
+                document["schemaVersion"] == 2 and
+                document.get("mediaType") == OCI_MANIFEST and
+                document.get("artifactType") == attestation_type and
+                document.get("subject") == expected_subject,
+                "Attestation adicional ajena a la imagen aprobada.",
+            )
+
+            attestation_config = document.get("config")
+            check(
+                isinstance(attestation_config, dict) and
+                set(attestation_config) <= {
+                    "mediaType", "digest", "size", "data",
+                } and
+                attestation_config.get("mediaType") ==
+                    "application/vnd.oci.empty.v1+json" and
+                attestation_config.get("data") in (None, "e30="),
+                "Configuración de attestation adicional inválida.",
+            )
+            check(
+                read_json(blob_name(attestation_config)) == {},
+                "La configuración de attestation debe estar vacía.",
+            )
+
+            layers = document.get("layers")
+            check(isinstance(layers, list) and layers,
+                  "La attestation adicional debe contener evidencias.")
+            for layer in layers:
+                check(
+                    isinstance(layer, dict) and
+                    set(layer) <= {
+                        "mediaType", "digest", "size", "annotations",
+                    } and
+                    layer.get("mediaType") ==
+                        "application/vnd.in-toto+json",
+                    "Capa de attestation adicional no permitida.",
+                )
+                blob_name(layer)
 
         config_name = blob_name(runtime_document["config"])
         config = read_json(config_name)
