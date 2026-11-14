@@ -45,6 +45,8 @@ jobs:
       artifact_id: ${{ steps.selection.outputs.artifact_id }}
       artifact_name: ${{ steps.selection.outputs.artifact_name }}
       artifact_digest: ${{ steps.selection.outputs.artifact_digest }}
+      backend_image_id: ${{ steps.images.outputs.backend_image_id }}
+      frontend_image_id: ${{ steps.images.outputs.frontend_image_id }}
 
     steps:
       - name: Descargar código
@@ -71,6 +73,15 @@ jobs:
           node --test \
             scripts/ci/release-policy.test.cjs \
             scripts/ci/select-release-ci.test.cjs \
+            scripts/ci/ghcr-publication-policy.test.cjs \
+            scripts/ci/ghcr-publication.test.cjs \
+            scripts/ci/ghcr-publish-session.test.cjs \
+            scripts/ci/publish-ghcr-release.test.cjs \
+            scripts/ci/publish-ghcr-release-runtime.test.cjs \
+            scripts/ci/ghcr-docker.test.cjs \
+            scripts/ci/ghcr-docker-runner.test.cjs \
+            scripts/ci/ghcr-credential-directory.test.cjs \
+            scripts/ci/ghcr-registry.test.cjs \
             scripts/ci/download-release-artifact.test.cjs
           python3 -B -m unittest discover \
             -s scripts/ci \
@@ -199,3 +210,143 @@ jobs:
           NETGUARD_RELEASE_CI_RUN_ID: ${{ steps.selection.outputs.ci_run_id }}
           NETGUARD_RELEASE_CI_RUN_ATTEMPT: ${{ steps.selection.outputs.ci_run_attempt }}
         run: python3 -B scripts/ci/prepare-release-images.py
+
+  publish:
+    name: Publicar imágenes verificadas en GHCR
+    needs: validate
+    if: >-
+      github.event_name == 'push' &&
+      github.ref_type == 'tag' &&
+      needs.validate.result == 'success' &&
+      needs.validate.outputs.mode == 'tag'
+    runs-on: [self-hosted, linux, x64, netguard-ci]
+    timeout-minutes: 60
+
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Descargar el commit validado
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+          persist-credentials: false
+
+      - name: Preparar Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Comprobar herramientas del runner
+        run: |
+          set -Eeuo pipefail
+          python3 --version
+          docker version
+          docker buildx version
+          test "$(docker info --format '{{.OSType}}')" = linux
+
+      - name: Descargar el artefacto aprobado
+        id: artifact
+        timeout-minutes: 12
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NETGUARD_RELEASE_ARTIFACT_ID: ${{ needs.validate.outputs.artifact_id }}
+          NETGUARD_RELEASE_ARTIFACT_DIGEST: ${{ needs.validate.outputs.artifact_digest }}
+        run: node scripts/ci/download-release-artifact.cjs
+
+      - name: Verificar y cargar las imágenes aprobadas
+        id: images
+        timeout-minutes: 15
+        env:
+          NETGUARD_RELEASE_ZIP: ${{ steps.artifact.outputs.zip }}
+          NETGUARD_RELEASE_ARTIFACT_DIGEST: ${{ needs.validate.outputs.artifact_digest }}
+          NETGUARD_RELEASE_SHA: ${{ needs.validate.outputs.sha }}
+          NETGUARD_RELEASE_CI_RUN_ID: ${{ needs.validate.outputs.ci_run_id }}
+          NETGUARD_RELEASE_CI_RUN_ATTEMPT: ${{ needs.validate.outputs.ci_run_attempt }}
+        run: python3 -B scripts/ci/prepare-release-images.py
+
+      - name: Comparar identidades entre jobs
+        env:
+          NETGUARD_EXPECTED_BACKEND: ${{ needs.validate.outputs.backend_image_id }}
+          NETGUARD_EXPECTED_FRONTEND: ${{ needs.validate.outputs.frontend_image_id }}
+          NETGUARD_ACTUAL_BACKEND: ${{ steps.images.outputs.backend_image_id }}
+          NETGUARD_ACTUAL_FRONTEND: ${{ steps.images.outputs.frontend_image_id }}
+        run: |
+          node <<'NODE'
+          'use strict';
+
+          const assert = require('node:assert/strict');
+
+          for (const component of ['BACKEND', 'FRONTEND']) {
+            const expected = process.env[`NETGUARD_EXPECTED_${component}`];
+            const actual = process.env[`NETGUARD_ACTUAL_${component}`];
+
+            assert.match(expected, /^sha256:[a-f0-9]{64}$/);
+            assert.equal(actual, expected, `Identidad diferente: ${component}`);
+            console.log(`${component}: identidad verificada ${actual}`);
+          }
+          NODE
+
+      - name: Publicar imágenes verificadas en GHCR
+        id: publication
+        timeout-minutes: 20
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NETGUARD_RELEASE_VALIDATION_RESULT: ${{ needs.validate.result }}
+          NETGUARD_RELEASE_MODE: ${{ needs.validate.outputs.mode }}
+          NETGUARD_RELEASE_TAG: ${{ needs.validate.outputs.version }}
+          NETGUARD_RELEASE_SHA: ${{ needs.validate.outputs.sha }}
+          NETGUARD_RELEASE_BACKEND_IMAGE_ID: ${{ steps.images.outputs.backend_image_id }}
+          NETGUARD_RELEASE_FRONTEND_IMAGE_ID: ${{ steps.images.outputs.frontend_image_id }}
+          NETGUARD_EXPECTED_BACKEND: ${{ needs.validate.outputs.backend_image_id }}
+          NETGUARD_EXPECTED_FRONTEND: ${{ needs.validate.outputs.frontend_image_id }}
+          NETGUARD_RELEASE_CI_RUN_ID: ${{ needs.validate.outputs.ci_run_id }}
+          NETGUARD_RELEASE_CI_RUN_ATTEMPT: ${{ needs.validate.outputs.ci_run_attempt }}
+          NETGUARD_RELEASE_ARTIFACT_ID: ${{ needs.validate.outputs.artifact_id }}
+          NETGUARD_RELEASE_ARTIFACT_NAME: ${{ needs.validate.outputs.artifact_name }}
+          NETGUARD_RELEASE_ARTIFACT_DIGEST: ${{ needs.validate.outputs.artifact_digest }}
+        run: node scripts/ci/publish-ghcr-release.cjs
+
+      - name: Limpiar credenciales temporales de Docker
+        if: always() && steps.publication.outputs.docker_config != ''
+        timeout-minutes: 3
+        env:
+          NETGUARD_DOCKER_CONFIG: ${{ steps.publication.outputs.docker_config }}
+        run: |
+          node <<'NODE'
+          'use strict';
+
+          const {
+            removeCredentialDirectory,
+          } = require('./scripts/ci/ghcr-credential-directory.cjs');
+
+          removeCredentialDirectory(
+            process.env.RUNNER_TEMP,
+            process.env.GITHUB_WORKSPACE,
+            process.env.NETGUARD_DOCKER_CONFIG,
+          );
+
+          console.log('Limpieza de credenciales finalizada.');
+          NODE
+
+      - name: Guardar evidencia de publicación
+        if: >-
+          always() &&
+          steps.publication.outputs.report != '' &&
+          steps.publication.outputs.progress != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        timeout-minutes: 3
+        with:
+          name: ghcr-publication-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ steps.publication.outputs.report }}
+            ${{ steps.publication.outputs.progress }}
+          if-no-files-found: error
+          retention-days: 14

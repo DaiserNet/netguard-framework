@@ -51,6 +51,15 @@ jobs:
           node --test \
             scripts/ci/release-policy.test.cjs \
             scripts/ci/select-release-ci.test.cjs \
+            scripts/ci/ghcr-publication-policy.test.cjs \
+            scripts/ci/ghcr-publication.test.cjs \
+            scripts/ci/ghcr-publish-session.test.cjs \
+            scripts/ci/publish-ghcr-release.test.cjs \
+            scripts/ci/publish-ghcr-release-runtime.test.cjs \
+            scripts/ci/ghcr-docker.test.cjs \
+            scripts/ci/ghcr-docker-runner.test.cjs \
+            scripts/ci/ghcr-credential-directory.test.cjs \
+            scripts/ci/ghcr-registry.test.cjs \
             scripts/ci/download-release-artifact.test.cjs
           python3 -B -m unittest discover \
             -s scripts/ci \
