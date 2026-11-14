@@ -1,0 +1,201 @@
+name: NetGuard Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versión candidata vX.Y.Z; la ejecución manual solo valida'
+        required: true
+        type: string
+      source_sha:
+        description: 'SHA completo del commit integrado que se desea validar'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: netguard-ghcr-release
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validar origen y CI del release
+    runs-on: [self-hosted, linux, x64, netguard-ci]
+    timeout-minutes: 20
+
+    permissions:
+      contents: read
+      actions: read
+
+    defaults:
+      run:
+        shell: bash
+
+    outputs:
+      mode: ${{ steps.context.outputs.mode }}
+      version: ${{ steps.selection.outputs.version }}
+      sha: ${{ steps.selection.outputs.sha }}
+      ci_run_id: ${{ steps.selection.outputs.ci_run_id }}
+      ci_run_attempt: ${{ steps.selection.outputs.ci_run_attempt }}
+      artifact_id: ${{ steps.selection.outputs.artifact_id }}
+      artifact_name: ${{ steps.selection.outputs.artifact_name }}
+      artifact_digest: ${{ steps.selection.outputs.artifact_digest }}
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Preparar Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Comprobar herramientas del runner
+        run: |
+          set -Eeuo pipefail
+          python3 --version
+          docker version
+          test "$(docker info --format '{{.OSType}}')" = linux
+
+      - name: Probar controles del release
+        run: |
+          set -Eeuo pipefail
+          node --test \
+            scripts/ci/release-policy.test.cjs \
+            scripts/ci/select-release-ci.test.cjs \
+            scripts/ci/download-release-artifact.test.cjs
+          python3 -B -m unittest discover \
+            -s scripts/ci \
+            -p '*_test.py' \
+            -v
+
+      - name: Resolver versión y commit
+        id: context
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node <<'NODE'
+          'use strict';
+
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const { execFileSync } = require('node:child_process');
+          const { validateVersion } = require('./scripts/ci/release-policy.cjs');
+
+          (async () => {
+            const event = JSON.parse(
+              fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'),
+            );
+            const repository = process.env.GITHUB_REPOSITORY;
+            assert.match(repository, /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/);
+
+            let mode;
+            let version;
+            let sha;
+
+            if (process.env.GITHUB_EVENT_NAME === 'push') {
+              mode = 'tag';
+              version = validateVersion(process.env.GITHUB_REF_NAME);
+
+              assert.equal(process.env.GITHUB_REF_TYPE, 'tag');
+              assert.equal(process.env.GITHUB_REF, `refs/tags/${version}`);
+              assert.equal(event.ref, process.env.GITHUB_REF);
+              assert.equal(event.repository?.full_name, repository);
+              assert.equal(event.created, true, 'El tag debe ser nuevo.');
+              assert.equal(event.deleted, false, 'El tag no puede estar eliminado.');
+
+              const project = repository.split('/').map(encodeURIComponent).join('/');
+              const reference = encodeURIComponent(`tags/${version}`);
+              const response = await fetch(
+                `https://api.github.com/repos/${project}/commits/${reference}`,
+                {
+                  method: 'GET',
+                  redirect: 'error',
+                  signal: AbortSignal.timeout(30000),
+                  headers: {
+                    Accept: 'application/vnd.github+json',
+                    Authorization: `Bearer ${process.env.GH_TOKEN}`,
+                    'X-GitHub-Api-Version': '2026-03-10',
+                    'User-Agent': 'netguard-release-validator',
+                  },
+                },
+              );
+              assert(response.ok, `No se pudo resolver el tag: HTTP ${response.status}`);
+
+              const commit = await response.json();
+              sha = commit.sha;
+              const checkoutSha = execFileSync('git', ['rev-parse', 'HEAD'], {
+                encoding: 'utf8',
+                timeout: 10000,
+              }).trim();
+              assert.equal(
+                sha,
+                checkoutSha,
+                'El tag actual no corresponde al commit descargado.',
+              );
+            } else {
+              assert.equal(process.env.GITHUB_EVENT_NAME, 'workflow_dispatch');
+              mode = 'validation';
+              version = validateVersion(event.inputs?.version);
+              sha = event.inputs?.source_sha;
+            }
+
+            assert.equal(typeof sha, 'string');
+            assert.equal(sha.length, 40);
+            assert.match(sha, /^[a-f0-9]{40}$/);
+
+            const outputFile = process.env.GITHUB_OUTPUT;
+            const stat = fs.lstatSync(outputFile);
+            assert(
+              stat.isFile() &&
+                !stat.isSymbolicLink() &&
+                stat.uid === process.getuid(),
+              'GITHUB_OUTPUT debe ser un archivo propio y verificable.',
+            );
+
+            fs.appendFileSync(
+              outputFile,
+              `mode=${mode}\nversion=${version}\nsha=${sha}\n`,
+            );
+            console.log(JSON.stringify({ mode, version, sha }, null, 2));
+          })().catch(error => {
+            console.error('Contexto de release inválido: ' + error.message);
+            process.exitCode = 1;
+          });
+          NODE
+
+      - name: Seleccionar y verificar CI del commit
+        id: selection
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NETGUARD_RELEASE_TAG: ${{ steps.context.outputs.version }}
+          NETGUARD_RELEASE_SHA: ${{ steps.context.outputs.sha }}
+        run: node scripts/ci/select-release-ci.cjs
+
+      - name: Descargar y verificar artefacto de imágenes
+        id: artifact
+        timeout-minutes: 12
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NETGUARD_RELEASE_ARTIFACT_ID: ${{ steps.selection.outputs.artifact_id }}
+          NETGUARD_RELEASE_ARTIFACT_DIGEST: ${{ steps.selection.outputs.artifact_digest }}
+        run: node scripts/ci/download-release-artifact.cjs
+
+      - name: Extraer, validar y cargar imágenes archivadas
+        id: images
+        timeout-minutes: 15
+        env:
+          NETGUARD_RELEASE_ZIP: ${{ steps.artifact.outputs.zip }}
+          NETGUARD_RELEASE_ARTIFACT_DIGEST: ${{ steps.selection.outputs.artifact_digest }}
+          NETGUARD_RELEASE_SHA: ${{ steps.selection.outputs.sha }}
+          NETGUARD_RELEASE_CI_RUN_ID: ${{ steps.selection.outputs.ci_run_id }}
+          NETGUARD_RELEASE_CI_RUN_ATTEMPT: ${{ steps.selection.outputs.ci_run_attempt }}
+        run: python3 -B scripts/ci/prepare-release-images.py

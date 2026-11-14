@@ -42,6 +42,21 @@ jobs:
           node --version
           npm --version
 
+      - name: Probar controles del release
+        working-directory: .
+        timeout-minutes: 5
+        run: |
+          set -Eeuo pipefail
+          python3 --version
+          node --test \
+            scripts/ci/release-policy.test.cjs \
+            scripts/ci/select-release-ci.test.cjs \
+            scripts/ci/download-release-artifact.test.cjs
+          python3 -B -m unittest discover \
+            -s scripts/ci \
+            -p '*_test.py' \
+            -v
+
       - name: Instalar dependencias
         run: npm ci
 

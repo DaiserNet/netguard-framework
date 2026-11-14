@@ -23,7 +23,9 @@ FROM ${NGINX_IMAGE} AS runtime
 USER root
 
 # Versión mínima corregida según los hallazgos de Trivy.
-RUN apk add --no-cache --upgrade 'libexpat>=2.10.0-r0'
+RUN apk add --no-cache --upgrade \
+    'libexpat>=2.10.0-r0' \
+    'libxslt>=1.1.43-r4'
 
 COPY --from=build /app/dist/NetGuard-ESP.Client/browser/ /usr/share/nginx/html/
 COPY nginx.conf /etc/nginx/nginx.conf
