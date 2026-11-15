@@ -73,6 +73,7 @@ jobs:
           node --test \
             scripts/ci/release-policy.test.cjs \
             scripts/ci/select-release-ci.test.cjs \
+            scripts/ci/resolve-release-tag.test.cjs \
             scripts/ci/ghcr-publication-policy.test.cjs \
             scripts/ci/ghcr-publication.test.cjs \
             scripts/ci/ghcr-publish-session.test.cjs \
@@ -100,6 +101,9 @@ jobs:
           const fs = require('node:fs');
           const { execFileSync } = require('node:child_process');
           const { validateVersion } = require('./scripts/ci/release-policy.cjs');
+                    const {
+                      resolveReleaseTag,
+          } = require('./scripts/ci/resolve-release-tag.cjs');
 
           (async () => {
             const event = JSON.parse(
@@ -123,26 +127,11 @@ jobs:
               assert.equal(event.created, true, 'El tag debe ser nuevo.');
               assert.equal(event.deleted, false, 'El tag no puede estar eliminado.');
 
-              const project = repository.split('/').map(encodeURIComponent).join('/');
-              const reference = encodeURIComponent(`tags/${version}`);
-              const response = await fetch(
-                `https://api.github.com/repos/${project}/commits/${reference}`,
-                {
-                  method: 'GET',
-                  redirect: 'error',
-                  signal: AbortSignal.timeout(30000),
-                  headers: {
-                    Accept: 'application/vnd.github+json',
-                    Authorization: `Bearer ${process.env.GH_TOKEN}`,
-                    'X-GitHub-Api-Version': '2026-03-10',
-                    'User-Agent': 'netguard-release-validator',
-                  },
-                },
-              );
-              assert(response.ok, `No se pudo resolver el tag: HTTP ${response.status}`);
-
-              const commit = await response.json();
-              sha = commit.sha;
+              sha = await resolveReleaseTag({
+                repository,
+                version,
+                token: process.env.GH_TOKEN,
+              });
               const checkoutSha = execFileSync('git', ['rev-parse', 'HEAD'], {
                 encoding: 'utf8',
                 timeout: 10000,
