@@ -1,0 +1,14 @@
+{
+  "executionId": "c2c8032c-dfd2-5665-cb6f-c620e6d678cc",
+  "nodeId": "edge-opi-users-01",
+  "targetId": "asset-srv-debian",
+  "timestamp": "2026-11-14T11:05:03.000Z",
+  "status": "SUCCESS",
+  "observedResult": "ALLOWED",
+  "durationMs": 120,
+  "metrics": {
+    "openPorts": [8080],
+    "closedPorts": [80, 8443],
+    "filteredPorts": [22, 443]
+  }
+}

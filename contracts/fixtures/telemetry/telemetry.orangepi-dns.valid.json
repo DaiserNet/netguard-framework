@@ -1,0 +1,18 @@
+{
+  "executionId": "d3d9043d-efe3-6776-dc7f-d731f7e789dd",
+  "nodeId": "edge-opi-users-01",
+  "targetId": "asset-dns-server",
+  "timestamp": "2026-11-14T11:10:02.000Z",
+  "status": "SUCCESS",
+  "observedResult": "ALLOWED",
+  "durationMs": 15,
+  "metrics": {
+    "rttMs": 15,
+    "dnsDetails": {
+      "queryDomain": "internal.service.netguard.local",
+      "resolvedIps": ["10.50.20.10"],
+      "responseCode": "NOERROR",
+      "authoritative": true
+    }
+  }
+}

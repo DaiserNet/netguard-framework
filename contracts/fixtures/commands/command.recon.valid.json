@@ -1,0 +1,17 @@
+{
+  "command": "RUN_AUDIT",
+  "executionId": "c2c8032c-dfd2-5665-cb6f-c620e6d678cc",
+  "testCaseId": "b0b9022b-cfc2-5555-bb6f-b529e5c567bb",
+  "auditId": "audit-segmentation-users-servers",
+  "nodeId": "edge-opi-users-01",
+  "vector": "LIMITED_RECON",
+  "targetId": "asset-srv-debian",
+  "targetIp": "10.50.20.10",
+  "protocol": "TCP",
+  "port": null,
+  "parameters": {
+    "timeoutMs": 5000,
+    "ports": [22, 80, 443, 8080, 8443]
+  },
+  "timestamp": "2026-11-14T11:05:00.000Z"
+}

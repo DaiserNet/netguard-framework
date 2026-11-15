@@ -1,0 +1,17 @@
+{
+  "command": "RUN_AUDIT",
+  "executionId": "e4ea054e-fff4-7887-ed8f-e842a8f890ee",
+  "testCaseId": "d2db044d-efe4-7777-dd8f-d74bf7e789dd",
+  "auditId": "audit-tls-compliance",
+  "nodeId": "edge-opi-users-01",
+  "vector": "TLS_CHECK",
+  "targetId": "asset-srv-debian",
+  "targetIp": "10.50.20.10",
+  "protocol": "TLS",
+  "port": 443,
+  "parameters": {
+    "timeoutMs": 4000,
+    "tlsHostname": "secure.netguard.local"
+  },
+  "timestamp": "2026-11-14T11:15:00.000Z"
+}

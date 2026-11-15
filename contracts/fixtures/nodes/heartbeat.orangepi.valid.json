@@ -1,0 +1,13 @@
+{
+  "nodeId": "edge-opi-users-01",
+  "firmwareVersion": "2.0.0-edge",
+  "status": "ACTIVE",
+  "timestamp": "2026-11-14T10:15:32.000Z",
+  "uptimeMs": 86400000,
+  "metrics": {
+    "cpuUsagePercent": 4.5,
+    "memoryUsedBytes": 134217728,
+    "memoryTotalBytes": 1073741824,
+    "temperatureCelsius": 42.1
+  }
+}

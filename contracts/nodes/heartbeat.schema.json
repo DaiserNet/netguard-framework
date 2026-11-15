@@ -1,0 +1,75 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://netguard.local/contracts/nodes/heartbeat.schema.json",
+  "title": "NetGuardNodeHeartbeatContract",
+  "description": "Contrato formal para el canal de keep-alive y salud de sondas (netguard/nodes/{nodeId}/heartbeat)",
+  "type": "object",
+  "required": ["nodeId", "status"],
+  "properties": {
+    "nodeId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{3,50}$",
+      "description": "Identificador unico de la sonda que emite el heartbeat"
+    },
+    "firmwareVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50,
+      "description": "Version activa del software de la sonda"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["ACTIVE", "EXECUTING", "ERROR", "INACTIVE"],
+      "description": "Estado de operatividad y disponibilidad de la sonda"
+    },
+    "timestamp": {
+      "oneOf": [
+        { "type": "string", "format": "date-time" },
+        { "type": "integer", "minimum": 0 }
+      ],
+      "description": "Estampa temporal en ISO 8601 o milisegundos Unix"
+    },
+    "uptimeMs": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Tiempo continuo de ejecucion en milisegundos desde el ultimo arranque"
+    },
+    "errorReason": {
+      "type": ["string", "null"],
+      "maxLength": 255,
+      "description": "Descripcion del error detectado si status es ERROR"
+    },
+    "metrics": {
+      "type": "object",
+      "properties": {
+        "freeHeapBytes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Memoria dinamica libre en bytes (microcontrolador ESP32)"
+        },
+        "cpuUsagePercent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Porcentaje de uso de CPU (Orange Pi / Linux)"
+        },
+        "memoryUsedBytes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Memoria RAM en uso en bytes (Orange Pi / Linux)"
+        },
+        "memoryTotalBytes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Memoria RAM total en bytes (Orange Pi / Linux)"
+        },
+        "temperatureCelsius": {
+          "type": "number",
+          "description": "Temperatura del SoC en grados Celsius"
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}

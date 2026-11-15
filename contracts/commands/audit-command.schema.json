@@ -1,0 +1,165 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://netguard.local/contracts/commands/audit-command.schema.json",
+  "title": "NetGuardAuditCommandContract",
+  "description": "Contrato formal para el despacho de ordenes de auditoria del Backend a sondas (netguard/nodes/{nodeId}/command)",
+  "type": "object",
+  "required": [
+    "command",
+    "executionId",
+    "testCaseId",
+    "auditId",
+    "nodeId",
+    "vector",
+    "targetId",
+    "targetIp",
+    "protocol",
+    "parameters",
+    "timestamp"
+  ],
+  "properties": {
+    "command": {
+      "type": "string",
+      "enum": ["RUN_AUDIT"],
+      "description": "Accion u operacion a ejecutar por la sonda"
+    },
+    "executionId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identificador unico de la ejecucion de la prueba"
+    },
+    "testCaseId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identificador del caso de prueba asociado"
+    },
+    "auditId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Identificador de la campana de auditoria"
+    },
+    "nodeId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{3,50}$",
+      "description": "Identificador de la sonda destino"
+    },
+    "vector": {
+      "type": "string",
+      "enum": [
+        "CONNECTIVITY",
+        "RECONNAISSANCE",
+        "TLS_AUDIT",
+        "TCP_CONNECT",
+        "TCP_PORT_CHECK",
+        "LIMITED_RECON",
+        "DNS_CHECK",
+        "TLS_CHECK",
+        "PCAP"
+      ],
+      "description": "Vector tecnico de auditoria a ejecutar"
+    },
+    "targetId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Identificador del activo o servidor objetivo"
+    },
+    "targetIp": {
+      "type": "string",
+      "format": "ipv4",
+      "description": "Direccion IPv4 del objetivo"
+    },
+    "protocol": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20,
+      "description": "Protocolo de red evaluado (ej. TCP, UDP, DNS, TLS)"
+    },
+    "port": {
+      "type": ["integer", "null"],
+      "minimum": 1,
+      "maximum": 65535,
+      "description": "Puerto objetivo unico o null para operaciones multi-puerto / DNS"
+    },
+    "parameters": {
+      "type": "object",
+      "required": ["timeoutMs"],
+      "properties": {
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 60000,
+          "description": "Tiempo limite en milisegundos para la medicion"
+        },
+        "ports": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "description": "Lista de puertos a inspeccionar en pruebas de escaneo o port-check"
+        },
+        "dnsQuery": {
+          "type": "object",
+          "required": ["domain"],
+          "properties": {
+            "domain": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Nombre de dominio a resolver (ej. app.netguard.local)"
+            },
+            "recordType": {
+              "type": "string",
+              "enum": ["A", "AAAA", "CNAME", "TXT", "MX", "PTR"],
+              "default": "A",
+              "description": "Tipo de registro DNS solicitado"
+            }
+          },
+          "additionalProperties": false
+        },
+        "tlsHostname": {
+          "type": "string",
+          "description": "Nombre de host para la extension SNI en inspecciones TLS"
+        },
+        "pcapConfig": {
+          "type": "object",
+          "properties": {
+            "interface": {
+              "type": "string",
+              "default": "eth0",
+              "description": "Interfaz de red sobre la que capturar paquetes"
+            },
+            "filter": {
+              "type": "string",
+              "description": "Filtro BPF para la captura (ej. tcp and port 80)"
+            },
+            "packetCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 50,
+              "description": "Cantidad maxima de paquetes a capturar"
+            },
+            "snaplen": {
+              "type": "integer",
+              "minimum": 64,
+              "maximum": 65535,
+              "default": 1514,
+              "description": "Longitud de captura por paquete en bytes"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": true
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Estampa temporal ISO 8601 de generacion de la orden"
+    }
+  },
+  "additionalProperties": false
+}

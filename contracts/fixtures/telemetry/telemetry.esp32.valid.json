@@ -1,0 +1,14 @@
+{
+  "executionId": "b1b7021b-cfc1-4554-ba5f-b519d5c567bb",
+  "nodeId": "esp32-users-01",
+  "targetId": "asset-srv-debian",
+  "timestamp": "2026-11-14T11:00:02.000Z",
+  "status": "SUCCESS",
+  "observedResult": "ALLOWED",
+  "durationMs": 45,
+  "metrics": {
+    "rttMs": 45,
+    "openPorts": [8080],
+    "banner": "Apache/2.4.58 (Debian)"
+  }
+}

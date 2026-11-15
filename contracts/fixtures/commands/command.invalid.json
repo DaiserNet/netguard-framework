@@ -1,0 +1,15 @@
+{
+  "command": "INVALID_ACTION",
+  "executionId": "not-a-valid-uuid",
+  "testCaseId": "123",
+  "auditId": "",
+  "nodeId": "edge-opi-01",
+  "vector": "UNKNOWN_VECTOR",
+  "targetId": "asset-srv",
+  "targetIp": "not-an-ip",
+  "protocol": "TCP",
+  "parameters": {
+    "timeoutMs": -1
+  },
+  "timestamp": "invalid-date"
+}

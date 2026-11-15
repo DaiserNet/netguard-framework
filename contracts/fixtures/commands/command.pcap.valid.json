@@ -1,0 +1,22 @@
+{
+  "command": "RUN_AUDIT",
+  "executionId": "f5fb065f-0005-8998-fe9f-f953b9a901ff",
+  "testCaseId": "e3ec055e-fff5-8888-ee9f-e85cf8f890ee",
+  "auditId": "audit-pcap-evidence-run",
+  "nodeId": "edge-opi-users-01",
+  "vector": "PCAP",
+  "targetId": "asset-srv-debian",
+  "targetIp": "10.50.20.10",
+  "protocol": "TCP",
+  "port": 8080,
+  "parameters": {
+    "timeoutMs": 10000,
+    "pcapConfig": {
+      "interface": "eth0",
+      "filter": "tcp and port 8080",
+      "packetCount": 20,
+      "snaplen": 1514
+    }
+  },
+  "timestamp": "2026-11-14T11:20:00.000Z"
+}

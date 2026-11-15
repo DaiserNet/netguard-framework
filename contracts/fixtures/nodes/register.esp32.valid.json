@@ -1,0 +1,14 @@
+{
+  "nodeId": "esp32-users-01",
+  "nodeType": "ESP32",
+  "firmwareVersion": "1.2.0",
+  "ipAddress": "10.50.10.15",
+  "logicalSegment": "USERS",
+  "capabilities": [
+    "CONNECTIVITY",
+    "TCP_CONNECT",
+    "LIMITED_RECON"
+  ],
+  "architecture": "xtensa",
+  "registeredAt": "2026-11-14T10:00:00.000Z"
+}
