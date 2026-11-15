@@ -7,7 +7,7 @@ import {
   InvalidTopologyError,
   TopologyReferenceNotFoundError,
 } from '../../src/modules/topology/domain/topology.errors';
-import { NodeStatus, type Esp32Node, type NetworkSegment, type NetworkAsset } from '../../src/generated/prisma/client';
+import { NodeStatus, NodeType, type Esp32Node, type NetworkSegment, type NetworkAsset } from '../../src/generated/prisma/client';
 
 describe('TopologyService (NE-17 / HU-006, NE-31 / Filtro de Contención Air-Gapped)', () => {
   let service: TopologyService;
@@ -53,6 +53,9 @@ describe('TopologyService (NE-17 / HU-006, NE-31 / Filtro de Contención Air-Gap
 
   const sampleNode: Esp32Node = {
     nodeId: 'esp32-001',
+    nodeType: NodeType.ESP32,
+    capabilities: ['CONNECTIVITY', 'TCP_CONNECT', 'LIMITED_RECON'],
+    architecture: 'xtensa',
     firmwareVersion: '1.0.0',
     ip: '192.168.10.15',
     logicalSegment: 'seg-lab-01',

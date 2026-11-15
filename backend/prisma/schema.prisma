@@ -17,6 +17,11 @@ datasource db {
 // 1. GESTIÓN DE NODOS Y SONDAS FÍSICAS (ESP32 / Linux SBC)
 // ------------------------------------------------------------------------------
 
+enum NodeType {
+  ESP32      // Microcontrolador ESP32-WROOM-32 (firmware C++/FreeRTOS)
+  ORANGE_PI  // Computadora de placa reducida Orange Pi Zero 3 (agente Go en Linux ARM64)
+}
+
 enum NodeStatus {
   ACTIVE     // Sonda conectada, operativa y disponible para ejecutar auditorías
   INACTIVE   // Sonda sin enviar heartbeat dentro del umbral de tiempo (15s)
@@ -26,6 +31,9 @@ enum NodeStatus {
 
 model Esp32Node {
   nodeId          String      @id @map("node_id") @db.VarChar(50)
+  nodeType        NodeType    @default(ESP32) @map("node_type")
+  capabilities    String[]    @default(["CONNECTIVITY", "TCP_CONNECT", "LIMITED_RECON"]) @map("capabilities")
+  architecture    String?     @map("architecture") @db.VarChar(50)
   firmwareVersion String      @map("firmware_version") @db.VarChar(50)
   ip              String      @db.Inet
   logicalSegment  String      @map("logical_segment") @db.VarChar(100)
@@ -43,6 +51,7 @@ model Esp32Node {
   topologyTargets TopologyEdge[]  @relation("TargetNode")
 
   @@index([status, lastActivityAt], map: "idx_esp32_nodes_status_activity")
+  @@index([nodeType], map: "idx_esp32_nodes_node_type")
   @@map("esp32_nodes")
 }
 

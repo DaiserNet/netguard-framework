@@ -1,11 +1,19 @@
-import { Inject, Injectable, Logger, NotFoundException, Optional, type OnModuleInit } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+  type OnModuleInit,
+} from '@nestjs/common';
 import { AuditEventsGateway } from '../events/audit-events.gateway';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { Environment } from '../../config/environment';
 import { PrismaService } from '../../shared/infrastructure/persistence/prisma.service';
 import { MESSAGE_SUBSCRIBER, type MessageSubscriberPort } from '../../shared/application/ports/message-subscriber.port';
-import { NodeStatus, type Esp32Node } from '../../generated/prisma/client';
+import { NodeStatus, NodeType, type Esp32Node } from '../../generated/prisma/client';
 import { RegisterNodeDto } from './dto/register-node.dto';
 
 @Injectable()
@@ -30,33 +38,86 @@ export class NodesService implements OnModuleInit {
     this.logger.log('Suscrito exitosamente al canal de heartbeats: netguard/nodes/+/heartbeat');
   }
 
+  /**
+   * Registro e inventario de sondas fisicas y edge (ESP32 y Orange Pi Zero 3) - BE-02 / NE-30
+   *
+   * NOTA DE SEGURIDAD Y CONTROL COMPENSATORIO (BE-02):
+   * Este endpoint es deliberadamente accesible sin token JWT de operador para posibilitar el
+   * autoregistro desatendido y plug-and-play de sondas de hardware al arrancar en el laboratorio.
+   * Los riesgos de suplantacion se mitigan mediante los siguientes controles compensatorios de red:
+   * 1. Aislamiento y segmentacion de Capa 2/3 controlados por el firewall perimetral OPNsense.
+   * 2. Rechazo explicito de segmentos no autorizados o externos (WAN / INTERNET).
+   * 3. Toda interaccion operativa subsiguiente (ordenes de prueba y telemetria) requiere TLS mutuo
+   *    y credenciales dedicadas en el broker EMQX.
+   */
   async register(dto: RegisterNodeDto): Promise<Esp32Node> {
     const ip = dto.ipAddress || dto.ip;
-    const logicalSegment = dto.logicalSegment || dto.segmentId || dto.logical_segment;
+    const rawSegment = dto.logicalSegment || dto.segmentId || dto.logical_segment;
+    const logicalSegment = typeof rawSegment === 'string' ? rawSegment.trim() : '';
+
+    if (!logicalSegment) {
+      throw new BadRequestException('El segmento logico es requerido');
+    }
+
+    const FORBIDDEN_SEGMENTS = ['WAN', 'INTERNET', 'PUBLIC', 'EXTERNAL'];
+    if (FORBIDDEN_SEGMENTS.includes(logicalSegment.toUpperCase())) {
+      throw new BadRequestException(`El segmento '${logicalSegment}' no esta autorizado en el entorno Air-Gapped.`);
+    }
+
+    const nodeType = dto.nodeType || NodeType.ESP32;
+
+    const capabilities =
+      Array.isArray(dto.capabilities) && dto.capabilities.length > 0
+        ? dto.capabilities
+        : nodeType === NodeType.ORANGE_PI
+          ? ['TCP_CONNECT', 'TCP_PORT_CHECK', 'LIMITED_RECON', 'DNS_CHECK', 'TLS_CHECK', 'PCAP']
+          : ['CONNECTIVITY', 'TCP_CONNECT', 'LIMITED_RECON'];
+
+    const architecture =
+      dto.architecture || (nodeType === NodeType.ORANGE_PI ? 'arm64' : 'xtensa');
+
     const now = new Date();
 
     const nodeResult = await this.prisma.esp32Node.upsert({
       where: { nodeId: dto.nodeId },
       create: {
         nodeId: dto.nodeId,
+        nodeType,
+        capabilities,
+        architecture,
         firmwareVersion: dto.firmwareVersion,
         ip: ip!,
-        logicalSegment: logicalSegment!,
+        logicalSegment,
         status: NodeStatus.ACTIVE,
         registeredAt: now,
         lastActivityAt: now,
         errorReason: null,
       },
       update: {
+        nodeType,
+        capabilities,
+        architecture,
         firmwareVersion: dto.firmwareVersion,
         ip: ip!,
-        logicalSegment: logicalSegment!,
+        logicalSegment,
         status: NodeStatus.ACTIVE,
         lastActivityAt: now,
         errorReason: null,
       },
     });
-    this.eventsGateway?.emitNodeStatus({ nodeId: nodeResult.nodeId, status: nodeResult.status, ip: nodeResult.ip });
+
+    this.eventsGateway?.emitNodeStatus({
+      nodeId: nodeResult.nodeId,
+      nodeType: nodeResult.nodeType,
+      status: nodeResult.status,
+      ip: nodeResult.ip,
+      capabilities: nodeResult.capabilities,
+    });
+
+    this.logger.log(
+      `✓ Sonda '${nodeResult.nodeId}' (${nodeResult.nodeType} / ${nodeResult.architecture}) registrada exitosamente en segmento '${nodeResult.logicalSegment}'`,
+    );
+
     return nodeResult;
   }
 
@@ -102,7 +163,10 @@ export class NodesService implements OnModuleInit {
 
     if (parsed.status === NodeStatus.ERROR || parsed.status === 'ERROR' || typeof parsed.errorReason === 'string') {
       targetStatus = NodeStatus.ERROR;
-      errorReason = typeof parsed.errorReason === 'string' ? parsed.errorReason : (existing.errorReason || 'Fallo reportado por la sonda');
+      errorReason =
+        typeof parsed.errorReason === 'string'
+          ? parsed.errorReason
+          : existing.errorReason || 'Fallo reportado por la sonda';
     } else if (parsed.status === NodeStatus.EXECUTING || parsed.status === 'EXECUTING') {
       targetStatus = NodeStatus.EXECUTING;
       errorReason = null;

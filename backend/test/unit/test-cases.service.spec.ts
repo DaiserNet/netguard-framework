@@ -3,7 +3,7 @@ import { TestCasesService } from '../../src/modules/test-cases/test-cases.servic
 import type { PrismaService } from '../../src/shared/infrastructure/persistence/prisma.service';
 import type { TopologyService } from '../../src/modules/topology/topology.service';
 import type { NodesService } from '../../src/modules/nodes/nodes.service';
-import { ExecutionStatus, ExpectedResult, NodeStatus, TestVector, type Esp32Node, type NetworkAsset, type TestCase } from '../../src/generated/prisma/client';
+import { ExecutionStatus, ExpectedResult, NodeStatus, NodeType, TestVector, type Esp32Node, type NetworkAsset, type TestCase } from '../../src/generated/prisma/client';
 import { TargetMissingIpError } from '../../src/modules/test-cases/domain/test-case.errors';
 import { TopologyReferenceNotFoundError } from '../../src/modules/topology/domain/topology.errors';
 
@@ -42,6 +42,9 @@ describe('TestCasesService (NE-32 / HU-007, NE-33 / Catálogo, NE-34 / Despacho 
 
   const sampleNode: Esp32Node = {
     nodeId: 'esp32-001',
+    nodeType: NodeType.ESP32,
+    capabilities: ['CONNECTIVITY', 'TCP_CONNECT', 'LIMITED_RECON'],
+    architecture: 'xtensa',
     firmwareVersion: '1.0.0',
     ip: '192.168.10.15',
     logicalSegment: 'laboratorio-b',

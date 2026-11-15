@@ -8,6 +8,7 @@ import {
   ExecutionStatus,
   ExpectedResult,
   NodeStatus,
+  NodeType,
   TestVector,
   type Esp32Node,
   type TestCase,
@@ -42,6 +43,9 @@ describe('EvidenceService (NE-37 / HU-012, NE-38 / HU-013, NE-39 / HU-014)', () 
 
   const sampleNode: Esp32Node = {
     nodeId: 'esp32-001',
+    nodeType: NodeType.ESP32,
+    capabilities: ['CONNECTIVITY', 'TCP_CONNECT', 'LIMITED_RECON'],
+    architecture: 'xtensa',
     firmwareVersion: '1.0.0',
     ip: '192.168.10.15',
     logicalSegment: 'laboratorio-b',
