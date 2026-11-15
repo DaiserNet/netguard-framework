@@ -51,6 +51,7 @@ jobs:
           node --test \
             scripts/ci/release-policy.test.cjs \
             scripts/ci/select-release-ci.test.cjs \
+            scripts/ci/resolve-release-tag.test.cjs \
             scripts/ci/ghcr-publication-policy.test.cjs \
             scripts/ci/ghcr-publication.test.cjs \
             scripts/ci/ghcr-publish-session.test.cjs \
