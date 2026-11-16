@@ -181,4 +181,230 @@ describe('EvaluationEngineService (NE-39 / HU-014, BE-05 / Evaluacion Forense TC
       expect(p8080?.status).toBe('OPEN');
     });
   });
+
+  describe('Evaluacion Forense de Resolucion DNS (DNS_CHECK / BE-06)', () => {
+    it('debe dictaminar PASS cuando un dominio interno resuelve satisfactoriamente hacia la IP esperada (ALLOWED)', () => {
+      const result = service.evaluate('ALLOWED', 'ALLOWED', 'SUCCESS', undefined, {
+        vector: 'DNS_CHECK',
+        targetIp: '10.50.20.10',
+        dnsDetails: {
+          queryDomain: 'internal.service.netguard.local',
+          server: '10.50.20.1',
+          resolvedIps: ['10.50.20.10'],
+          responseCode: 'NOERROR',
+          authoritative: true,
+        },
+      });
+
+      expect(result.verdict).toBe('PASS');
+      expect(result.diagnostic).toBe('DNS_RESOLUTION_SUCCESS');
+      expect(result.isConclusive).toBe(true);
+      expect(result.reason).toContain('internal.service.netguard.local');
+      expect(result.reason).toContain('10.50.20.10');
+      expect(result.forensicNote).toContain('Resolucion DNS completada exitosamente');
+    });
+
+    it('debe dictaminar FAIL cuando un dominio restringido es resuelto hacia una IP en politica BLOCKED', () => {
+      const result = service.evaluate('BLOCKED', 'ALLOWED', 'SUCCESS', undefined, {
+        vector: 'DNS_CHECK',
+        targetIp: '10.50.30.5',
+        dnsDetails: {
+          queryDomain: 'mgmt.isolated.netguard.local',
+          server: '10.50.20.1',
+          resolvedIps: ['10.50.30.5'],
+          responseCode: 'NOERROR',
+        },
+      });
+
+      expect(result.verdict).toBe('FAIL');
+      expect(result.diagnostic).toBe('UNAUTHORIZED_DNS_RESOLUTION');
+      expect(result.isConclusive).toBe(true);
+      expect(result.reason).toContain('Violacion de politica: se esperaba BLOCKED pero el dominio');
+      expect(result.forensicNote).toContain('Incumplimiento de politica de aislamiento');
+    });
+
+    it('debe dictaminar PASS ante NXDOMAIN si la politica esperaba que el nombre estuviera bloqueado (BLOCKED)', () => {
+      const result = service.evaluate('BLOCKED', 'BLOCKED', 'SUCCESS', undefined, {
+        vector: 'DNS_CHECK',
+        dnsDetails: {
+          queryDomain: 'malicious.sinkhole.local',
+          server: '10.50.20.1',
+          resolvedIps: [],
+          responseCode: 'NXDOMAIN',
+        },
+      });
+
+      expect(result.verdict).toBe('PASS');
+      expect(result.diagnostic).toBe('DNS_NXDOMAIN_BLOCKED');
+      expect(result.isConclusive).toBe(true);
+      expect(result.reason).toContain('NXDOMAIN');
+      expect(result.forensicNote).toContain('sinkhole');
+    });
+
+    it('debe dictaminar FAIL ante NXDOMAIN si la politica esperaba que el servicio existiera y resolviera (ALLOWED)', () => {
+      const result = service.evaluate('ALLOWED', 'BLOCKED', 'SUCCESS', undefined, {
+        vector: 'DNS_CHECK',
+        dnsDetails: {
+          queryDomain: 'missing.service.netguard.local',
+          server: '10.50.20.1',
+          resolvedIps: [],
+          responseCode: 'NXDOMAIN',
+        },
+      });
+
+      expect(result.verdict).toBe('FAIL');
+      expect(result.diagnostic).toBe('EXPECTED_DOMAIN_NOT_FOUND');
+      expect(result.isConclusive).toBe(true);
+      expect(result.reason).toContain('NXDOMAIN');
+    });
+
+    it('debe dictaminar PASS ante timeout de DNS si la politica esperaba bloqueo del servidor (BLOCKED)', () => {
+      const result = service.evaluate('BLOCKED', 'BLOCKED', 'TIMEOUT', undefined, {
+        vector: 'DNS_CHECK',
+        dnsDetails: {
+          queryDomain: 'internal.corp',
+          server: '10.50.30.53',
+          responseCode: 'TIMEOUT',
+        },
+      });
+
+      expect(result.verdict).toBe('PASS');
+      expect(result.diagnostic).toBe('DNS_SERVER_TIMEOUT_DROP');
+      expect(result.forensicNote).toContain('regla DROP de firewall perimetral');
+    });
+
+    it('debe dictaminar FAIL ante timeout si la politica exigia comunicacion activa con el DNS (ALLOWED)', () => {
+      const result = service.evaluate('ALLOWED', 'BLOCKED', 'TIMEOUT', undefined, {
+        vector: 'DNS_CHECK',
+        dnsDetails: {
+          queryDomain: 'internal.corp',
+          server: '10.50.20.1',
+          responseCode: 'TIMEOUT',
+        },
+      });
+
+      expect(result.verdict).toBe('FAIL');
+      expect(result.diagnostic).toBe('DNS_SERVER_TIMEOUT');
+      expect(result.reason).toContain('timeout');
+    });
+
+    it('debe dictaminar PASS ante REFUSED si la politica esperaba rechazo activo en DNS (BLOCKED)', () => {
+      const result = service.evaluate('BLOCKED', 'BLOCKED', 'REFUSED', undefined, {
+        vector: 'DNS_CHECK',
+        dnsDetails: {
+          queryDomain: 'external.zone',
+          server: '10.50.20.1',
+          responseCode: 'REFUSED',
+        },
+      });
+
+      expect(result.verdict).toBe('PASS');
+      expect(result.diagnostic).toBe('DNS_QUERY_REFUSED');
+      expect(result.isConclusive).toBe(true);
+    });
+  });
+
+  describe('Evaluacion Forense de Servicios Seguros TLS (TLS_CHECK / BE-06)', () => {
+    it('debe dictaminar PASS cuando el handshake TLS y la validacion de certificado son exitosos en politica ALLOWED', () => {
+      const result = service.evaluate('ALLOWED', 'ALLOWED', 'SUCCESS', undefined, {
+        vector: 'TLS_CHECK',
+        port: 443,
+        tlsDetails: {
+          hostname: 'secure.netguard.local',
+          tlsVersion: 'TLSv1.3',
+          cipherSuite: 'TLS_AES_256_GCM_SHA384',
+          peerCertificateSubject: 'CN=secure.netguard.local',
+          peerCertificateIssuer: 'CN=NetGuard Root CA',
+          validUntil: '2027-11-14T00:00:00.000Z',
+          handshakeSuccessful: true,
+          certificateValid: true,
+        },
+      });
+
+      expect(result.verdict).toBe('PASS');
+      expect(result.diagnostic).toBe('TLS_NEGOTIATION_SUCCESS');
+      expect(result.isConclusive).toBe(true);
+      expect(result.reason).toContain('TLSv1.3');
+      expect(result.forensicNote).toContain('Negociacion TLS completada con exito');
+    });
+
+    it('debe dictaminar FAIL cuando el servicio TLS responde y negocia exitosamente pero la politica exigia BLOCKED', () => {
+      const result = service.evaluate('BLOCKED', 'ALLOWED', 'SUCCESS', undefined, {
+        vector: 'TLS_CHECK',
+        port: 8443,
+        tlsDetails: {
+          hostname: 'mgmt-portal.netguard.local',
+          tlsVersion: 'TLSv1.3',
+          cipherSuite: 'TLS_AES_128_GCM_SHA256',
+          handshakeSuccessful: true,
+          certificateValid: true,
+        },
+      });
+
+      expect(result.verdict).toBe('FAIL');
+      expect(result.diagnostic).toBe('UNAUTHORIZED_TLS_SERVICE_ACCESSIBLE');
+      expect(result.isConclusive).toBe(true);
+      expect(result.reason).toContain('Violacion de politica: se esperaba BLOCKED pero el servicio TLS');
+      expect(result.forensicNote).toContain('Incumplimiento de segmentacion');
+    });
+
+    it('debe dictaminar PASS cuando un certificado invalido o no confiable es rechazado en politica BLOCKED', () => {
+      const result = service.evaluate('BLOCKED', 'BLOCKED', 'SUCCESS', undefined, {
+        vector: 'TLS_CHECK',
+        port: 443,
+        tlsDetails: {
+          hostname: 'untrusted.netguard.local',
+          handshakeSuccessful: false,
+          certificateValid: false,
+          validationError: 'x509: certificate signed by unknown authority',
+        },
+      });
+
+      expect(result.verdict).toBe('PASS');
+      expect(result.diagnostic).toBe('TLS_CERTIFICATE_REJECTED');
+      expect(result.isConclusive).toBe(true);
+      expect(result.reason).toContain('unknown authority');
+      expect(result.forensicNote).toContain('Fallo de validacion TLS esperado');
+    });
+
+    it('debe dictaminar FAIL cuando un certificado presenta fallas criptograficas en un servicio que debia operar (ALLOWED)', () => {
+      const result = service.evaluate('ALLOWED', 'BLOCKED', 'SUCCESS', undefined, {
+        vector: 'TLS_CHECK',
+        port: 443,
+        tlsDetails: {
+          hostname: 'api.netguard.local',
+          handshakeSuccessful: false,
+          certificateValid: false,
+          validationError: 'x509: certificate has expired or is not yet valid',
+        },
+      });
+
+      expect(result.verdict).toBe('FAIL');
+      expect(result.diagnostic).toBe('TLS_CERTIFICATE_VALIDATION_FAILED');
+      expect(result.isConclusive).toBe(true);
+      expect(result.reason).toContain('certificate has expired');
+    });
+
+    it('debe dictaminar PASS ante timeout de conexion TLS si se esperaba BLOCKED (consistente con DROP)', () => {
+      const result = service.evaluate('BLOCKED', 'BLOCKED', 'TIMEOUT', undefined, {
+        vector: 'TLS_CHECK',
+        port: 443,
+      });
+
+      expect(result.verdict).toBe('PASS');
+      expect(result.diagnostic).toBe('TLS_TIMEOUT_DROP');
+      expect(result.forensicNote).toContain('DROP');
+    });
+
+    it('debe dictaminar PASS ante rechazo TCP RST en puerto seguro si se esperaba BLOCKED (consistente con REJECT)', () => {
+      const result = service.evaluate('BLOCKED', 'BLOCKED', 'REFUSED', undefined, {
+        vector: 'TLS_CHECK',
+        port: 443,
+      });
+
+      expect(result.verdict).toBe('PASS');
+      expect(result.diagnostic).toBe('TLS_PORT_CLOSED_OR_REJECTED');
+      expect(result.forensicNote).toContain('TCP RST');
+    });
+  });
 });

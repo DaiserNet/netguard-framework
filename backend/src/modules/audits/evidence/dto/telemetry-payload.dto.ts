@@ -1,5 +1,6 @@
 import {
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -7,7 +8,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
-  IsUUID,
+  Matches,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -64,7 +65,97 @@ export class PortObservationDto {
 }
 
 /**
- * Metricas detalladas de telemetria reportadas por sondas ESP32 u Orange Pi (BE-01 / BE-05).
+ * Metricas y respuestas tecnicas de resolucion de nombres DNS_CHECK (BE-06 / EDGE-07).
+ */
+export class DnsDetailsDto {
+  @IsOptional()
+  @IsString()
+  queryDomain?: string;
+
+  @IsOptional()
+  @IsString()
+  server?: string;
+
+  @IsOptional()
+  @IsString()
+  queryType?: string; // e.g. 'A', 'AAAA', 'CNAME'
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  resolvedIps?: string[];
+
+  @IsOptional()
+  @IsString()
+  responseCode?: string; // e.g. 'NOERROR', 'NXDOMAIN', 'SERVFAIL', 'REFUSED', 'TIMEOUT'
+
+  @IsOptional()
+  @IsBoolean()
+  authoritative?: boolean;
+
+  @IsOptional()
+  answers?: unknown;
+
+  @IsOptional()
+  @IsNumber()
+  rttMs?: number;
+
+  @IsOptional()
+  @IsString()
+  error?: string;
+}
+
+/**
+ * Metricas y datos forenses de negociacion segura TLS_CHECK / TLS_AUDIT (BE-06 / EDGE-08).
+ */
+export class TlsDetailsDto {
+  @IsOptional()
+  @IsString()
+  hostname?: string;
+
+  @IsOptional()
+  @IsInt()
+  port?: number;
+
+  @IsOptional()
+  @IsString()
+  tlsVersion?: string; // e.g. 'TLSv1.3', 'TLSv1.2'
+
+  @IsOptional()
+  @IsString()
+  cipherSuite?: string; // e.g. 'TLS_AES_256_GCM_SHA384'
+
+  @IsOptional()
+  @IsString()
+  peerCertificateSubject?: string;
+
+  @IsOptional()
+  @IsString()
+  peerCertificateIssuer?: string;
+
+  @IsOptional()
+  @IsString()
+  validUntil?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  handshakeSuccessful?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  certificateValid?: boolean;
+
+  @IsOptional()
+  @IsString()
+  validationError?: string;
+
+  @IsOptional()
+  @IsString()
+  error?: string;
+}
+
+/**
+ * Metricas detalladas de telemetria reportadas por sondas ESP32 u Orange Pi (BE-01 / BE-05 / BE-06).
  */
 export class TelemetryMetricsDto {
   @IsOptional()
@@ -101,12 +192,14 @@ export class TelemetryMetricsDto {
   rawDiagnostic?: string;
 
   @IsOptional()
-  @IsObject()
-  dnsDetails?: Record<string, unknown>;
+  @ValidateNested()
+  @Type(() => DnsDetailsDto)
+  dnsDetails?: DnsDetailsDto;
 
   @IsOptional()
-  @IsObject()
-  tlsDetails?: Record<string, unknown>;
+  @ValidateNested()
+  @Type(() => TlsDetailsDto)
+  tlsDetails?: TlsDetailsDto;
 
   @IsOptional()
   @IsObject()
@@ -117,7 +210,9 @@ export class TelemetryMetricsDto {
  * Payload formal de telemetria reportado en `netguard/nodes/{nodeId}/telemetry` (BE-05 / NE-37).
  */
 export class TelemetryPayloadDto {
-  @IsUUID()
+  @Matches(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, {
+    message: 'executionId must be a UUID',
+  })
   @IsNotEmpty()
   executionId!: string;
 
@@ -141,6 +236,8 @@ export class TelemetryPayloadDto {
 
   @IsOptional()
   @IsObject()
+  @ValidateNested()
+  @Type(() => TelemetryMetricsDto)
   metrics?: TelemetryMetricsDto;
 
   @IsOptional()

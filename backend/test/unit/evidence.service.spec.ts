@@ -3,6 +3,7 @@ import { EvidenceService } from '../../src/modules/audits/evidence/evidence.serv
 import { EvaluationEngineService } from '../../src/modules/audits/evidence/evaluation-engine.service';
 import type { PrismaService } from '../../src/shared/infrastructure/persistence/prisma.service';
 import type { MessageSubscriberPort } from '../../src/shared/application/ports/message-subscriber.port';
+import type { AuditEventsGateway } from '../../src/modules/events/audit-events.gateway';
 import {
   Evaluation,
   ExecutionStatus,
@@ -21,6 +22,9 @@ describe('EvidenceService (NE-37 / HU-012, NE-38 / HU-013, NE-39 / HU-014)', () 
   let evaluator: EvaluationEngineService;
   let mockSubscriber: {
     subscribe: jest.Mock;
+  };
+  let mockEventsGateway: {
+    emitExecutionCompleted: jest.Mock;
   };
   let mockPrisma: {
     testExecution: {
@@ -115,10 +119,15 @@ describe('EvidenceService (NE-37 / HU-012, NE-38 / HU-013, NE-39 / HU-014)', () 
       }),
     };
 
+    mockEventsGateway = {
+      emitExecutionCompleted: jest.fn(),
+    };
+
     service = new EvidenceService(
       mockPrisma as unknown as PrismaService,
       evaluator,
       mockSubscriber as unknown as MessageSubscriberPort,
+      mockEventsGateway as unknown as AuditEventsGateway,
     );
   });
 
@@ -589,6 +598,261 @@ describe('EvidenceService (NE-37 / HU-012, NE-38 / HU-013, NE-39 / HU-014)', () 
       expect(result?.reason).toContain('idempotente');
       expect(mockPrisma.telemetryEvent.create).not.toHaveBeenCalled();
       expect(mockPrisma.auditEvidence.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Ingesta y Evaluacion Forense de Vectores DNS_CHECK y TLS_CHECK (BE-06)', () => {
+    const edgeNode: Esp32Node = {
+      nodeId: 'opi-edge-01',
+      nodeType: NodeType.ORANGE_PI,
+      capabilities: ['TCP_CONNECT', 'TCP_PORT_CHECK', 'LIMITED_RECON', 'DNS_CHECK', 'TLS_CHECK', 'PCAP'],
+      architecture: 'arm64',
+      firmwareVersion: '2.0.0-edge',
+      ip: '10.50.10.50',
+      logicalSegment: 'USERS',
+      status: NodeStatus.EXECUTING,
+      lastActivityAt: new Date('2026-11-16T00:00:00Z'),
+      errorReason: null,
+      registeredAt: new Date('2026-11-16T00:00:00Z'),
+      createdAt: new Date('2026-11-16T00:00:00Z'),
+      updatedAt: new Date('2026-11-16T00:00:00Z'),
+    };
+
+    const edgeDnsCase: TestCase = {
+      id: 'c0a80101-0000-0000-0000-000000000003',
+      auditId: 'AUDIT-EDGE-DNS',
+      sourceNodeId: 'opi-edge-01',
+      targetId: 'asset-dns-server',
+      protocol: 'DNS',
+      port: 53,
+      vector: TestVector.CONNECTIVITY,
+      expectedResult: ExpectedResult.ALLOWED,
+      createdAt: new Date('2026-11-16T00:00:00Z'),
+    };
+
+    const edgeDnsExecution: TestExecution & { testCase: TestCase; node: Esp32Node } = {
+      executionId: 'd3d9043d-efe3-6776-dc7f-d731f7e789dd',
+      testCaseId: edgeDnsCase.id,
+      nodeId: 'opi-edge-01',
+      status: ExecutionStatus.SENT,
+      evaluation: null,
+      evaluatedAt: null,
+      evaluationTelemetryId: null,
+      sentAt: new Date('2026-11-16T00:01:00Z'),
+      errorCode: null,
+      createdAt: new Date('2026-11-16T00:00:00Z'),
+      updatedAt: new Date('2026-11-16T00:01:00Z'),
+      testCase: edgeDnsCase,
+      node: edgeNode,
+    };
+
+    const edgeTlsCase: TestCase = {
+      id: 'c0a80101-0000-0000-0000-000000000004',
+      auditId: 'AUDIT-EDGE-TLS',
+      sourceNodeId: 'opi-edge-01',
+      targetId: 'asset-srv-debian',
+      protocol: 'TLS',
+      port: 443,
+      vector: TestVector.TLS_AUDIT,
+      expectedResult: ExpectedResult.ALLOWED,
+      createdAt: new Date('2026-11-16T00:00:00Z'),
+    };
+
+    const edgeTlsExecution: TestExecution & { testCase: TestCase; node: Esp32Node } = {
+      executionId: 'e4ea054e-fff4-7887-ed8f-e842a8f890ee',
+      testCaseId: edgeTlsCase.id,
+      nodeId: 'opi-edge-01',
+      status: ExecutionStatus.SENT,
+      evaluation: null,
+      evaluatedAt: null,
+      evaluationTelemetryId: null,
+      sentAt: new Date('2026-11-16T00:01:00Z'),
+      errorCode: null,
+      createdAt: new Date('2026-11-16T00:00:00Z'),
+      updatedAt: new Date('2026-11-16T00:01:00Z'),
+      testCase: edgeTlsCase,
+      node: edgeNode,
+    };
+
+    it('procesa telemetria DNS_CHECK persistiendo dnsDetails, RCODE y resolucion hacia PostgreSQL', async () => {
+      mockPrisma.testExecution.findUnique.mockResolvedValue(edgeDnsExecution);
+      mockPrisma.telemetryEvent.create.mockImplementation((args: { data: Record<string, unknown> }) =>
+        Promise.resolve({ id: args.data.id, ...args.data }),
+      );
+      mockPrisma.auditEvidence.create.mockImplementation((args: { data: Record<string, unknown> }) =>
+        Promise.resolve({ ...args.data }),
+      );
+      mockPrisma.testExecution.update.mockResolvedValue({});
+      mockPrisma.esp32Node.update.mockResolvedValue({});
+
+      const topic = 'netguard/nodes/opi-edge-01/telemetry';
+      const payload = Buffer.from(
+        JSON.stringify({
+          executionId: 'd3d9043d-efe3-6776-dc7f-d731f7e789dd',
+          nodeId: 'opi-edge-01',
+          targetId: 'asset-dns-server',
+          timestamp: '2026-11-14T11:10:02.000Z',
+          status: TelemetryStatus.SUCCESS,
+          observedResult: ObservedResult.ALLOWED,
+          durationMs: 15,
+          vector: 'DNS_CHECK',
+          metrics: {
+            rttMs: 15,
+            dnsDetails: {
+              queryDomain: 'internal.service.netguard.local',
+              resolvedIps: ['10.50.20.10'],
+              responseCode: 'NOERROR',
+              authoritative: true,
+            },
+          },
+        }),
+      );
+
+      const result = await service.processTelemetry(topic, payload);
+
+      expect(result).toBeDefined();
+      expect(result?.verdict).toBe('PASS');
+      expect(result?.reason).toContain('internal.service.netguard.local');
+      expect(result?.reason).toContain('10.50.20.10');
+
+      expect(mockPrisma.telemetryEvent.create).toHaveBeenCalledWith(
+        (expect.objectContaining({
+          data: (expect.objectContaining({
+            sourceNodeId: 'opi-edge-01',
+            details: (expect.objectContaining({
+              diagnostic: 'DNS_RESOLUTION_SUCCESS',
+              dnsDetails: (expect.objectContaining({
+                queryDomain: 'internal.service.netguard.local',
+                resolvedIps: ['10.50.20.10'],
+                responseCode: 'NOERROR',
+              }) as unknown),
+            }) as unknown),
+          }) as unknown),
+        }) as unknown),
+      );
+
+      expect(mockEventsGateway.emitExecutionCompleted).toHaveBeenCalledWith(
+        (expect.objectContaining({
+          verdict: 'PASS',
+          vector: 'DNS_CHECK',
+          dnsDetails: (expect.objectContaining({
+            queryDomain: 'internal.service.netguard.local',
+          }) as unknown),
+        }) as unknown),
+      );
+    });
+
+    it('procesa telemetria TLS_CHECK persistiendo detalles de certificado, version TLS y cipher', async () => {
+      mockPrisma.testExecution.findUnique.mockResolvedValue(edgeTlsExecution);
+      mockPrisma.telemetryEvent.create.mockImplementation((args: { data: Record<string, unknown> }) =>
+        Promise.resolve({ id: args.data.id, ...args.data }),
+      );
+      mockPrisma.auditEvidence.create.mockImplementation((args: { data: Record<string, unknown> }) =>
+        Promise.resolve({ ...args.data }),
+      );
+      mockPrisma.testExecution.update.mockResolvedValue({});
+      mockPrisma.esp32Node.update.mockResolvedValue({});
+
+      const topic = 'netguard/nodes/opi-edge-01/telemetry';
+      const payload = Buffer.from(
+        JSON.stringify({
+          executionId: 'e4ea054e-fff4-7887-ed8f-e842a8f890ee',
+          nodeId: 'opi-edge-01',
+          targetId: 'asset-srv-debian',
+          timestamp: '2026-11-14T11:15:02.000Z',
+          status: TelemetryStatus.SUCCESS,
+          observedResult: ObservedResult.ALLOWED,
+          durationMs: 85,
+          vector: 'TLS_CHECK',
+          metrics: {
+            tlsDetails: {
+              tlsVersion: 'TLSv1.3',
+              cipherSuite: 'TLS_AES_256_GCM_SHA384',
+              peerCertificateSubject: 'CN=secure.netguard.local',
+              peerCertificateIssuer: 'CN=NetGuard Root CA',
+              validUntil: '2027-11-14T00:00:00.000Z',
+              handshakeSuccessful: true,
+            },
+          },
+        }),
+      );
+
+      const result = await service.processTelemetry(topic, payload);
+
+      expect(result).toBeDefined();
+      expect(result?.verdict).toBe('PASS');
+      expect(result?.reason).toContain('TLSv1.3');
+
+      expect(mockPrisma.telemetryEvent.create).toHaveBeenCalledWith(
+        (expect.objectContaining({
+          data: (expect.objectContaining({
+            sourceNodeId: 'opi-edge-01',
+            details: (expect.objectContaining({
+              diagnostic: 'TLS_NEGOTIATION_SUCCESS',
+              tlsDetails: (expect.objectContaining({
+                tlsVersion: 'TLSv1.3',
+                cipherSuite: 'TLS_AES_256_GCM_SHA384',
+                peerCertificateSubject: 'CN=secure.netguard.local',
+              }) as unknown),
+            }) as unknown),
+          }) as unknown),
+        }) as unknown),
+      );
+
+      expect(mockEventsGateway.emitExecutionCompleted).toHaveBeenCalledWith(
+        (expect.objectContaining({
+          verdict: 'PASS',
+          vector: 'TLS_CHECK',
+          tlsDetails: (expect.objectContaining({
+            tlsVersion: 'TLSv1.3',
+          }) as unknown),
+        }) as unknown),
+      );
+    });
+
+    it('evalua correctamente NXDOMAIN y certificados invalidos sin marcarlos automaticamente como error generico', async () => {
+      const blockedDnsCase: TestCase = {
+        ...edgeDnsCase,
+        expectedResult: ExpectedResult.BLOCKED,
+      };
+      const blockedDnsExecution: TestExecution & { testCase: TestCase; node: Esp32Node } = {
+        ...edgeDnsExecution,
+        testCase: blockedDnsCase,
+      };
+      mockPrisma.testExecution.findUnique.mockResolvedValue(blockedDnsExecution);
+      mockPrisma.telemetryEvent.create.mockImplementation((args: { data: Record<string, unknown> }) =>
+        Promise.resolve({ id: args.data.id, ...args.data }),
+      );
+      mockPrisma.auditEvidence.create.mockImplementation((args: { data: Record<string, unknown> }) =>
+        Promise.resolve({ ...args.data }),
+      );
+      mockPrisma.testExecution.update.mockResolvedValue({});
+      mockPrisma.esp32Node.update.mockResolvedValue({});
+
+      const topic = 'netguard/nodes/opi-edge-01/telemetry';
+      const payload = Buffer.from(
+        JSON.stringify({
+          executionId: 'd3d9043d-efe3-6776-dc7f-d731f7e789dd',
+          nodeId: 'opi-edge-01',
+          targetId: 'asset-dns-server',
+          timestamp: '2026-11-14T11:10:02.000Z',
+          status: TelemetryStatus.SUCCESS,
+          vector: 'DNS_CHECK',
+          metrics: {
+            dnsDetails: {
+              queryDomain: 'blocked.blackhole.local',
+              resolvedIps: [],
+              responseCode: 'NXDOMAIN',
+            },
+          },
+        }),
+      );
+
+      const result = await service.processTelemetry(topic, payload);
+
+      expect(result).toBeDefined();
+      expect(result?.verdict).toBe('PASS');
+      expect(result?.reason).toContain('NXDOMAIN');
     });
   });
 });

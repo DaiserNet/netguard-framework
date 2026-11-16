@@ -124,18 +124,67 @@ export class EvidenceService implements OnModuleInit {
       return null;
     }
 
-    // Determinar resultado observado (ALLOWED / BLOCKED / UNREACHABLE)
-    let observed = dto.observedResult;
+    // Determinar si es un vector especializado
     const isReconVector =
       execution.testCase.vector === TestVector.RECONNAISSANCE ||
       dto.vector === 'LIMITED_RECON' ||
       dto.vector === 'RECONNAISSANCE' ||
       dto.vector === 'TCP_PORT_CHECK';
 
+    const isDnsVector =
+      dto.vector === 'DNS_CHECK' ||
+      execution.testCase.protocol === 'DNS' ||
+      Boolean(dto.metrics?.dnsDetails);
+
+    const isTlsVector =
+      dto.vector === 'TLS_CHECK' ||
+      dto.vector === 'TLS_AUDIT' ||
+      execution.testCase.vector === TestVector.TLS_AUDIT ||
+      execution.testCase.protocol === 'TLS' ||
+      Boolean(dto.metrics?.tlsDetails);
+
+    const effectiveVector =
+      dto.vector ||
+      (isDnsVector
+        ? 'DNS_CHECK'
+        : isTlsVector
+          ? 'TLS_CHECK'
+          : isReconVector
+            ? 'LIMITED_RECON'
+            : String(execution.testCase.vector));
+
+    // Determinar resultado observado (ALLOWED / BLOCKED / UNREACHABLE)
+    let observed = dto.observedResult;
+
     if (!observed) {
       if (isReconVector) {
         const hasOpenPorts = Array.isArray(dto.metrics?.openPorts) && dto.metrics.openPorts.length > 0;
         observed = hasOpenPorts ? ObservedResult.ALLOWED : ObservedResult.BLOCKED;
+      } else if (isDnsVector) {
+        const rcode = (dto.metrics?.dnsDetails?.responseCode || '').toUpperCase();
+        const hasResolvedIps =
+          Array.isArray(dto.metrics?.dnsDetails?.resolvedIps) &&
+          dto.metrics.dnsDetails.resolvedIps.length > 0;
+
+        if (dto.status === TelemetryStatus.SUCCESS && (rcode === 'NOERROR' || !rcode) && hasResolvedIps) {
+          observed = ObservedResult.ALLOWED;
+        } else if (dto.status === TelemetryStatus.UNREACHABLE) {
+          observed = ObservedResult.UNREACHABLE;
+        } else {
+          observed = ObservedResult.BLOCKED;
+        }
+      } else if (isTlsVector) {
+        const tls = dto.metrics?.tlsDetails;
+        const isHandshakeOk = tls?.handshakeSuccessful !== false && dto.status === TelemetryStatus.SUCCESS;
+        const isCertValid = !tls?.validationError && tls?.certificateValid !== false;
+
+        if (isHandshakeOk && isCertValid) {
+          observed = ObservedResult.ALLOWED;
+        } else if (dto.status === TelemetryStatus.UNREACHABLE) {
+          observed = ObservedResult.UNREACHABLE;
+        } else {
+          observed = ObservedResult.BLOCKED;
+        }
       } else {
         switch (dto.status) {
           case TelemetryStatus.SUCCESS:
@@ -161,12 +210,15 @@ export class EvidenceService implements OnModuleInit {
       dto.status,
       dto.error,
       {
-        vector: String(execution.testCase.vector),
+        vector: effectiveVector,
+        targetIp: execution.testCase.targetId,
         port: execution.testCase.port,
         openPorts: dto.metrics?.openPorts,
         closedPorts: dto.metrics?.closedPorts,
         filteredPorts: dto.metrics?.filteredPorts,
         portObservations: dto.metrics?.portObservations,
+        dnsDetails: dto.metrics?.dnsDetails,
+        tlsDetails: dto.metrics?.tlsDetails,
         durationMs: dto.durationMs,
         rttMs: dto.metrics?.rttMs,
         rawDiagnostic: dto.metrics?.rawDiagnostic,
@@ -182,10 +234,13 @@ export class EvidenceService implements OnModuleInit {
     const detailsJson: Prisma.InputJsonValue = JSON.parse(
       JSON.stringify({
         status: dto.status,
+        vector: effectiveVector,
         diagnostic: evaluation.diagnostic ?? null,
         forensicNote: evaluation.forensicNote ?? null,
         metrics: dto.metrics ?? {},
         portObservations: evaluation.portEvaluations ?? dto.metrics?.portObservations ?? [],
+        dnsDetails: dto.metrics?.dnsDetails ?? null,
+        tlsDetails: dto.metrics?.tlsDetails ?? null,
         error: dto.error ?? null,
         raw: parsed,
       }),
@@ -263,6 +318,7 @@ export class EvidenceService implements OnModuleInit {
       testCaseId: execution.testCase.id,
       nodeId: dto.nodeId,
       targetId: execution.testCase.targetId,
+      vector: effectiveVector,
       verdict: evaluation.verdict,
       reason: evaluation.reason,
       forensicNote: evaluation.forensicNote,
@@ -272,6 +328,8 @@ export class EvidenceService implements OnModuleInit {
       evidenceId: txResult.evidence.telemetryId,
       telemetryId,
       metrics: dto.metrics ?? {},
+      dnsDetails: dto.metrics?.dnsDetails ?? null,
+      tlsDetails: dto.metrics?.tlsDetails ?? null,
     });
 
     return txResult;
