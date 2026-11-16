@@ -1,13 +1,16 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NodesService } from '../../src/modules/nodes/nodes.service';
+import { NodesScheduler } from '../../src/modules/nodes/nodes.scheduler';
+import type { AuditEventsGateway } from '../../src/modules/events/audit-events.gateway';
 import { NodeStatus, NodeType, type Esp32Node } from '../../src/generated/prisma/client';
 import type { PrismaService } from '../../src/shared/infrastructure/persistence/prisma.service';
 import type { MessageSubscriberPort } from '../../src/shared/application/ports/message-subscriber.port';
 import { Environment } from '../../src/config/environment';
 
-describe('NodesService (NE-30 / HU-003, NE-21 / HU-005, NE-52, BE-02)', () => {
+describe('NodesService (NE-30 / HU-003, NE-21 / HU-005, NE-52, BE-02, BE-03 / NE-74)', () => {
   let service: NodesService;
+  let scheduler: NodesScheduler;
   let mockPrisma: {
     esp32Node: {
       upsert: jest.Mock;
@@ -19,6 +22,10 @@ describe('NodesService (NE-30 / HU-003, NE-21 / HU-005, NE-52, BE-02)', () => {
   };
   let mockConfig: Partial<ConfigService<Environment, true>>;
   let mockSubscriber: Partial<MessageSubscriberPort>;
+  let mockEventsGateway: {
+    emitNodeStatus: jest.Mock;
+    emitNodeStatusChanged: jest.Mock;
+  };
 
   const sampleNode: Esp32Node = {
     nodeId: 'node-esp32-01',
@@ -72,11 +79,17 @@ describe('NodesService (NE-30 / HU-003, NE-21 / HU-005, NE-52, BE-02)', () => {
       subscribe: jest.fn().mockResolvedValue(undefined),
       unsubscribe: jest.fn().mockResolvedValue(undefined),
     };
+    mockEventsGateway = {
+      emitNodeStatus: jest.fn(),
+      emitNodeStatusChanged: jest.fn(),
+    };
     service = new NodesService(
       mockPrisma as unknown as PrismaService,
       mockConfig as ConfigService<Environment, true>,
       mockSubscriber as MessageSubscriberPort,
+      mockEventsGateway as unknown as AuditEventsGateway,
     );
+    scheduler = new NodesScheduler(service);
   });
 
   afterEach(() => {
@@ -396,6 +409,213 @@ describe('NodesService (NE-30 / HU-003, NE-21 / HU-005, NE-52, BE-02)', () => {
       expect(mockSubscriber.subscribe).toHaveBeenCalledWith(
         'netguard/nodes/+/heartbeat',
         expect.any(Function) as unknown,
+      );
+    });
+  });
+
+  describe('Ingesta de Heartbeats Multi-Sonda y Watchdog Edge (BE-03 / NE-74)', () => {
+    it('procesa un heartbeat válido de ORANGE_PI con métricas Edge (cpuUsagePercent, memoryUsedBytes, temperatureCelsius, uptimeMs)', async () => {
+      mockPrisma.esp32Node.findUnique.mockResolvedValueOnce(sampleOrangePiNode);
+      mockPrisma.esp32Node.update.mockResolvedValueOnce({
+        ...sampleOrangePiNode,
+        firmwareVersion: '2.1.0-edge',
+      });
+
+      const topic = 'netguard/nodes/edge-opi-users-01/heartbeat';
+      const payload = Buffer.from(
+        JSON.stringify({
+          nodeId: 'edge-opi-users-01',
+          firmwareVersion: '2.1.0-edge',
+          status: 'ACTIVE',
+          timestamp: '2026-11-15T10:15:32.000Z',
+          uptimeMs: 86400000,
+          metrics: {
+            cpuUsagePercent: 4.5,
+            memoryUsedBytes: 134217728,
+            memoryTotalBytes: 1073741824,
+            temperatureCelsius: 42.1,
+          },
+        }),
+      );
+
+      await service.processHeartbeat(topic, new Uint8Array(payload));
+
+      expect(mockPrisma.esp32Node.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { nodeId: 'edge-opi-users-01' },
+          data: expect.objectContaining({
+            status: NodeStatus.ACTIVE,
+            errorReason: null,
+            firmwareVersion: '2.1.0-edge',
+            lastActivityAt: expect.any(Date) as unknown,
+          }) as unknown,
+        }) as unknown,
+      );
+    });
+
+    it('preserva retrocompatibilidad con heartbeat clásico de ESP32 con métrica freeHeapBytes', async () => {
+      mockPrisma.esp32Node.findUnique.mockResolvedValueOnce(sampleNode);
+      mockPrisma.esp32Node.update.mockResolvedValueOnce(sampleNode);
+
+      const topic = 'netguard/nodes/node-esp32-01/heartbeat';
+      const payload = Buffer.from(
+        JSON.stringify({
+          nodeId: 'node-esp32-01',
+          firmwareVersion: '1.2.0',
+          status: 'ACTIVE',
+          timestamp: '2026-11-15T10:15:30.000Z',
+          uptimeMs: 3600000,
+          metrics: {
+            freeHeapBytes: 194560,
+          },
+        }),
+      );
+
+      await service.processHeartbeat(topic, new Uint8Array(payload));
+
+      expect(mockPrisma.esp32Node.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { nodeId: 'node-esp32-01' },
+          data: expect.objectContaining({
+            status: NodeStatus.ACTIVE,
+            errorReason: null,
+            firmwareVersion: '1.2.0',
+            lastActivityAt: expect.any(Date) as unknown,
+          }) as unknown,
+        }) as unknown,
+      );
+    });
+
+    it('reactiva una sonda ORANGE_PI de INACTIVE a ACTIVE y emite evento WebSocket con nodeType y capabilities', async () => {
+      const inactiveOpi: Esp32Node = { ...sampleOrangePiNode, status: NodeStatus.INACTIVE };
+      const reactivatedOpi: Esp32Node = { ...sampleOrangePiNode, status: NodeStatus.ACTIVE };
+      mockPrisma.esp32Node.findUnique.mockResolvedValueOnce(inactiveOpi);
+      mockPrisma.esp32Node.update.mockResolvedValueOnce(reactivatedOpi);
+
+      const topic = 'netguard/nodes/edge-opi-users-01/heartbeat';
+      const payload = Buffer.from(
+        JSON.stringify({
+          nodeId: 'edge-opi-users-01',
+          status: 'ACTIVE',
+          uptimeMs: 120000,
+          metrics: {
+            cpuUsagePercent: 12.3,
+            memoryUsedBytes: 268435456,
+            temperatureCelsius: 44.5,
+          },
+        }),
+      );
+
+      await service.processHeartbeat(topic, new Uint8Array(payload));
+
+      expect(mockPrisma.esp32Node.update).toHaveBeenCalledTimes(1);
+      expect(mockEventsGateway.emitNodeStatus).toHaveBeenCalledTimes(1);
+      expect(mockEventsGateway.emitNodeStatus).toHaveBeenCalledWith(
+        expect.objectContaining({
+          nodeId: 'edge-opi-users-01',
+          status: NodeStatus.ACTIVE,
+          previousStatus: NodeStatus.INACTIVE,
+          nodeType: NodeType.ORANGE_PI,
+          capabilities: sampleOrangePiNode.capabilities,
+          lastActivityAt: expect.any(String) as unknown,
+        }),
+      );
+    });
+
+    it('garantiza idempotencia ante heartbeats repetidos en estado ACTIVE sin emitir eventos de estado duplicados', async () => {
+      mockPrisma.esp32Node.findUnique.mockResolvedValue(sampleOrangePiNode);
+      mockPrisma.esp32Node.update.mockResolvedValue(sampleOrangePiNode);
+
+      const topic = 'netguard/nodes/edge-opi-users-01/heartbeat';
+      const payload = Buffer.from(
+        JSON.stringify({
+          nodeId: 'edge-opi-users-01',
+          status: 'ACTIVE',
+          uptimeMs: 90000,
+        }),
+      );
+
+      await service.processHeartbeat(topic, new Uint8Array(payload));
+      await service.processHeartbeat(topic, new Uint8Array(payload));
+
+      expect(mockPrisma.esp32Node.update).toHaveBeenCalledTimes(2);
+      expect(mockEventsGateway.emitNodeStatus).not.toHaveBeenCalled();
+    });
+
+    it('rechaza payloads de heartbeat malformados o con métricas/estado inválidos sin tumbar el consumidor MQTT', async () => {
+      const topic = 'netguard/nodes/edge-opi-users-01/heartbeat';
+
+      // 1. JSON truncado / corrupto
+      await expect(
+        service.processHeartbeat(topic, new Uint8Array(Buffer.from('{malformed-json'))),
+      ).resolves.toBeUndefined();
+
+      // 2. Estado no perteneciente al contrato y uptime negativo
+      await expect(
+        service.processHeartbeat(
+          topic,
+          new Uint8Array(
+            Buffer.from(
+              JSON.stringify({
+                nodeId: 'edge-opi-users-01',
+                status: 'RUNNING_FAST',
+                uptimeMs: -500,
+              }),
+            ),
+          ),
+        ),
+      ).resolves.toBeUndefined();
+
+      // 3. Discrepancia de nodeId entre tópico y payload
+      await expect(
+        service.processHeartbeat(
+          topic,
+          new Uint8Array(
+            Buffer.from(
+              JSON.stringify({
+                nodeId: 'otra-sonda-distinta',
+                status: 'ACTIVE',
+              }),
+            ),
+          ),
+        ),
+      ).resolves.toBeUndefined();
+
+      expect(mockPrisma.esp32Node.findUnique).not.toHaveBeenCalled();
+      expect(mockPrisma.esp32Node.update).not.toHaveBeenCalled();
+    });
+
+    it('simula el watchdog (>15s de inactividad): transiciona automáticamente ACTIVE -> INACTIVE y emite evento WebSocket', async () => {
+      const staleOrangePi: Esp32Node = {
+        ...sampleOrangePiNode,
+        status: NodeStatus.ACTIVE,
+        lastActivityAt: new Date(Date.now() - 20000),
+      };
+      mockPrisma.esp32Node.findMany.mockResolvedValueOnce([staleOrangePi]);
+      mockPrisma.esp32Node.updateMany.mockResolvedValueOnce({ count: 1 });
+
+      const transitionedCount = await scheduler.handleWatchdogTick();
+
+      expect(transitionedCount).toBe(1);
+      expect(mockPrisma.esp32Node.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            status: { in: [NodeStatus.ACTIVE, NodeStatus.EXECUTING] },
+            lastActivityAt: expect.any(Object) as unknown,
+          }) as unknown,
+          data: { status: NodeStatus.INACTIVE },
+        }) as unknown,
+      );
+      expect(mockEventsGateway.emitNodeStatus).toHaveBeenCalledTimes(1);
+      expect(mockEventsGateway.emitNodeStatus).toHaveBeenCalledWith(
+        expect.objectContaining({
+          nodeId: 'edge-opi-users-01',
+          status: NodeStatus.INACTIVE,
+          previousStatus: NodeStatus.ACTIVE,
+          nodeType: NodeType.ORANGE_PI,
+          capabilities: sampleOrangePiNode.capabilities,
+          lastActivityAt: staleOrangePi.lastActivityAt.toISOString(),
+        }),
       );
     });
   });

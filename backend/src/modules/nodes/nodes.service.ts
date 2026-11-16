@@ -7,13 +7,15 @@ import {
   Optional,
   type OnModuleInit,
 } from '@nestjs/common';
-import { AuditEventsGateway } from '../events/audit-events.gateway';
 import { ConfigService } from '@nestjs/config';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
 import { Environment } from '../../config/environment';
-import { PrismaService } from '../../shared/infrastructure/persistence/prisma.service';
-import { MESSAGE_SUBSCRIBER, type MessageSubscriberPort } from '../../shared/application/ports/message-subscriber.port';
 import { NodeStatus, NodeType, type Esp32Node } from '../../generated/prisma/client';
+import { MESSAGE_SUBSCRIBER, type MessageSubscriberPort } from '../../shared/application/ports/message-subscriber.port';
+import { PrismaService } from '../../shared/infrastructure/persistence/prisma.service';
+import { AuditEventsGateway } from '../events/audit-events.gateway';
+import { HeartbeatPayloadDto } from './dto/heartbeat-payload.dto';
 import { RegisterNodeDto } from './dto/register-node.dto';
 
 @Injectable()
@@ -112,6 +114,10 @@ export class NodesService implements OnModuleInit {
       status: nodeResult.status,
       ip: nodeResult.ip,
       capabilities: nodeResult.capabilities,
+      lastActivityAt:
+        nodeResult.lastActivityAt instanceof Date
+          ? nodeResult.lastActivityAt.toISOString()
+          : now.toISOString(),
     });
 
     this.logger.log(
@@ -137,69 +143,199 @@ export class NodesService implements OnModuleInit {
     return node;
   }
 
+  /**
+   * Procesamiento unificado de heartbeats multi-sonda (NG-Micro ESP32 y NG-Edge Orange Pi) - BE-03 / NE-74.
+   * Valida estructura del payload contra el contrato de heartbeat, actualiza lastActivityAt y emite
+   * eventos WebSocket unicamente cuando ocurre una transicion efectiva de estado.
+   */
   async processHeartbeat(topic: string, payload: Uint8Array): Promise<void> {
     const parts = topic.split('/');
-    const topicNodeId = parts.length >= 3 ? parts[2] : null;
+    const topicNodeId = parts.length >= 3 && parts[2] ? parts[2].trim() : null;
 
     let parsed: Record<string, unknown> = {};
-    try {
-      const text = Buffer.from(payload).toString('utf-8').trim();
-      if (text) {
-        parsed = JSON.parse(text) as Record<string, unknown>;
+    const text = Buffer.from(payload).toString('utf-8').trim();
+
+    if (text) {
+      try {
+        const raw: unknown = JSON.parse(text);
+        if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+          this.logger.warn(`Heartbeat descartado en topico '${topic}': el payload JSON no es un objeto valido`);
+          return;
+        }
+        parsed = raw as Record<string, unknown>;
+      } catch {
+        this.logger.warn(`Heartbeat descartado en topico '${topic}': formato JSON malformado`);
+        return;
       }
-    } catch {
-      // Formato no JSON; se asume heartbeat basico referenciado por el topico
     }
 
-    const nodeId = (typeof parsed.nodeId === 'string' && parsed.nodeId) || topicNodeId;
-    if (!nodeId) return;
+    if (parsed.nodeId !== undefined) {
+      if (typeof parsed.nodeId !== 'string' || !parsed.nodeId.trim()) {
+        this.logger.warn(`Heartbeat descartado en topico '${topic}': campo nodeId invalido`);
+        return;
+      }
+      if (topicNodeId && parsed.nodeId.trim() !== topicNodeId) {
+        this.logger.warn(
+          `Heartbeat rechazado: discrepancia entre nodeId del topico ('${topicNodeId}') y del payload ('${parsed.nodeId}')`,
+        );
+        return;
+      }
+    }
+
+    const nodeId = (typeof parsed.nodeId === 'string' && parsed.nodeId.trim()) || topicNodeId;
+    if (!nodeId) {
+      this.logger.warn(`Heartbeat descartado: imposible determinar nodeId en topico '${topic}'`);
+      return;
+    }
+
+    if (parsed.timestamp !== undefined) {
+      const ts = parsed.timestamp;
+      const validIso = typeof ts === 'string' && ts.trim().length > 0 && !Number.isNaN(Date.parse(ts));
+      const validEpoch = typeof ts === 'number' && Number.isInteger(ts) && ts >= 0;
+      if (!validIso && !validEpoch) {
+        this.logger.warn(`Heartbeat descartado para sonda '${nodeId}': timestamp invalido`);
+        return;
+      }
+    }
+
+    if (
+      parsed.metrics !== undefined &&
+      (typeof parsed.metrics !== 'object' || parsed.metrics === null || Array.isArray(parsed.metrics))
+    ) {
+      this.logger.warn(`Heartbeat descartado para sonda '${nodeId}': bloque metrics malformado`);
+      return;
+    }
+
+    const dto = plainToInstance(HeartbeatPayloadDto, {
+      ...parsed,
+      nodeId,
+    });
+
+    const validationErrors = validateSync(dto, {
+      whitelist: false,
+      forbidUnknownValues: false,
+    });
+
+    if (validationErrors.length > 0) {
+      const details = validationErrors.map((err) => err.property).join(', ');
+      this.logger.warn(`Heartbeat invalido descartado para sonda '${nodeId}': campos invalidos (${details})`);
+      return;
+    }
 
     const existing = await this.prisma.esp32Node.findUnique({ where: { nodeId } });
-    if (!existing) return;
+    if (!existing) {
+      this.logger.warn(`Heartbeat ignorado: la sonda '${nodeId}' no se encuentra registrada en el inventario`);
+      return;
+    }
 
-    // Regla de transicion de estados para heartbeats entrantes
-    let targetStatus = existing.status;
-    let errorReason = existing.errorReason;
+    const previousStatus = existing.status;
+    let targetStatus: NodeStatus;
+    let errorReason: string | null;
 
-    if (parsed.status === NodeStatus.ERROR || parsed.status === 'ERROR' || typeof parsed.errorReason === 'string') {
+    const hasExplicitErrorReason =
+      typeof dto.errorReason === 'string' && dto.errorReason.trim().length > 0;
+
+    if (dto.status === NodeStatus.ERROR || hasExplicitErrorReason) {
       targetStatus = NodeStatus.ERROR;
-      errorReason =
-        typeof parsed.errorReason === 'string'
-          ? parsed.errorReason
-          : existing.errorReason || 'Fallo reportado por la sonda';
-    } else if (parsed.status === NodeStatus.EXECUTING || parsed.status === 'EXECUTING') {
+      errorReason = hasExplicitErrorReason
+        ? dto.errorReason!.trim()
+        : existing.errorReason || 'Fallo reportado por la sonda';
+    } else if (dto.status === NodeStatus.EXECUTING) {
       targetStatus = NodeStatus.EXECUTING;
       errorReason = null;
-    } else if (existing.status === NodeStatus.INACTIVE || existing.status === NodeStatus.ACTIVE) {
-      targetStatus = NodeStatus.ACTIVE;
+    } else if (dto.status === NodeStatus.INACTIVE) {
+      targetStatus = NodeStatus.INACTIVE;
+      errorReason = null;
+    } else {
+      targetStatus =
+        !dto.status && existing.status === NodeStatus.EXECUTING
+          ? NodeStatus.EXECUTING
+          : NodeStatus.ACTIVE;
       errorReason = null;
     }
 
-    await this.prisma.esp32Node.update({
+    const normalizedMetrics: Record<string, number> = {};
+    const rawMetrics = dto.metrics;
+    const freeHeapBytes = rawMetrics?.freeHeapBytes ?? dto.freeHeapBytes;
+    const cpuUsagePercent = rawMetrics?.cpuUsagePercent ?? dto.cpuUsagePercent;
+    const memoryUsedBytes = rawMetrics?.memoryUsedBytes ?? dto.memoryUsedBytes;
+    const memoryTotalBytes = rawMetrics?.memoryTotalBytes ?? dto.memoryTotalBytes;
+    const temperatureCelsius = rawMetrics?.temperatureCelsius ?? dto.temperatureCelsius;
+
+    if (freeHeapBytes !== undefined) normalizedMetrics.freeHeapBytes = freeHeapBytes;
+    if (cpuUsagePercent !== undefined) normalizedMetrics.cpuUsagePercent = cpuUsagePercent;
+    if (memoryUsedBytes !== undefined) normalizedMetrics.memoryUsedBytes = memoryUsedBytes;
+    if (memoryTotalBytes !== undefined) normalizedMetrics.memoryTotalBytes = memoryTotalBytes;
+    if (temperatureCelsius !== undefined) normalizedMetrics.temperatureCelsius = temperatureCelsius;
+    if (dto.uptimeMs !== undefined) normalizedMetrics.uptimeMs = dto.uptimeMs;
+
+    const now = new Date();
+    const updatedNode = await this.prisma.esp32Node.update({
       where: { nodeId },
       data: {
-        lastActivityAt: new Date(),
+        lastActivityAt: now,
         status: targetStatus,
         errorReason,
-        ...(typeof parsed.firmwareVersion === 'string' ? { firmwareVersion: parsed.firmwareVersion } : {}),
+        ...(typeof dto.firmwareVersion === 'string' ? { firmwareVersion: dto.firmwareVersion } : {}),
       },
     });
-    this.logger.log(`💓 Heartbeat recibido de sonda '${nodeId}' -> Estado: ${targetStatus}`);
-    this.eventsGateway?.emitNodeStatus({ nodeId, status: targetStatus });
+
+    const effectiveNode = updatedNode ?? {
+      ...existing,
+      status: targetStatus,
+      lastActivityAt: now,
+      errorReason,
+    };
+
+    const hasMetrics = Object.keys(normalizedMetrics).length > 0;
+    const metricsSummary = hasMetrics ? ` | Metricas: ${JSON.stringify(normalizedMetrics)}` : '';
+    this.logger.log(
+      `💓 Heartbeat recibido de sonda '${nodeId}' (${effectiveNode.nodeType}) -> Estado: ${targetStatus}${metricsSummary}`,
+    );
+
+    const statusChanged = previousStatus !== targetStatus;
+    const errorReasonChanged =
+      targetStatus === NodeStatus.ERROR && existing.errorReason !== errorReason;
+
+    if (statusChanged || errorReasonChanged) {
+      this.logger.log(
+        `🔄 Transicion de estado en sonda '${nodeId}' (${effectiveNode.nodeType}): ${previousStatus} -> ${targetStatus}`,
+      );
+      this.eventsGateway?.emitNodeStatus({
+        nodeId,
+        status: targetStatus,
+        previousStatus,
+        nodeType: effectiveNode.nodeType,
+        capabilities: effectiveNode.capabilities,
+        lastActivityAt: now.toISOString(),
+        errorReason,
+        ...(hasMetrics ? { metrics: normalizedMetrics } : {}),
+      });
+    }
   }
 
-  @Cron(CronExpression.EVERY_5_SECONDS)
   async handleInactivityCron(): Promise<void> {
     await this.checkInactiveNodes();
   }
 
-  // Calculo de umbral para detectar sondas inactivas en ACTIVE o EXECUTING
+  /**
+   * Evalua el umbral de inactividad (>15s por defecto) para sondas ESP32 y ORANGE_PI
+   * en estado ACTIVE o EXECUTING, transicionandolas a INACTIVE y emitiendo eventos en tiempo real.
+   */
   async checkInactiveNodes(customTimeoutMs?: number): Promise<number> {
     const timeoutMs =
       customTimeoutMs ??
       this.config.get('NODE_HEARTBEAT_TIMEOUT_MS', { infer: true }) ??
       15000;
     const threshold = new Date(Date.now() - timeoutMs);
+
+    const staleNodes =
+      (await this.prisma.esp32Node.findMany({
+        where: {
+           status: { in: [NodeStatus.ACTIVE, NodeStatus.EXECUTING] },
+           lastActivityAt: { lt: threshold },
+        },
+      })) ?? [];
 
     const updated = await this.prisma.esp32Node.updateMany({
       where: {
@@ -211,10 +347,32 @@ export class NodesService implements OnModuleInit {
       },
     });
 
-    if (updated.count > 0) {
-      this.logger.warn(`Sondas en transicion a INACTIVE por timeout: ${updated.count}`);
+    const count = updated?.count ?? staleNodes.length;
+
+    for (const node of staleNodes) {
+      const lastActivityIso =
+        node.lastActivityAt instanceof Date
+          ? node.lastActivityAt.toISOString()
+          : new Date(node.lastActivityAt).toISOString();
+
+      this.logger.warn(
+        `⚠️ Watchdog: Sonda '${node.nodeId}' (${node.nodeType}) marcada como INACTIVE tras superar ${timeoutMs}ms sin heartbeat (ultima actividad: ${lastActivityIso})`,
+      );
+
+      this.eventsGateway?.emitNodeStatus({
+        nodeId: node.nodeId,
+        status: NodeStatus.INACTIVE,
+        previousStatus: node.status,
+        nodeType: node.nodeType,
+        capabilities: node.capabilities,
+        lastActivityAt: lastActivityIso,
+      });
     }
 
-    return updated.count;
+    if (count > 0) {
+      this.logger.warn(`Sondas en transicion a INACTIVE por timeout: ${count}`);
+    }
+
+    return count;
   }
 }

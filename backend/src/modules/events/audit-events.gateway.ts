@@ -15,6 +15,18 @@ export interface WebSocketEventMessage<T = unknown> {
   timestamp: string;
 }
 
+export interface NodeStatusChangedNotification {
+  nodeId: string;
+  status: string;
+  previousStatus?: string;
+  nodeType?: string;
+  capabilities?: string[];
+  ip?: string;
+  lastActivityAt?: string | Date;
+  errorReason?: string | null;
+  metrics?: Record<string, unknown>;
+}
+
 @Injectable()
 @WebSocketGateway({ path: '/ws' })
 export class AuditEventsGateway
@@ -72,6 +84,52 @@ export class AuditEventsGateway
 
   emitNodeStatus(data: unknown): void {
     this.broadcast('node:status', data);
+
+    if (
+      data &&
+      typeof data === 'object' &&
+      'nodeId' in data &&
+      typeof (data as { nodeId?: unknown }).nodeId === 'string' &&
+      'status' in data &&
+      typeof (data as { status?: unknown }).status === 'string'
+    ) {
+      this.emitNodeStatusChanged(data as NodeStatusChangedNotification);
+    }
+  }
+
+  emitNodeStatusChanged(data: NodeStatusChangedNotification): void {
+    const occurredAt =
+      data.lastActivityAt instanceof Date
+        ? data.lastActivityAt.toISOString()
+        : typeof data.lastActivityAt === 'string' && data.lastActivityAt
+          ? data.lastActivityAt
+          : new Date().toISOString();
+
+    this.broadcast('node.status.changed', {
+      eventType: 'node.status.changed',
+      version: 1,
+      occurredAt,
+      nodeId: data.nodeId,
+      status: data.status,
+      previousStatus: data.previousStatus ?? data.status,
+      nodeType: data.nodeType,
+      capabilities: data.capabilities,
+      lastActivityAt: occurredAt,
+      ip: data.ip,
+      errorReason: data.errorReason ?? null,
+      metrics: data.metrics,
+      auditId: null,
+      executionId: null,
+      testCaseId: null,
+      payload: {
+        previousStatus: data.previousStatus ?? data.status,
+        status: data.status,
+        nodeType: data.nodeType,
+        capabilities: data.capabilities,
+        lastActivityAt: occurredAt,
+        errorReason: data.errorReason ?? null,
+      },
+    });
   }
 
   emitTelemetryReceived(data: unknown): void {

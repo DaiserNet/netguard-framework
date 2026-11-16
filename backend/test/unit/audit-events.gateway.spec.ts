@@ -68,4 +68,47 @@ describe('AuditEventsGateway (HU-015 / NE-40)', () => {
     gateway.emitTelemetryReceived({ rttMs: 25 });
     expect((JSON.parse(sendMock.mock.calls[3][0]) as { event: string }).event).toBe('telemetry:received');
   });
+
+  it('emite evento node.status.changed cuando una sonda (ESP32 u ORANGE_PI) transiciona de estado (BE-03)', () => {
+    const sendMock = jest.fn<void, [string]>();
+    const client = { readyState: 1, send: sendMock } as unknown as WebSocket;
+    const mockServer = { clients: new Set([client]) } as unknown as Server;
+
+    gateway.afterInit(mockServer);
+
+    gateway.emitNodeStatus({
+      nodeId: 'opi-edge-01',
+      status: 'ACTIVE',
+      previousStatus: 'INACTIVE',
+      nodeType: 'ORANGE_PI',
+      capabilities: ['TCP_CONNECT', 'DNS_CHECK', 'PCAP'],
+      lastActivityAt: '2026-11-15T12:00:00.000Z',
+    });
+
+    expect(sendMock).toHaveBeenCalledTimes(2);
+    const legacyFrame = JSON.parse(sendMock.mock.calls[0][0]) as { event: string; data: { nodeId: string } };
+    const changedFrame = JSON.parse(sendMock.mock.calls[1][0]) as {
+      event: string;
+      data: {
+        eventType: string;
+        nodeId: string;
+        status: string;
+        nodeType: string;
+        capabilities: string[];
+        lastActivityAt: string;
+        payload: { status: string; previousStatus: string };
+      };
+    };
+
+    expect(legacyFrame.event).toBe('node:status');
+    expect(changedFrame.event).toBe('node.status.changed');
+    expect(changedFrame.data.eventType).toBe('node.status.changed');
+    expect(changedFrame.data.nodeId).toBe('opi-edge-01');
+    expect(changedFrame.data.status).toBe('ACTIVE');
+    expect(changedFrame.data.nodeType).toBe('ORANGE_PI');
+    expect(changedFrame.data.capabilities).toEqual(['TCP_CONNECT', 'DNS_CHECK', 'PCAP']);
+    expect(changedFrame.data.lastActivityAt).toBe('2026-11-15T12:00:00.000Z');
+    expect(changedFrame.data.payload.previousStatus).toBe('INACTIVE');
+    expect(changedFrame.data.payload.status).toBe('ACTIVE');
+  });
 });
