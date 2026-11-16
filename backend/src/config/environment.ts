@@ -90,6 +90,10 @@ export class Environment {
   @IsString()
   @IsNotEmpty()
   JWT_EXPIRES_IN = '8h';
+
+  @IsOptional()
+  @IsString()
+  PCAP_STORAGE_DIR = 'storage/pcap';
 }
 
 /**

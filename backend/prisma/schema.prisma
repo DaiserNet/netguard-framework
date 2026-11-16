@@ -47,6 +47,7 @@ model Esp32Node {
   // Relaciones
   executions      TestExecution[]
   auditEvidence   AuditEvidence[]
+  pcapEvidences   PcapEvidence[]
   topologySources TopologyEdge[]  @relation("SourceNode")
   topologyTargets TopologyEdge[]  @relation("TargetNode")
 
@@ -178,6 +179,7 @@ model TestExecution {
   telemetryEvents       TelemetryEvent[]
   evaluationTelemetry   TelemetryEvent?   @relation("EvaluationSource", fields: [evaluationTelemetryId], references: [id], onDelete: Restrict)
   auditEvidence         AuditEvidence[]
+  pcapEvidences         PcapEvidence[]
 
   @@index([evaluation, testCaseId], map: "idx_test_executions_evaluation_case")
   @@index([testCaseId], map: "idx_test_executions_test_case_id")
@@ -235,6 +237,28 @@ model AuditEvidence {
 
   @@index([auditId, executionCreatedAt], map: "idx_audit_evidence_audit_time")
   @@map("audit_evidence")
+}
+
+// BE-07 (HU-041): Registro e inmutabilidad forense de capturas binarias PCAP
+model PcapEvidence {
+  id            String        @id @default(uuid()) @map("id") @db.Uuid
+  executionId   String        @map("execution_id") @db.Uuid
+  nodeId        String        @map("node_id") @db.VarChar(50)
+  fileName      String        @map("file_name") @db.VarChar(255)
+  fileSizeBytes Int           @map("file_size_bytes")
+  sha256Hash    String        @map("sha256_hash") @db.VarChar(64)
+  storagePath   String        @map("storage_path") @db.VarChar(500)
+  mimeType      String        @default("application/vnd.tcpdump.pcap") @map("mime_type") @db.VarChar(100)
+  status        String        @default("VERIFIED") @map("status") @db.VarChar(30)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  execution     TestExecution @relation(fields: [executionId], references: [executionId], onDelete: Restrict)
+  node          Esp32Node     @relation(fields: [nodeId], references: [nodeId], onDelete: Restrict)
+
+  @@unique([executionId, sha256Hash], map: "uq_pcap_evidence_execution_hash")
+  @@index([executionId], map: "idx_pcap_evidences_execution_id")
+  @@index([nodeId], map: "idx_pcap_evidences_node_id")
+  @@map("pcap_evidences")
 }
 
 // ------------------------------------------------------------------------------
