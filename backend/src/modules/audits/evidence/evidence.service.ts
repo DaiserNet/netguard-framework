@@ -1,4 +1,12 @@
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException, Optional, type OnModuleInit } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+  type OnModuleInit,
+} from '@nestjs/common';
 import { AuditEventsGateway } from '../../events/audit-events.gateway';
 import { randomUUID } from 'node:crypto';
 import { plainToInstance } from 'class-transformer';
@@ -8,6 +16,7 @@ import { MESSAGE_SUBSCRIBER, type MessageSubscriberPort } from '../../../shared/
 import {
   ExecutionStatus,
   NodeStatus,
+  TestVector,
   type Prisma,
   type AuditEvidence,
   type TelemetryEvent,
@@ -48,6 +57,9 @@ export class EvidenceService implements OnModuleInit {
     }
   }
 
+  /**
+   * Ingesta, validacion y evaluacion forense de telemetria TCP / Recon Edge (BE-05 / NE-37).
+   */
   async processTelemetry(topic: string, rawPayload: Uint8Array): Promise<ProcessTelemetryResult | null> {
     const rawString = Buffer.from(rawPayload).toString('utf-8').trim();
     if (!rawString) {
@@ -87,37 +99,78 @@ export class EvidenceService implements OnModuleInit {
     }
 
     if (execution.nodeId !== dto.nodeId) {
-      throw new BadRequestException(`Sonda incongruente: ejecucion pertenece a ${execution.nodeId}, recibida de ${dto.nodeId}`);
+      throw new BadRequestException(
+        `Sonda incongruente: ejecucion pertenece a ${execution.nodeId}, recibida de ${dto.nodeId}`,
+      );
     }
 
-    if (execution.status === ExecutionStatus.COMPLETED) {
-      this.logger.warn(`Ejecucion ${dto.executionId} ya fue procesada; telemetria descartada para evitar sobreescritura`);
+    // Idempotencia: Si ya fue procesada, se devuelve la evidencia existente sin duplicar registros en BD
+    if (execution.status === ExecutionStatus.COMPLETED || execution.status === ExecutionStatus.ERROR) {
+      this.logger.warn(
+        `Ejecucion ${dto.executionId} ya fue procesada (estado=${execution.status}); telemetria descartada para evitar sobreescritura`,
+      );
+      const existingEvidence = await this.prisma.auditEvidence.findFirst({
+        where: { executionId: dto.executionId },
+        include: { telemetry: true },
+      });
+      if (existingEvidence && existingEvidence.telemetry) {
+        return {
+          evidence: existingEvidence,
+          telemetry: existingEvidence.telemetry,
+          verdict: execution.evaluation || (execution.status === ExecutionStatus.ERROR ? 'ERROR' : 'PASS'),
+          reason: 'Resultado previamente procesado (idempotente)',
+        };
+      }
       return null;
     }
 
+    // Determinar resultado observado (ALLOWED / BLOCKED / UNREACHABLE)
     let observed = dto.observedResult;
+    const isReconVector =
+      execution.testCase.vector === TestVector.RECONNAISSANCE ||
+      dto.vector === 'LIMITED_RECON' ||
+      dto.vector === 'RECONNAISSANCE' ||
+      dto.vector === 'TCP_PORT_CHECK';
+
     if (!observed) {
-      switch (dto.status) {
-        case TelemetryStatus.SUCCESS:
-          observed = ObservedResult.ALLOWED;
-          break;
-        case TelemetryStatus.REFUSED:
-        case TelemetryStatus.TIMEOUT:
-          observed = ObservedResult.BLOCKED;
-          break;
-        case TelemetryStatus.UNREACHABLE:
-          observed = ObservedResult.UNREACHABLE;
-          break;
-        default:
-          observed = ObservedResult.BLOCKED;
+      if (isReconVector) {
+        const hasOpenPorts = Array.isArray(dto.metrics?.openPorts) && dto.metrics.openPorts.length > 0;
+        observed = hasOpenPorts ? ObservedResult.ALLOWED : ObservedResult.BLOCKED;
+      } else {
+        switch (dto.status) {
+          case TelemetryStatus.SUCCESS:
+            observed = ObservedResult.ALLOWED;
+            break;
+          case TelemetryStatus.REFUSED:
+          case TelemetryStatus.TIMEOUT:
+            observed = ObservedResult.BLOCKED;
+            break;
+          case TelemetryStatus.UNREACHABLE:
+            observed = ObservedResult.UNREACHABLE;
+            break;
+          default:
+            observed = ObservedResult.BLOCKED;
+        }
       }
     }
 
+    // Evaluacion de postura mediante el motor forense
     const evaluation = this.evaluator.evaluate(
       execution.testCase.expectedResult,
       observed,
       dto.status,
       dto.error,
+      {
+        vector: String(execution.testCase.vector),
+        port: execution.testCase.port,
+        openPorts: dto.metrics?.openPorts,
+        closedPorts: dto.metrics?.closedPorts,
+        filteredPorts: dto.metrics?.filteredPorts,
+        portObservations: dto.metrics?.portObservations,
+        durationMs: dto.durationMs,
+        rttMs: dto.metrics?.rttMs,
+        rawDiagnostic: dto.metrics?.rawDiagnostic,
+      },
     );
 
     const telemetryId = randomUUID();
@@ -129,7 +182,10 @@ export class EvidenceService implements OnModuleInit {
     const detailsJson: Prisma.InputJsonValue = JSON.parse(
       JSON.stringify({
         status: dto.status,
+        diagnostic: evaluation.diagnostic ?? null,
+        forensicNote: evaluation.forensicNote ?? null,
         metrics: dto.metrics ?? {},
+        portObservations: evaluation.portEvaluations ?? dto.metrics?.portObservations ?? [],
         error: dto.error ?? null,
         raw: parsed,
       }),
@@ -209,10 +265,13 @@ export class EvidenceService implements OnModuleInit {
       targetId: execution.testCase.targetId,
       verdict: evaluation.verdict,
       reason: evaluation.reason,
+      forensicNote: evaluation.forensicNote,
+      diagnostic: evaluation.diagnostic,
       observedResult: observed,
       durationMs,
       evidenceId: txResult.evidence.telemetryId,
       telemetryId,
+      metrics: dto.metrics ?? {},
     });
 
     return txResult;

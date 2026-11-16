@@ -425,4 +425,170 @@ describe('EvidenceService (NE-37 / HU-012, NE-38 / HU-013, NE-39 / HU-014)', () 
       expect(result).toEqual(mockList);
     });
   });
+
+  describe('Ingesta y Evaluacion Forense de Telemetria Edge y LIMITED_RECON (BE-05)', () => {
+    const edgeNode: Esp32Node = {
+      nodeId: 'opi-edge-01',
+      nodeType: NodeType.ORANGE_PI,
+      capabilities: ['TCP_CONNECT', 'TCP_PORT_CHECK', 'LIMITED_RECON', 'DNS_CHECK', 'TLS_CHECK', 'PCAP'],
+      architecture: 'arm64',
+      firmwareVersion: '2.0.0-edge',
+      ip: '10.50.10.50',
+      logicalSegment: 'USERS',
+      status: NodeStatus.EXECUTING,
+      lastActivityAt: new Date('2026-11-16T00:00:00Z'),
+      errorReason: null,
+      registeredAt: new Date('2026-11-16T00:00:00Z'),
+      createdAt: new Date('2026-11-16T00:00:00Z'),
+      updatedAt: new Date('2026-11-16T00:00:00Z'),
+    };
+
+    const edgeReconCase: TestCase = {
+      id: 'c0a80101-0000-0000-0000-000000000002',
+      auditId: 'AUDIT-EDGE-RECON',
+      sourceNodeId: 'opi-edge-01',
+      targetId: 'srv-debian-01',
+      protocol: 'TCP',
+      port: null,
+      vector: TestVector.RECONNAISSANCE,
+      expectedResult: ExpectedResult.BLOCKED,
+      createdAt: new Date('2026-11-16T00:00:00Z'),
+    };
+
+    const edgeExecution: TestExecution & { testCase: TestCase; node: Esp32Node } = {
+      executionId: 'bb112233-4455-6677-8899-aabbccddeeff',
+      testCaseId: edgeReconCase.id,
+      nodeId: 'opi-edge-01',
+      status: ExecutionStatus.SENT,
+      evaluation: null,
+      evaluatedAt: null,
+      evaluationTelemetryId: null,
+      sentAt: new Date('2026-11-16T00:01:00Z'),
+      errorCode: null,
+      createdAt: new Date('2026-11-16T00:00:00Z'),
+      updatedAt: new Date('2026-11-16T00:01:00Z'),
+      testCase: edgeReconCase,
+      node: edgeNode,
+    };
+
+    it('procesa telemetria de LIMITED_RECON persistiendo observaciones individuales por puerto', async () => {
+      mockPrisma.testExecution.findUnique.mockResolvedValue(edgeExecution);
+      mockPrisma.telemetryEvent.create.mockImplementation((args: { data: Record<string, unknown> }) =>
+        Promise.resolve({ id: args.data.id, ...args.data }),
+      );
+      mockPrisma.auditEvidence.create.mockImplementation((args: { data: Record<string, unknown> }) =>
+        Promise.resolve({ ...args.data }),
+      );
+      mockPrisma.testExecution.update.mockResolvedValue({});
+      mockPrisma.esp32Node.update.mockResolvedValue({});
+
+      const topic = 'netguard/nodes/opi-edge-01/telemetry';
+      const payload = Buffer.from(
+        JSON.stringify({
+          executionId: 'bb112233-4455-6677-8899-aabbccddeeff',
+          nodeId: 'opi-edge-01',
+          targetId: 'srv-debian-01',
+          timestamp: '2026-11-16T00:02:00Z',
+          status: TelemetryStatus.SUCCESS,
+          metrics: {
+            openPorts: [8080],
+            closedPorts: [80],
+            filteredPorts: [22, 443],
+          },
+        }),
+      );
+
+      const result = await service.processTelemetry(topic, payload);
+
+      expect(result).toBeDefined();
+      expect(result?.verdict).toBe('FAIL'); // Política esperaba BLOCKED pero se detectó 8080 abierto
+      expect(result?.reason).toContain('8080');
+
+      // Verifica que la persistencia en telemetryEvent incluya las observaciones individuales
+      expect(mockPrisma.telemetryEvent.create).toHaveBeenCalledWith(
+        (expect.objectContaining({
+          data: (expect.objectContaining({
+            sourceNodeId: 'opi-edge-01',
+            observedResult: ObservedResult.ALLOWED,
+            details: (expect.objectContaining({
+              diagnostic: 'UNAUTHORIZED_PORTS_EXPOSED',
+              portObservations: (expect.arrayContaining([
+                expect.objectContaining({ port: 8080, status: 'OPEN', observedResult: 'ALLOWED' }),
+                expect.objectContaining({ port: 80, status: 'CLOSED', observedResult: 'BLOCKED' }),
+                expect.objectContaining({ port: 22, status: 'FILTERED', observedResult: 'BLOCKED' }),
+                expect.objectContaining({ port: 443, status: 'FILTERED', observedResult: 'BLOCKED' }),
+              ]) as unknown),
+            }) as unknown),
+          }) as unknown),
+        }) as unknown),
+      );
+    });
+
+    it('dictamina PASS en LIMITED_RECON cuando todos los puertos estan debidamente bloqueados (RST o DROP)', async () => {
+      mockPrisma.testExecution.findUnique.mockResolvedValue(edgeExecution);
+      mockPrisma.telemetryEvent.create.mockImplementation((args: { data: Record<string, unknown> }) =>
+        Promise.resolve({ id: args.data.id, ...args.data }),
+      );
+      mockPrisma.auditEvidence.create.mockImplementation((args: { data: Record<string, unknown> }) =>
+        Promise.resolve({ ...args.data }),
+      );
+      mockPrisma.testExecution.update.mockResolvedValue({});
+      mockPrisma.esp32Node.update.mockResolvedValue({});
+
+      const topic = 'netguard/nodes/opi-edge-01/telemetry';
+      const payload = Buffer.from(
+        JSON.stringify({
+          executionId: 'bb112233-4455-6677-8899-aabbccddeeff',
+          nodeId: 'opi-edge-01',
+          targetId: 'srv-debian-01',
+          timestamp: '2026-11-16T00:02:00Z',
+          status: TelemetryStatus.REFUSED,
+          metrics: {
+            openPorts: [],
+            closedPorts: [22, 80],
+            filteredPorts: [443, 8080],
+          },
+        }),
+      );
+
+      const result = await service.processTelemetry(topic, payload);
+
+      expect(result?.verdict).toBe('PASS');
+      expect(result?.reason).toContain('bloqueo corroborado en 4 puertos');
+    });
+
+    it('garantiza idempotencia retornando el resultado previo sin duplicar registros si la ejecucion ya esta COMPLETED', async () => {
+      const completedExecution = {
+        ...edgeExecution,
+        status: ExecutionStatus.COMPLETED,
+        evaluation: 'PASS',
+      };
+      mockPrisma.testExecution.findUnique.mockResolvedValue(completedExecution);
+      const existingEvidence = {
+        telemetryId: 'tel-prev-01',
+        executionId: edgeExecution.executionId,
+        auditId: edgeReconCase.auditId,
+        telemetry: { id: 'tel-prev-01' },
+      };
+      mockPrisma.auditEvidence.findFirst.mockResolvedValue(existingEvidence);
+
+      const topic = 'netguard/nodes/opi-edge-01/telemetry';
+      const payload = Buffer.from(
+        JSON.stringify({
+          executionId: edgeExecution.executionId,
+          nodeId: 'opi-edge-01',
+          targetId: 'srv-debian-01',
+          timestamp: '2026-11-16T00:03:00Z',
+          status: TelemetryStatus.SUCCESS,
+        }),
+      );
+
+      const result = await service.processTelemetry(topic, payload);
+
+      expect(result).toBeDefined();
+      expect(result?.reason).toContain('idempotente');
+      expect(mockPrisma.telemetryEvent.create).not.toHaveBeenCalled();
+      expect(mockPrisma.auditEvidence.create).not.toHaveBeenCalled();
+    });
+  });
 });
