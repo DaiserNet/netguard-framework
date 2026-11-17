@@ -14,6 +14,7 @@
     "start:prod": "node dist/main.js",
     "lint": "eslint \"{src,test}/**/*.ts\"",
     "test": "jest --runInBand",
+    "test:e2e": "jest --runInBand --roots test/integration --testMatch \"**/*.e2e-spec.ts\"",
     "test:watch": "jest --watch",
     "test:cov": "jest --runInBand --coverage",
     "prisma:generate": "prisma generate",
@@ -30,7 +31,8 @@
     "postinstall": "prisma generate",
     "seed:topology": "node scripts/seed-topology.cjs",
     "seed:cases": "node scripts/seed-test-cases.cjs",
-    "simulate:node": "node scripts/simulate-node.cjs"
+    "simulate:node": "node scripts/simulate-node.cjs",
+    "simulate:edge": "node scripts/simulate-edge-node.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.0",

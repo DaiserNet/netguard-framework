@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AuditsService } from './audits.service';
 import { AuditQueryDto } from './dto/audit-query.dto';
@@ -14,8 +14,13 @@ export class AuditsController {
   }
 
   @Get('history')
-  async getAuditHistory(@Query('auditId') auditId?: string) {
-    return this.auditsService.getHistory(auditId);
+  async getAuditHistory(@Query() query: AuditQueryDto) {
+    return this.auditsService.getHistory(query);
+  }
+
+  @Get('executions/:executionId')
+  async getExecutionDetail(@Param('executionId', ParseUUIDPipe) executionId: string) {
+    return this.auditsService.findExecutionById(executionId);
   }
 
   @Get(':auditId')

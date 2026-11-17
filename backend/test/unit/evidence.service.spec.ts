@@ -25,6 +25,7 @@ describe('EvidenceService (NE-37 / HU-012, NE-38 / HU-013, NE-39 / HU-014)', () 
   };
   let mockEventsGateway: {
     emitExecutionCompleted: jest.Mock;
+    emitExecutionLifecycle: jest.Mock;
   };
   let mockPrisma: {
     testExecution: {
@@ -38,6 +39,9 @@ describe('EvidenceService (NE-37 / HU-012, NE-38 / HU-013, NE-39 / HU-014)', () 
       create: jest.Mock;
       findMany: jest.Mock;
       findFirst: jest.Mock;
+    };
+    pcapEvidence: {
+      findMany: jest.Mock;
     };
     esp32Node: {
       update: jest.Mock;
@@ -108,6 +112,9 @@ describe('EvidenceService (NE-37 / HU-012, NE-38 / HU-013, NE-39 / HU-014)', () 
         findMany: jest.fn(),
         findFirst: jest.fn(),
       },
+      pcapEvidence: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       esp32Node: {
         update: jest.fn(),
       },
@@ -121,6 +128,7 @@ describe('EvidenceService (NE-37 / HU-012, NE-38 / HU-013, NE-39 / HU-014)', () 
 
     mockEventsGateway = {
       emitExecutionCompleted: jest.fn(),
+      emitExecutionLifecycle: jest.fn(),
     };
 
     service = new EvidenceService(
@@ -853,6 +861,193 @@ describe('EvidenceService (NE-37 / HU-012, NE-38 / HU-013, NE-39 / HU-014)', () 
       expect(result).toBeDefined();
       expect(result?.verdict).toBe('PASS');
       expect(result?.reason).toContain('NXDOMAIN');
+    });
+  });
+
+  describe('Progreso de ejecucion, errores MQTT y referencias PCAP (BE-08)', () => {
+    it('suscribe los canales telemetry, result y error al inicializar el modulo', async () => {
+      await service.onModuleInit();
+      expect(mockSubscriber.subscribe).toHaveBeenCalledWith(
+        'netguard/nodes/+/telemetry',
+        (expect.any(Function) as unknown),
+      );
+      expect(mockSubscriber.subscribe).toHaveBeenCalledWith(
+        'netguard/nodes/+/result',
+        (expect.any(Function) as unknown),
+      );
+      expect(mockSubscriber.subscribe).toHaveBeenCalledWith(
+        'netguard/nodes/+/error',
+        (expect.any(Function) as unknown),
+      );
+    });
+
+    it('transiciona SENT -> RECEIVED -> RUNNING e ignora regresion RUNNING -> RECEIVED', async () => {
+      mockPrisma.testExecution.findUnique
+        .mockResolvedValueOnce({ ...sampleExecution, status: ExecutionStatus.SENT })
+        .mockResolvedValueOnce({ ...sampleExecution, status: ExecutionStatus.RECEIVED })
+        .mockResolvedValueOnce({ ...sampleExecution, status: ExecutionStatus.RUNNING });
+      mockPrisma.testExecution.update.mockResolvedValue({});
+
+      const receivedOutcome = await service.processExecutionProgress(
+        'netguard/nodes/esp32-001/result',
+        Buffer.from(
+          JSON.stringify({
+            executionId: sampleExecution.executionId,
+            nodeId: 'esp32-001',
+            status: 'RECEIVED',
+            vector: 'PCAP',
+            timestamp: '2026-11-16T10:00:01.000Z',
+          }),
+        ),
+      );
+
+      expect(receivedOutcome).toEqual({
+        executionId: sampleExecution.executionId,
+        nodeId: 'esp32-001',
+        status: ExecutionStatus.RECEIVED,
+        updated: true,
+      });
+
+      const runningOutcome = await service.processExecutionProgress(
+        'netguard/nodes/esp32-001/result',
+        Buffer.from(
+          JSON.stringify({
+            executionId: sampleExecution.executionId,
+            nodeId: 'esp32-001',
+            status: 'RUNNING',
+            vector: 'PCAP',
+            timestamp: '2026-11-16T10:00:02.000Z',
+          }),
+        ),
+      );
+
+      expect(runningOutcome).toEqual({
+        executionId: sampleExecution.executionId,
+        nodeId: 'esp32-001',
+        status: ExecutionStatus.RUNNING,
+        updated: true,
+      });
+
+      const downgraded = await service.processExecutionProgress(
+        'netguard/nodes/esp32-001/result',
+        Buffer.from(
+          JSON.stringify({
+            executionId: sampleExecution.executionId,
+            nodeId: 'esp32-001',
+            status: 'RECEIVED',
+            vector: 'PCAP',
+          }),
+        ),
+      );
+
+      expect(downgraded).toEqual({
+        executionId: sampleExecution.executionId,
+        nodeId: 'esp32-001',
+        status: ExecutionStatus.RUNNING,
+        updated: false,
+      });
+      expect(mockEventsGateway.emitExecutionLifecycle).toHaveBeenCalledTimes(2);
+    });
+
+    it('procesa error de sonda y transiciona ejecucion a ERROR con codigo de error', async () => {
+      mockPrisma.testExecution.findUnique.mockResolvedValue({
+        ...sampleExecution,
+        status: ExecutionStatus.RUNNING,
+      });
+      mockPrisma.testExecution.update.mockResolvedValue({});
+
+      const outcome = await service.processExecutionError(
+        'netguard/nodes/esp32-001/error',
+        Buffer.from(
+          JSON.stringify({
+            executionId: sampleExecution.executionId,
+            nodeId: 'esp32-001',
+            errorCode: 'PCAP_INTERFACE_DOWN',
+            error: 'La interfaz eth0 no esta disponible',
+            vector: 'PCAP',
+          }),
+        ),
+      );
+
+      expect(outcome).toEqual({
+        executionId: sampleExecution.executionId,
+        nodeId: 'esp32-001',
+        status: ExecutionStatus.ERROR,
+        updated: true,
+      });
+      expect(mockPrisma.testExecution.update).toHaveBeenCalledWith(
+        (expect.objectContaining({
+          where: { executionId: sampleExecution.executionId },
+          data: expect.objectContaining({
+            status: ExecutionStatus.ERROR,
+            evaluation: Evaluation.ERROR,
+            errorCode: 'PCAP_INTERFACE_DOWN',
+          }) as unknown,
+        }) as unknown),
+      );
+      expect(mockEventsGateway.emitExecutionLifecycle).toHaveBeenCalledWith(
+        expect.objectContaining({
+          executionId: sampleExecution.executionId,
+          status: 'ERROR',
+          errorCode: 'PCAP_INTERFACE_DOWN',
+        }),
+      );
+    });
+
+    it('propaga referencias pcapEvidences verificadas al completar telemetria', async () => {
+      const pcapId = '44444444-4444-4444-8444-444444444444';
+      mockPrisma.testExecution.findUnique.mockResolvedValue({ ...sampleExecution });
+      mockPrisma.telemetryEvent.create.mockResolvedValue({ id: 501 });
+      mockPrisma.auditEvidence.create.mockResolvedValue({ id: 'ev-pcap-1' });
+      mockPrisma.testExecution.update.mockResolvedValue({
+        executionId: sampleExecution.executionId,
+        status: ExecutionStatus.COMPLETED,
+        evaluation: Evaluation.PASS,
+      });
+      mockPrisma.pcapEvidence.findMany.mockResolvedValue([
+        {
+          id: pcapId,
+          fileName: `${sampleExecution.executionId}.pcap`,
+          fileSizeBytes: 128,
+          sha256Hash: 'd'.repeat(64),
+          status: 'VERIFIED',
+        },
+      ]);
+
+      await service.processTelemetry(
+        'netguard/nodes/esp32-001/telemetry',
+        Buffer.from(
+          JSON.stringify({
+            executionId: sampleExecution.executionId,
+            nodeId: 'esp32-001',
+            targetId: 'asset-web-01',
+            timestamp: '2026-11-16T10:00:05.000Z',
+            status: TelemetryStatus.SUCCESS,
+            observedResult: ObservedResult.ALLOWED,
+            durationMs: 120,
+            vector: 'PCAP',
+            metrics: {
+              pcapEvidence: {
+                pcapSha256: 'd'.repeat(64),
+                pcapSizeBytes: 128,
+              },
+            },
+          }),
+        ),
+      );
+
+      expect(mockEventsGateway.emitExecutionCompleted).toHaveBeenCalledWith(
+        expect.objectContaining({
+          executionId: sampleExecution.executionId,
+          pcapEvidences: [
+            expect.objectContaining({
+              id: pcapId,
+              sha256Hash: 'd'.repeat(64),
+              downloadUrl: `/api/v1/evidence/pcap/${pcapId}/download`,
+            }),
+          ],
+        }),
+      );
     });
   });
 });

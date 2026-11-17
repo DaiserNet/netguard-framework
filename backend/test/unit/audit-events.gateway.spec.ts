@@ -111,4 +111,83 @@ describe('AuditEventsGateway (HU-015 / NE-40)', () => {
     expect(changedFrame.data.payload.previousStatus).toBe('INACTIVE');
     expect(changedFrame.data.payload.status).toBe('ACTIVE');
   });
+
+  it('emite ciclo completo de ejecucion execution:lifecycle y trazabilidad PCAP (BE-08)', () => {
+    const sendMock = jest.fn<void, [string]>();
+    const client = { readyState: 1, send: sendMock } as unknown as WebSocket;
+    const mockServer = { clients: new Set([client]) } as unknown as Server;
+
+    gateway.afterInit(mockServer);
+
+    gateway.emitExecutionDispatched({
+      executionId: 'f5fb065f-0005-8998-fe9f-f953b9a901ff',
+      testCaseId: 'tc-edge-01',
+      auditId: 'AUDIT-EDGE-01',
+      nodeId: 'opi-edge-01',
+      nodeType: 'ORANGE_PI',
+      vector: 'PCAP',
+      expectedResult: 'ALLOWED',
+      status: 'SENT',
+    });
+
+    gateway.emitExecutionLifecycle({
+      executionId: 'f5fb065f-0005-8998-fe9f-f953b9a901ff',
+      testCaseId: 'tc-edge-01',
+      auditId: 'AUDIT-EDGE-01',
+      nodeId: 'opi-edge-01',
+      nodeType: 'ORANGE_PI',
+      vector: 'PCAP',
+      status: 'RECEIVED',
+    });
+
+    gateway.emitExecutionLifecycle({
+      executionId: 'f5fb065f-0005-8998-fe9f-f953b9a901ff',
+      testCaseId: 'tc-edge-01',
+      auditId: 'AUDIT-EDGE-01',
+      nodeId: 'opi-edge-01',
+      nodeType: 'ORANGE_PI',
+      vector: 'PCAP',
+      status: 'RUNNING',
+    });
+
+    gateway.emitExecutionCompleted({
+      executionId: 'f5fb065f-0005-8998-fe9f-f953b9a901ff',
+      testCaseId: 'tc-edge-01',
+      auditId: 'AUDIT-EDGE-01',
+      nodeId: 'opi-edge-01',
+      nodeType: 'ORANGE_PI',
+      vector: 'PCAP',
+      status: 'COMPLETED',
+      verdict: 'PASS',
+      evaluation: 'PASS',
+      observedResult: 'ALLOWED',
+      expectedResult: 'ALLOWED',
+      pcapEvidences: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          fileName: 'capture.pcap',
+          fileSizeBytes: 128,
+          sha256Hash: 'a'.repeat(64),
+          status: 'VERIFIED',
+          downloadUrl: '/api/v1/evidence/pcap/11111111-1111-4111-8111-111111111111/download',
+        },
+      ],
+    });
+
+    const frames = sendMock.mock.calls.map(
+      (call) => JSON.parse(call[0]) as { event: string; data: { status?: string; pcapEvidences?: unknown[] } },
+    );
+
+    const lifecycleStatuses = frames
+      .filter((frame) => frame.event === 'execution:lifecycle')
+      .map((frame) => frame.data.status);
+
+    expect(lifecycleStatuses).toEqual(['SENT', 'RECEIVED', 'RUNNING', 'COMPLETED']);
+
+    const completedFrame = frames.find(
+      (frame) => frame.event === 'execution:lifecycle' && frame.data.status === 'COMPLETED',
+    );
+    expect(completedFrame?.data.pcapEvidences).toHaveLength(1);
+    expect(frames.some((frame) => frame.event === 'audit.evaluated')).toBe(true);
+  });
 });

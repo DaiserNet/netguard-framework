@@ -1,11 +1,11 @@
 import { NotFoundException } from '@nestjs/common';
 import { AuditsService } from '../../src/modules/audits/audits.service';
-import { Evaluation, ExecutionStatus, ExpectedResult, TestVector } from '../../src/generated/prisma/client';
+import { Evaluation, ExecutionStatus, ExpectedResult, NodeType, TestVector } from '../../src/generated/prisma/client';
 import type { PrismaService } from '../../src/shared/infrastructure/persistence/prisma.service';
 
 describe('AuditsService (HU-016 / NE-41)', () => {
   let service: AuditsService;
-  let mockPrisma: { testCase: { findMany: jest.Mock }; networkAsset: { findMany: jest.Mock }; auditEvidence: { findMany: jest.Mock }; testExecution: { findMany: jest.Mock } };
+  let mockPrisma: { testCase: { findMany: jest.Mock }; networkAsset: { findMany: jest.Mock }; auditEvidence: { findMany: jest.Mock }; testExecution: { findMany: jest.Mock; findUnique: jest.Mock } };
 
   const mockTestCase = {
     id: 'a0000001-0000-0000-0000-000000000001',
@@ -77,6 +77,7 @@ describe('AuditsService (HU-016 / NE-41)', () => {
       },
       testExecution: {
         findMany: jest.fn(),
+        findUnique: jest.fn(),
       },
     };
 
@@ -187,6 +188,229 @@ describe('AuditsService (HU-016 / NE-41)', () => {
           orderBy: { createdAt: 'desc' },
           take: 50,
         }) as unknown),
+      );
+    });
+
+    it('aplica filtros multicriterio (nodeType, nodeId, vector, verdict, status) y expone downloadUrl PCAP', async () => {
+      const pcapId = '11111111-1111-4111-8111-111111111111';
+      mockPrisma.testExecution.findMany.mockResolvedValue([
+        {
+          executionId: 'f5fb065f-0005-8998-fe9f-f953b9a901ff',
+          testCaseId: 'tc-edge-pcap',
+          nodeId: 'opi-edge-01',
+          status: ExecutionStatus.COMPLETED,
+          evaluation: Evaluation.PASS,
+          evaluatedAt: new Date('2026-11-16T10:00:05.000Z'),
+          createdAt: new Date('2026-11-16T10:00:00.000Z'),
+          testCase: {
+            id: 'tc-edge-pcap',
+            auditId: 'AUDIT-EDGE-PCAP',
+            sourceNodeId: 'opi-edge-01',
+            targetId: 'asset-srv-debian',
+            protocol: 'TCP',
+            port: 8080,
+            vector: TestVector.CONNECTIVITY,
+            expectedResult: ExpectedResult.ALLOWED,
+          },
+          node: {
+            nodeId: 'opi-edge-01',
+            nodeType: NodeType.ORANGE_PI,
+            architecture: 'arm64',
+            capabilities: ['TCP_CONNECT', 'PCAP'],
+            status: 'ACTIVE',
+            logicalSegment: 'seg-lan-users',
+          },
+          telemetryEvents: [
+            {
+              id: 99,
+              observedResult: ExpectedResult.ALLOWED,
+              durationMs: 180,
+              timestamp: new Date('2026-11-16T10:00:04.000Z'),
+              details: {
+                vector: 'PCAP',
+                metrics: {
+                  pcapEvidence: {
+                    pcapSha256: 'a'.repeat(64),
+                    pcapSizeBytes: 128,
+                  },
+                },
+              },
+            },
+          ],
+          auditEvidence: [{ durationMs: 180, expectedResult: ExpectedResult.ALLOWED }],
+          pcapEvidences: [
+            {
+              id: pcapId,
+              fileName: 'f5fb065f-0005-8998-fe9f-f953b9a901ff.pcap',
+              fileSizeBytes: 128,
+              sha256Hash: 'a'.repeat(64),
+              status: 'VERIFIED',
+              mimeType: 'application/vnd.tcpdump.pcap',
+              createdAt: new Date('2026-11-16T10:00:03.000Z'),
+            },
+          ],
+        },
+      ]);
+
+      const history = await service.getHistory({
+        nodeType: NodeType.ORANGE_PI,
+        nodeId: 'opi-edge-01',
+        vector: 'PCAP',
+        verdict: Evaluation.PASS,
+        status: 'COMPLETED',
+        limit: 25,
+      });
+
+      expect(mockPrisma.testExecution.findMany).toHaveBeenCalledWith(
+        (expect.objectContaining({
+          where: {
+            nodeId: 'opi-edge-01',
+            node: { nodeType: NodeType.ORANGE_PI },
+            status: ExecutionStatus.COMPLETED,
+            evaluation: Evaluation.PASS,
+          },
+          take: 200,
+        }) as unknown),
+      );
+
+      expect(history).toHaveLength(1);
+      expect(history[0].vector).toBe('PCAP');
+      expect(history[0].verdict).toBe(Evaluation.PASS);
+      expect(history[0].nodeMetadata).toEqual(
+        expect.objectContaining({
+          nodeId: 'opi-edge-01',
+          nodeType: NodeType.ORANGE_PI,
+          architecture: 'arm64',
+        }),
+      );
+      expect(history[0].pcapEvidences).toHaveLength(1);
+      expect(history[0].pcapEvidences[0].downloadUrl).toBe(
+        `/api/v1/evidence/pcap/${pcapId}/download`,
+      );
+    });
+  });
+
+  describe('findAll y findExecutionById con trazabilidad NG-Edge (BE-08)', () => {
+    it('findAll filtra campanas por nodeType, vector y verdict e incluye pcapEvidenceCount', async () => {
+      mockPrisma.testCase.findMany.mockResolvedValue([
+        {
+          id: 'tc-edge-1',
+          auditId: 'AUDIT-EDGE-2026',
+          sourceNodeId: 'opi-edge-01',
+          targetId: 'asset-srv-debian',
+          protocol: 'TCP',
+          port: 8080,
+          vector: TestVector.CONNECTIVITY,
+          expectedResult: ExpectedResult.ALLOWED,
+          createdAt: new Date('2026-11-16T10:00:00.000Z'),
+          executions: [
+            {
+              executionId: 'f5fb065f-0005-8998-fe9f-f953b9a901ff',
+              testCaseId: 'tc-edge-1',
+              nodeId: 'opi-edge-01',
+              status: ExecutionStatus.COMPLETED,
+              evaluation: Evaluation.PASS,
+              evaluatedAt: new Date('2026-11-16T10:00:05.000Z'),
+              createdAt: new Date('2026-11-16T10:00:00.000Z'),
+              node: {
+                nodeId: 'opi-edge-01',
+                nodeType: NodeType.ORANGE_PI,
+                architecture: 'arm64',
+                capabilities: ['TCP_CONNECT', 'PCAP'],
+                status: 'ACTIVE',
+                logicalSegment: 'seg-lan-users',
+              },
+              telemetryEvents: [
+                {
+                  id: 1,
+                  observedResult: ExpectedResult.ALLOWED,
+                  details: { vector: 'PCAP' },
+                },
+              ],
+              pcapEvidences: [
+                {
+                  id: '22222222-2222-4222-8222-222222222222',
+                  fileName: 'capture.pcap',
+                  fileSizeBytes: 94,
+                  sha256Hash: 'b'.repeat(64),
+                  status: 'VERIFIED',
+                  mimeType: 'application/vnd.tcpdump.pcap',
+                  createdAt: new Date('2026-11-16T10:00:03.000Z'),
+                },
+              ],
+            },
+          ],
+        },
+        mockTestCase,
+      ]);
+
+      const summaries = await service.findAll({
+        nodeType: NodeType.ORANGE_PI,
+        vector: 'PCAP',
+        verdict: Evaluation.PASS,
+      });
+
+      expect(summaries).toHaveLength(1);
+      expect(summaries[0].auditId).toBe('AUDIT-EDGE-2026');
+      expect(summaries[0].nodeTypes).toContain(NodeType.ORANGE_PI);
+      expect(summaries[0].vectors).toContain('PCAP');
+      expect(summaries[0].pcapEvidenceCount).toBe(1);
+    });
+
+    it('findExecutionById devuelve detalle enriquecido con metadatos de sonda y referencias PCAP', async () => {
+      const pcapId = '33333333-3333-4333-8333-333333333333';
+      mockPrisma.testExecution.findUnique.mockResolvedValue({
+        executionId: 'f5fb065f-0005-8998-fe9f-f953b9a901ff',
+        testCaseId: 'tc-edge-1',
+        nodeId: 'opi-edge-01',
+        status: ExecutionStatus.COMPLETED,
+        evaluation: Evaluation.PASS,
+        evaluatedAt: new Date('2026-11-16T10:00:05.000Z'),
+        createdAt: new Date('2026-11-16T10:00:00.000Z'),
+        testCase: {
+          id: 'tc-edge-1',
+          auditId: 'AUDIT-EDGE-2026',
+          sourceNodeId: 'opi-edge-01',
+          targetId: 'asset-srv-debian',
+          protocol: 'TCP',
+          port: 8080,
+          vector: TestVector.CONNECTIVITY,
+          expectedResult: ExpectedResult.ALLOWED,
+        },
+        node: {
+          nodeId: 'opi-edge-01',
+          nodeType: NodeType.ORANGE_PI,
+          architecture: 'arm64',
+          capabilities: ['PCAP'],
+          status: 'ACTIVE',
+          logicalSegment: 'seg-lan-users',
+        },
+        telemetryEvents: [],
+        auditEvidence: [{ durationMs: 90, expectedResult: ExpectedResult.ALLOWED }],
+        pcapEvidences: [
+          {
+            id: pcapId,
+            fileName: 'evidence.pcap',
+            fileSizeBytes: 256,
+            sha256Hash: 'c'.repeat(64),
+            status: 'VERIFIED',
+            mimeType: 'application/vnd.tcpdump.pcap',
+            createdAt: new Date('2026-11-16T10:00:02.000Z'),
+          },
+        ],
+      });
+
+      const detail = await service.findExecutionById('f5fb065f-0005-8998-fe9f-f953b9a901ff');
+      expect(detail.executionId).toBe('f5fb065f-0005-8998-fe9f-f953b9a901ff');
+      expect(detail.nodeMetadata?.nodeType).toBe(NodeType.ORANGE_PI);
+      expect(detail.pcapEvidences).toHaveLength(1);
+      expect(detail.pcapEvidences[0].downloadUrl).toBe(`/api/v1/evidence/pcap/${pcapId}/download`);
+    });
+
+    it('findExecutionById lanza NotFoundException cuando no existe la ejecucion', async () => {
+      mockPrisma.testExecution.findUnique.mockResolvedValue(null);
+      await expect(service.findExecutionById('00000000-0000-0000-0000-000000000000')).rejects.toThrow(
+        NotFoundException,
       );
     });
   });

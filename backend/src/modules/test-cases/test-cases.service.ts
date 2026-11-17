@@ -530,7 +530,7 @@ export class TestCasesService {
     } catch (publishError: unknown) {
       this.logger.error(`Fallo al despachar comando MQTT hacia ${topic}:`, publishError);
 
-      // Compensación atómica: Marcar ejecución en ERROR y liberar el nodo a ACTIVE
+      // Compensacion atomica: Marcar ejecucion en ERROR y liberar el nodo a ACTIVE
       await this.prisma.$transaction([
         this.prisma.testExecution.update({
           where: { executionId },
@@ -547,8 +547,24 @@ export class TestCasesService {
         }),
       ]);
 
+      this.eventsGateway?.emitExecutionLifecycle?.({
+        executionId,
+        auditId: testCase.auditId,
+        testCaseId: testCase.id,
+        nodeId,
+        nodeType: node.nodeType,
+        sourceNodeId: testCase.sourceNodeId,
+        targetId: effectiveTargetId,
+        vector: effectiveVector,
+        status: ExecutionStatus.ERROR,
+        verdict: 'ERROR',
+        expectedResult: testCase.expectedResult,
+        errorCode: 'MQTT_DISPATCH_FAILED',
+        timestamp: new Date().toISOString(),
+      });
+
       throw new ServiceUnavailableException(
-        `Fallo al entregar la orden de auditoría al broker MQTT. La sonda '${nodeId}' ha sido liberada a ACTIVE.`,
+        `Fallo al entregar la orden de auditoria al broker MQTT. La sonda '${nodeId}' ha sido liberada a ACTIVE.`,
       );
     }
 
@@ -567,7 +583,15 @@ export class TestCasesService {
       command: commandPayload,
     };
 
-    this.eventsGateway?.emitExecutionDispatched(responseDto);
+    this.eventsGateway?.emitExecutionDispatched({
+      ...responseDto,
+      auditId: testCase.auditId,
+      nodeType: node.nodeType,
+      sourceNodeId: testCase.sourceNodeId,
+      targetId: effectiveTargetId,
+      vector: effectiveVector,
+      expectedResult: testCase.expectedResult,
+    });
     return responseDto;
   }
 
