@@ -24,6 +24,7 @@ USER root
 
 # Versión mínima corregida según los hallazgos de Trivy.
 RUN apk add --no-cache --upgrade \
+    'nginx>=1.30.7-r0' \
     'libexpat>=2.10.0-r0' \
     'libxslt>=1.1.43-r4'
 
