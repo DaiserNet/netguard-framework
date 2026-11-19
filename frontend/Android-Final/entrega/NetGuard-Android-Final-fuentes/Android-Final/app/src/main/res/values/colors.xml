@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- NetGuard Brand & Dark Palette -->
+    <color name="ng_bg">#0B1423</color>
+    <color name="ng_surface">#111E30</color>
+    <color name="ng_surface_elevated">#152438</color>
+    <color name="ng_soft">#192A3D</color>
+    <color name="ng_input_bg">#132235</color>
+    <color name="ng_line">#2A3B50</color>
+    <color name="ng_line_light">#3A4E66</color>
+
+    <!-- Typography -->
+    <color name="ng_text">#EAF1F8</color>
+    <color name="ng_text_title">#FFFFFF</color>
+    <color name="ng_muted">#A7B7CA</color>
+    <color name="ng_dim">#64748B</color>
+
+    <!-- Accent & Highlights -->
+    <color name="ng_accent">#67DDEB</color>
+    <color name="ng_accent_light">#96EAF3</color>
+    <color name="ng_accent_dark">#126A88</color>
+    <color name="ng_accent_soft">#1F3C4B</color>
+    <color name="ng_brand_logo_bg">#163344</color>
+
+    <!-- Status Colors -->
+    <color name="ng_pass">#10B981</color>
+    <color name="ng_pass_bg">#163833</color>
+    <color name="ng_pass_border">#059669</color>
+
+    <color name="ng_fail">#EF4444</color>
+    <color name="ng_fail_bg">#3C2434</color>
+    <color name="ng_fail_border">#713745</color>
+    <color name="ng_fail_text">#FDA4AF</color>
+
+    <color name="ng_warning">#F2B66D</color>
+    <color name="ng_warning_bg">#372E26</color>
+    <color name="ng_warning_border">#644D37</color>
+
+    <color name="ng_executing">#3B82F6</color>
+    <color name="ng_executing_bg">#1D3557</color>
+
+    <color name="ng_inactive">#94A3B8</color>
+    <color name="ng_inactive_bg">#253342</color>
+
+    <!-- Topology Node Specific Colors -->
+    <color name="topo_segment_bg">#192A3D</color>
+    <color name="topo_segment_border">#415A73</color>
+    <color name="topo_asset_bg">#3B839B</color>
+    <color name="topo_asset_border">#67DDEB</color>
+    <color name="topo_edge">#94A3B8</color>
+    <color name="topo_edge_highlight">#67DDEB</color>
+
+    <!-- Generic System Colors -->
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="transparent">#00000000</color>
+    <color name="login_text">#132239</color>
+    <color name="login_muted">#52627A</color>
+<color name="login_error_text">#991B1B</color>
+</resources>

@@ -1,0 +1,16 @@
+{
+  "auditId": "audit-demo",
+  "sourceNodeId": "edge-demo-01",
+  "targetId": "lab-web",
+  "vector": "TCP_CONNECT",
+  "protocol": "TCP",
+  "parameters": {
+    "ports": [
+      80
+    ],
+    "durationMs": 5000
+  },
+  "expectation": {
+    "access": "ALLOWED"
+  }
+}

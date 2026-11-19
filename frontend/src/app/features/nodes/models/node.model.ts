@@ -14,6 +14,9 @@ export interface NodeDetailsDto {
 }
 
 export interface Esp32Node {
+  readonly deviceType?: string;
+  readonly agentVersion?: string;
+  readonly capabilities?: string[];
   readonly nodeId: string;
   readonly firmwareVersion: string;
   readonly ip: string;

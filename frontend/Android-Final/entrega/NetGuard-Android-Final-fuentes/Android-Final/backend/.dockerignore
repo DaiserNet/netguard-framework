@@ -1,0 +1,28 @@
+# El contexto de construcción será el directorio backend.
+**
+!Dockerfile
+!.dockerignore
+!package.json
+!package-lock.json
+!prisma.config.ts
+!nest-cli.json
+!tsconfig.json
+!tsconfig.build.json
+!prisma/
+!prisma/**
+!src/
+!src/**
+
+# Regenerar Prisma dentro de la construcción.
+src/generated
+src/generated/**
+
+# Excluir configuración privada y material criptográfico.
+**/.env
+**/.env.*
+**/.npmrc
+**/*.pem
+**/*.key
+**/*.crt
+**/*.p12
+**/*.pfx

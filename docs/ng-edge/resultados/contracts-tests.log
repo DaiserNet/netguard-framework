@@ -1,0 +1,44 @@
+npm notice run test
+npm notice run node --test test/*.test.mjs
+✔ registration: ejemplo válido (8.0379ms)
+✔ registration: ejemplo incompatible (2.9321ms)
+✔ heartbeat: ejemplo válido (3.2616ms)
+✔ heartbeat: ejemplo incompatible (3.0441ms)
+✔ create-test: ejemplo válido (5.6557ms)
+✔ create-test: ejemplo incompatible (2.7236ms)
+✔ command: ejemplo válido (4.5904ms)
+✔ command: ejemplo incompatible (2.7574ms)
+✔ execution: ejemplo válido (5.5675ms)
+✔ execution: ejemplo incompatible (3.6635ms)
+✔ evidence: ejemplo válido (4.1073ms)
+✔ evidence: ejemplo incompatible (3.1832ms)
+✔ manifest: ejemplo válido (5.2884ms)
+✔ manifest: ejemplo incompatible (2.9389ms)
+✔ event: ejemplo válido (7.0998ms)
+✔ event: ejemplo incompatible (3.4395ms)
+✔ resultado compartido tcp-pass (0.3544ms)
+✔ resultado compartido tcp-fail (0.1604ms)
+✔ resultado compartido timeout (0.146ms)
+✔ resultado compartido blocked (0.1312ms)
+✔ resultado compartido recon (0.2376ms)
+✔ resultado compartido dns (0.2139ms)
+✔ resultado compartido dns-fail (0.138ms)
+✔ resultado compartido tls (0.1485ms)
+✔ resultado compartido tls-error (0.1768ms)
+✔ resultado compartido pcap (0.4011ms)
+✔ el registro ESP32 anterior no se modifica: ejemplo heartbeat sin versión sigue permitido (0.3082ms)
+✔ vectores desconocidos y versiones incompatibles se rechazan (2.7736ms)
+✔ DNS requiere consulta y expectativa explícitas (2.2227ms)
+✔ no se acepta COMPLETED sin evaluación ni SENT con evaluación (0.4964ms)
+✔ puertos y duración fuera de límites (2.2477ms)
+✔ PCAP de ejemplo es un encabezado vacío y su hash coincide (4.7112ms)
+✔ clientes usan las mismas fixtures y bytes sin desviación (19.8506ms)
+✔ comando propuesto tiene caducidad posterior a emisión (3.5128ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1096.7145

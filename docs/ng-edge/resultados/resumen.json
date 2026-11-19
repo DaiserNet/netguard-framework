@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-16",
+  "scope": "Frontend web y Android; sin cambios de backend/firmware",
+  "contracts": 34,
+  "web": 224,
+  "androidUnit": [
+    {
+      "name": "com.example.frontend.BackendIntegrationTest",
+      "tests": 16
+    },
+    {
+      "name": "com.example.frontend.EdgeContractsTest",
+      "tests": 20
+    },
+    {
+      "name": "com.example.frontend.InfrastructureDraftTest",
+      "tests": 13
+    }
+  ],
+  "instrumentation": "OK (4 tests): 3 recorridos de cliente; BackendFlowTest omitido por requerir backend",
+  "apkSha256": "60afb546f1ad020896e630cdc56db436c8419a034857178b0d7819812a4042c5",
+  "artifacts": [
+    {
+      "name": "NetGuard-NG-Edge-debug.apk",
+      "bytes": 16799251
+    },
+    {
+      "name": "NetGuard-NG-Edge-frontend-fuentes.zip",
+      "bytes": 1238935
+    },
+    {
+      "name": "NetGuard-NG-Edge-web.zip",
+      "bytes": 354384
+    }
+  ]
+}

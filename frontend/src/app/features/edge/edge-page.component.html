@@ -1,0 +1,442 @@
+<div class="edge-workspace">
+  <header>
+    <div>
+      <p class="eyebrow">NETGUARD / NG-EDGE</p>
+      <h1>Sondas y auditorías Edge</h1>
+      <p>
+        Orange Pi y ESP32 en un mismo inventario. Prepara pruebas, revisa observaciones y consulta
+        evidencias.
+      </p>
+    </div>
+    <span class="badge">{{
+      store.demo()
+        ? 'DEMOSTRACIÓN LOCAL'
+        : store.ready()
+          ? 'CONTRATO COMPATIBLE'
+          : 'BACKEND PENDIENTE'
+    }}</span>
+  </header>
+  <div class="notice" role="status">
+    @if (store.demo()) {
+      Los equipos y resultados son ejemplos. No se publican comandos en MQTT.
+    } @else {
+      Las funciones Edge requieren compatibilidad confirmada del servidor. El inventario existente
+      sigue siendo consultable.
+    }
+    Contrato propuesto: {{ version }}.
+  </div>
+  <div class="toolbar">
+    <button (click)="store.load()" [disabled]="store.busy()">Actualizar inventario</button>
+    @if (!store.demo()) {
+      <button (click)="store.connect()" [disabled]="store.busy()">Comprobar compatibilidad</button
+      ><button (click)="store.refreshHistory()" [disabled]="!store.ready() || store.busy()">
+        Actualizar historial
+      </button>
+    } @else {
+      <label
+        ><input
+          type="checkbox"
+          [ngModel]="store.heartbeatDemo()"
+          (ngModelChange)="store.heartbeatDemo.set($event)"
+        />
+        Simular señales de disponibilidad</label
+      >
+    }
+  </div>
+  @if (store.error()) {
+    <p class="notice error" role="alert">{{ store.error() }}</p>
+  }
+  @if (store.message()) {
+    <p class="feedback" aria-live="polite">{{ store.message() }}</p>
+  }
+  <section class="metrics">
+    <div>
+      <strong>{{ store.nodes().length }}</strong
+      ><span>Sondas en inventario</span>
+    </div>
+    <div>
+      <strong>{{ store.executions().length }}</strong
+      ><span>Ejecuciones en esta vista</span>
+    </div>
+    <div><strong>15 s</strong><span>Umbral de señal; revisión del servidor cada 5 s</span></div>
+  </section>
+  <section class="panel">
+    <div class="section-title">
+      <h2>Inventario heterogéneo</h2>
+      <label
+        >Tipo
+        <select [ngModel]="type()" (ngModelChange)="type.set($event)">
+          <option value="ALL">Todos</option>
+          <option value="ORANGE_PI">Orange Pi</option>
+          <option value="ESP32">ESP32</option>
+        </select></label
+      >
+    </div>
+    <label
+      >Buscar nodo, IP, segmento, auditoría o vector<input
+        [ngModel]="filter()"
+        (ngModelChange)="filter.set($event)"
+        placeholder="Identificador o dirección"
+    /></label>
+    <div class="node-grid">
+      @for (n of shownNodes(); track n.nodeId) {
+        <article class="node">
+          <div class="section-title">
+            <h3>{{ n.nodeId }}</h3>
+            <span class="badge">{{ n.deviceType }}</span>
+          </div>
+          <p>{{ n.ipAddress }} · {{ n.logicalSegment }}</p>
+          <p>Firmware {{ n.firmwareVersion }} · Agente {{ n.agentVersion || 'No declarado' }}</p>
+          <p [class.warn]="availability(n, store.now()) !== 'ACTIVE'">
+            {{ availability(n, store.now()) }} · Última señal:
+            {{ n.lastActivityAt | date: 'dd/MM/yyyy HH:mm:ss' }}
+          </p>
+          <p>Capacidades: {{ n.capabilities.join(', ') || 'Sin capacidades Edge declaradas' }}</p>
+          <button
+            (click)="draft.nodeId = n.nodeId; chooseNode()"
+            [disabled]="availability(n, store.now()) !== 'ACTIVE' || !n.capabilities.length"
+          >
+            Seleccionar sonda
+          </button>
+        </article>
+      } @empty {
+        <p>No hay sondas que coincidan. Puedes preparar un registro abajo.</p>
+      }
+    </div>
+    <p class="muted">
+      Una señal antigua impide preparar una nueva orden en esta vista. El estado persistido y la
+      autorización definitiva los controla el servidor.
+    </p>
+  </section>
+  <details class="panel">
+    <summary>Preparar registro de sonda</summary>
+    <p>
+      El mismo nodeId actualiza una identidad existente. Las capacidades deben corresponder al
+      agente instalado.
+    </p>
+    <div class="form-grid">
+      <label>nodeId<input [(ngModel)]="registration.nodeId" maxlength="50" /></label
+      ><label
+        >Tipo<select [(ngModel)]="registration.deviceType">
+          <option value="ORANGE_PI">Orange Pi</option>
+          <option value="ESP32">ESP32</option>
+        </select></label
+      ><label>Dirección IPv4<input [(ngModel)]="registration.ipAddress" /></label
+      ><label>Segmento lógico<input [(ngModel)]="registration.logicalSegment" /></label
+      ><label>Firmware<input [(ngModel)]="registration.firmwareVersion" maxlength="50" /></label
+      ><label>Versión de agente<input [(ngModel)]="registration.agentVersion" /></label>
+    </div>
+    <fieldset>
+      <legend>Capacidades implementadas</legend>
+      @for (v of vectors; track v) {
+        <label class="inline"
+          ><input
+            type="checkbox"
+            [checked]="registration.capabilities.includes(v)"
+            (change)="toggleCapability(v, $any($event.target).checked)"
+          />{{ v }}</label
+        >
+      }
+    </fieldset>
+    <div class="toolbar">
+      <button (click)="store.exportRegistration(registration)">Exportar registro JSON</button
+      ><button (click)="store.register(registration)" [disabled]="!store.ready() || store.busy()">
+        {{ store.demo() ? 'Guardar en demostración' : 'Registrar en servidor' }}
+      </button>
+    </div>
+    <p class="muted">
+      El registro de inventario no demuestra por sí solo la identidad física del equipo.
+    </p>
+  </details>
+  <section class="panel">
+    <h2>Preparar prueba autorizada</h2>
+    <form (ngSubmit)="store.dispatch(draft, scenarioKey)">
+      <div class="form-grid">
+        <label
+          >Auditoría<input
+            name="auditId"
+            [(ngModel)]="draft.auditId"
+            required
+            maxlength="100" /></label
+        ><label
+          >Sonda<select name="nodeId" [(ngModel)]="draft.nodeId" (ngModelChange)="chooseNode()">
+            <option value="">Selecciona una sonda</option>
+            @for (n of store.nodes(); track n.nodeId) {
+              <option
+                [value]="n.nodeId"
+                [disabled]="availability(n, store.now()) !== 'ACTIVE' || !n.capabilities.length"
+              >
+                {{ n.nodeId }} · {{ n.deviceType }}
+              </option>
+            }
+          </select></label
+        >
+        <label
+          >Destino autorizado<select
+            name="targetId"
+            [(ngModel)]="draft.targetId"
+            (ngModelChange)="chooseTarget()"
+          >
+            <option value="">Selecciona un destino</option>
+            @for (t of store.manifest()?.targets ?? []; track t.targetId) {
+              <option [value]="t.targetId">{{ t.label }} · {{ t.ipAddress }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Vector disponible<select
+            name="vector"
+            [(ngModel)]="draft.vector"
+            (ngModelChange)="changeVector()"
+          >
+            @for (v of availableVectors(); track v) {
+              <option [value]="v">{{ v }}</option>
+            }
+          </select></label
+        ><label
+          >Puertos (separados por comas)<input
+            name="ports"
+            [disabled]="store.demo()"
+            [(ngModel)]="draft.ports"
+            required
+            placeholder="80,443" /></label
+        ><label
+          >Duración máxima (ms)<input
+            name="duration"
+            type="number"
+            [(ngModel)]="draft.durationMs"
+            min="1000"
+            max="60000"
+            step="1000"
+        /></label>
+        @if (draft.vector === 'DNS_CHECK') {
+          <label
+            >Servidor DNS autorizado<input
+              name="dnsServer"
+              [(ngModel)]="draft.dnsServer"
+              readonly /></label
+          ><label
+            >Consulta DNS<input
+              name="query"
+              [disabled]="store.demo()"
+              [(ngModel)]="draft.query" /></label
+          ><label
+            >RCODE esperado<select name="rcode" [disabled]="store.demo()" [(ngModel)]="draft.rcode">
+              <option>NOERROR</option>
+              <option>NXDOMAIN</option>
+              <option>SERVFAIL</option>
+              <option>REFUSED</option>
+            </select></label
+          ><label
+            >Respuestas IPv4 esperadas (opcional)<input
+              name="answers"
+              [disabled]="store.demo()"
+              [(ngModel)]="draft.answers"
+          /></label>
+        } @else if (draft.vector === 'TLS_CHECK') {
+          <label
+            >Hostname TLS<input
+              name="hostname"
+              [disabled]="store.demo()"
+              [(ngModel)]="draft.hostname" /></label
+          ><label
+            >Versión TLS mínima<select
+              name="tls"
+              [disabled]="store.demo()"
+              [(ngModel)]="draft.minTlsVersion"
+            >
+              <option>TLSv1.2</option>
+              <option>TLSv1.3</option>
+            </select></label
+          ><label class="inline"
+            ><input
+              name="certificate"
+              [disabled]="store.demo()"
+              type="checkbox"
+              [(ngModel)]="draft.certificateVerified"
+            />
+            Se espera certificado verificado</label
+          >
+        } @else if (draft.vector !== 'PCAP') {
+          <label
+            >Resultado de acceso esperado<select
+              name="access"
+              [disabled]="store.demo()"
+              [(ngModel)]="draft.access"
+            >
+              <option>ALLOWED</option>
+              <option>BLOCKED</option>
+              <option>UNREACHABLE</option>
+            </select></label
+          >
+        }
+        @if (store.demo()) {
+          <label
+            >Escenario de demostración<select
+              name="scenario"
+              [(ngModel)]="scenarioKey"
+              (ngModelChange)="useScenario()"
+            >
+              @for (s of scenarios(); track s.key) {
+                <option [value]="s.key">{{ s.label }}</option>
+              }
+            </select></label
+          >
+        }
+      </div>
+      <p class="muted">
+        Se validan capacidad, señal reciente, segmento, destino, puertos y duración. Estas
+        comprobaciones ayudan al operador; el backend debe volver a validar todo.
+      </p>
+      <button
+        class="primary"
+        type="submit"
+        [disabled]="!store.ready() || store.busy() || !draft.nodeId || !draft.targetId"
+      >
+        {{
+          store.busy()
+            ? 'Procesando…'
+            : store.demo()
+              ? 'Simular ejecución'
+              : 'Crear caso y solicitar ejecución'
+        }}
+      </button>
+    </form>
+  </section>
+  <div class="result-grid">
+    <section class="panel">
+      <div class="section-title">
+        <h2>Seguimiento e historial</h2>
+        <label
+          >Resultado<select [ngModel]="verdict()" (ngModelChange)="verdict.set($event)">
+            <option value="ALL">Todos</option>
+            <option>PASS</option>
+            <option>FAIL</option>
+            <option>ERROR</option>
+          </select></label
+        >
+      </div>
+      <p class="muted">
+        Hasta 200 ejecuciones recientes en esta vista; se conserva la correlación completa. Las
+        actualizaciones repetidas o anteriores no hacen retroceder el estado.
+      </p>
+      @for (e of history(); track e.executionId) {
+        <button
+          class="history-row"
+          (click)="store.selectedId.set(e.executionId)"
+          [class.selected]="store.selectedId() === e.executionId"
+        >
+          <strong>{{ e.auditId }} · {{ e.vector }}</strong
+          ><span>{{ e.nodeId }} · {{ e.status }} · {{ e.verdict ?? 'Sin evaluar' }}</span
+          ><small>{{ e.occurredAt | date: 'dd/MM/yyyy HH:mm:ss' }}</small>
+        </button>
+      } @empty {
+        <p>
+          No hay ejecuciones. Prepara una prueba o actualiza el historial del servidor compatible.
+        </p>
+      }
+    </section>
+    <section class="panel">
+      @if (store.selected(); as e) {
+        <h2>Resultado y evidencia</h2>
+        <p class="badge">{{ e.status }} · {{ e.verdict ?? 'Sin evaluar' }}</p>
+        <ol class="timeline">
+          @for (state of ['SENT', 'RECEIVED', 'RUNNING', 'COMPLETED']; track state) {
+            <li [class.current]="e.status === state">{{ state }}</li>
+          }
+          @if (e.status === 'ERROR') {
+            <li class="error">ERROR</li>
+          }
+        </ol>
+        <dl>
+          <dt>Ejecución</dt>
+          <dd>{{ e.executionId }}</dd>
+          <dt>Comando</dt>
+          <dd>{{ e.commandId }}</dd>
+          <dt>Prueba</dt>
+          <dd>{{ e.testId }}</dd>
+          <dt>Auditoría / sonda</dt>
+          <dd>{{ e.auditId }} / {{ e.nodeId }}</dd>
+          <dt>Secuencia</dt>
+          <dd>{{ e.sequence }}</dd>
+        </dl>
+        <h3>Expectativa declarada</h3>
+        <pre>{{ format(e.expectation) }}</pre>
+        @if (e.technicalError) {
+          <p class="notice error">{{ e.technicalError }}</p>
+        }
+        @if (e.observations.length) {
+          <div class="table-scroll">
+            <table>
+              <caption>
+                Resultados individuales por puerto
+              </caption>
+              <thead>
+                <tr>
+                  <th>Puerto</th>
+                  <th>Diagnóstico</th>
+                  <th>Duración</th>
+                  <th>Corroboración</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (o of e.observations; track $index) {
+                  <tr>
+                    <td>{{ o.port }}</td>
+                    <td>
+                      {{ o.diagnostic }}<small>{{ o.detail }}</small>
+                    </td>
+                    <td>{{ o.durationMs }} ms</td>
+                    <td>
+                      {{
+                        o.firewallCorroborated
+                          ? 'Reportada por servidor'
+                          : 'Sin evidencia independiente'
+                      }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        <p class="notice">
+          RST o timeout no demuestran por sí solos un bloqueo de firewall. NXDOMAIN o un certificado
+          inválido se interpretan según la expectativa; la evaluación mostrada procede del servidor
+          o del escenario de demostración.
+        </p>
+        @if (e.dns) {
+          <h3>Observación DNS</h3>
+          <pre>{{ format(e.dns) }}</pre>
+        }
+        @if (e.tls) {
+          <h3>Observación TLS</h3>
+          <pre>{{ format(e.tls) }}</pre>
+        }
+        <h3>Evidencias PCAP</h3>
+        @for (p of e.evidence; track p.evidenceId) {
+          <article class="evidence">
+            <strong>{{ p.evidenceId }} · {{ p.status }}</strong>
+            <p>{{ p.sizeBytes }} bytes · {{ p.createdAt | date: 'dd/MM/yyyy HH:mm:ss' }}</p>
+            <code>SHA-256: {{ p.sha256 }}</code
+            ><button
+              (click)="store.download(p)"
+              [disabled]="
+                p.status !== 'VERIFIED' || !store.manifest()?.pcapDownload || store.busy()
+              "
+            >
+              {{ store.demo() ? 'Guardar PCAP vacío de ejemplo' : 'Verificar y descargar PCAP' }}
+            </button>
+          </article>
+        } @empty {
+          <p>No hay archivos asociados. No se generan evidencias para completar esta vista.</p>
+        }
+      } @else {
+        <h2>Inspecciona una ejecución</h2>
+        <p>
+          Selecciona una fila del historial para revisar su correlación, diagnóstico y archivos.
+        </p>
+      }
+    </section>
+  </div>
+</div>

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://netguard.local/contracts/ng-edge/v1/event.schema.json",
+  "title": "NG-Edge event — DRAFT; pending Backend/Firmware approval",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event",
+    "data"
+  ],
+  "properties": {
+    "event": {
+      "const": "edge.execution.updated"
+    },
+    "data": {
+      "$ref": "https://netguard.local/contracts/ng-edge/v1/execution.schema.json"
+    }
+  }
+}

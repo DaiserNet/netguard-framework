@@ -1,0 +1,29 @@
+{
+  "event": "execution.unknown",
+  "data": {
+    "contractVersion": "1.0.0-draft.1",
+    "executionId": "execution-tcp-pass",
+    "commandId": "command-tcp-pass",
+    "auditId": "audit-demo",
+    "testId": "test-tcp-pass",
+    "nodeId": "edge-demo-01",
+    "vector": "TCP_CONNECT",
+    "status": "COMPLETED",
+    "sequence": 4,
+    "occurredAt": "2026-11-16T12:00:04Z",
+    "verdict": "PASS",
+    "expectation": {
+      "access": "ALLOWED"
+    },
+    "observations": [
+      {
+        "port": 80,
+        "diagnostic": "CONNECTED",
+        "durationMs": 120,
+        "firewallCorroborated": false,
+        "detail": "Observación de demostración; no procede de una sonda física."
+      }
+    ],
+    "evidence": []
+  }
+}

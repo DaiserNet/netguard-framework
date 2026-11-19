@@ -1,0 +1,32 @@
+npm notice run net-guard-esp.client@0.0.0 build
+npm notice run ng build
+> Building...
+√ Building...
+Initial chunk files | Names                     |  Raw size | Estimated transfer size
+main-634MYZ5P.js    | main                      | 295.55 kB |                80.47 kB
+styles-HSXFB7YS.css | styles                    |  43.27 kB |                 5.69 kB
+
+                    | Initial total             | 338.83 kB |                86.16 kB
+
+Lazy chunk files    | Names                     |  Raw size | Estimated transfer size
+chunk-Dm0G-0Dx.js   | -                         | 459.15 kB |               123.82 kB
+chunk-B2FpSon3.js   | -                         |  54.95 kB |                11.15 kB
+chunk-Zvu6oLBx.js   | edge-page-component       |  46.39 kB |                12.61 kB
+chunk-DAClTBIS.js   | audits-page-component     |  39.33 kB |                 8.78 kB
+chunk-BlzLbbTF.js   | test-cases-page-component |  36.39 kB |                 8.75 kB
+chunk-D8ayEkUf.js   | dashboard-page-component  |  36.29 kB |                 8.77 kB
+chunk-_rMhK0wv.js   | topology-page-component   |  32.16 kB |                 7.93 kB
+chunk-DJzInjUG.js   | -                         |  26.87 kB |                 7.06 kB
+chunk-Dju-tDBo.js   | nodes-page-component      |  18.64 kB |                 4.93 kB
+chunk-DGPIqAFH.js   | login-page-component      |  16.98 kB |                 5.00 kB
+chunk-jGoQT6ch.js   | -                         |   4.73 kB |                 1.62 kB
+chunk-BlK98fiy.js   | realtime-page-component   |   2.96 kB |                 1.14 kB
+chunk-CWIB6cHJ.js   | -                         |   2.85 kB |                 1.01 kB
+chunk-iH5LtqsQ.js   | -                         |   2.74 kB |               894 bytes
+chunk-WI3aroXt.js   | -                         |   2.73 kB |                 1.09 kB
+...and 3 more lazy chunks files. Use "--verbose" to show all the files.
+
+Application bundle generation complete. [7.321 seconds] - 2026-11-16T18:08:20.589Z
+
+Output location: C:\Users\HP\Downloads\Front Netguard-ESP\NetGuard-Full\netguard-framework\frontend\dist\NetGuard-ESP.Client
+

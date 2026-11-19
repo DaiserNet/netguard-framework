@@ -1,0 +1,32 @@
+# Node & Dependencias
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Prisma generado
+src/generated/
+
+# Variables de entorno locales
+.env
+.env.*
+!.env.example
+
+# Certificados criptográficos locales
+certs/
+infra/emqx/local/
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Logs y depuración
+*.log
+npm-debug.log*
+
+# SO & Editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

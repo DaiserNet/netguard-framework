@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ng_bg"
+    android:orientation="vertical">
+
+    <!-- Top App Header -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/ng_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="12dp">
+
+        <!-- Logo & Brand -->
+        <FrameLayout
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_badge_accent">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:src="@drawable/ic_shield" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/brand_title"
+                    android:textColor="@color/ng_text"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_badge_accent"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="2dp"
+                    android:text="@string/brand_badge_air_gapped" android:visibility="gone"
+                    android:textColor="@color/ng_accent"
+                    android:textSize="8sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/brand_subtitle"
+                android:textColor="@color/ng_muted"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <!-- Operator session info & logout button -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvOperatorAvatar"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:background="@drawable/bg_badge_accent"
+                android:gravity="center"
+                android:text="OP"
+                android:textColor="@color/ng_accent"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvOperatorName" android:maxWidth="90dp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="operador"
+                android:textColor="@color/ng_text"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/btnLogout"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_btn_outline"
+                android:contentDescription="@string/logout"
+                android:src="@drawable/ic_logout"
+                app:tint="@color/ng_muted" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Divider Line -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/ng_line" />
+
+    <!-- Top Horizontal Navigation Tabs (Angular 1:1 replica) -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/ng_surface"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/layoutTopTabs"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="6dp">
+
+            <Button
+                android:id="@+id/tabDashboard"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:background="@drawable/bg_badge_accent"
+                android:text="@string/nav_dashboard"
+                android:textAllCaps="false"
+                android:textColor="@color/ng_accent"
+                android:textSize="12sp"
+                app:icon="@drawable/ic_dashboard"
+                app:iconSize="14dp"
+                app:iconTint="@color/ng_accent" app:cornerRadius="7dp" android:letterSpacing="0" />
+
+            <Button
+                android:id="@+id/tabTopology"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginStart="6dp"
+                android:text="@string/nav_topology"
+                android:textAllCaps="false"
+                android:textColor="@color/ng_muted"
+                android:textSize="12sp"
+                app:icon="@drawable/ic_network"
+                app:iconSize="14dp"
+                app:iconTint="@color/ng_muted" app:cornerRadius="7dp" android:letterSpacing="0" />
+
+            <Button
+                android:id="@+id/tabNodes"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginStart="6dp"
+                android:text="@string/nav_nodes"
+                android:textAllCaps="false"
+                android:textColor="@color/ng_muted"
+                android:textSize="12sp"
+                app:icon="@drawable/ic_cpu"
+                app:iconSize="14dp"
+                app:iconTint="@color/ng_muted" app:cornerRadius="7dp" android:letterSpacing="0" />
+
+            <Button
+                android:id="@+id/tabTestCases"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginStart="6dp"
+                android:text="@string/nav_test_cases"
+                android:textAllCaps="false"
+                android:textColor="@color/ng_muted"
+                android:textSize="12sp"
+                app:icon="@drawable/ic_flask"
+                app:iconSize="14dp"
+                app:iconTint="@color/ng_muted" app:cornerRadius="7dp" android:letterSpacing="0" />
+
+            <Button
+                android:id="@+id/tabRealtime"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginStart="6dp"
+                android:text="@string/nav_realtime"
+                android:textAllCaps="false"
+                android:textColor="@color/ng_muted"
+                android:textSize="12sp"
+                app:icon="@drawable/ic_radio"
+                app:iconSize="14dp"
+                app:iconTint="@color/ng_muted" app:cornerRadius="7dp" android:letterSpacing="0" />
+
+            <Button
+                android:id="@+id/tabAudits"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginStart="6dp"
+                android:text="@string/nav_audits"
+                android:textAllCaps="false"
+                android:textColor="@color/ng_muted"
+                android:textSize="12sp"
+                app:icon="@drawable/ic_history"
+                app:iconSize="14dp"
+                app:iconTint="@color/ng_muted" app:cornerRadius="7dp" android:letterSpacing="0" />
+            <Button android:id="@+id/tabEdge" style="@style/Widget.MaterialComponents.Button.TextButton" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_marginStart="6dp" android:text="NG-Edge" android:textAllCaps="false" android:textColor="@color/ng_muted" android:textSize="12sp" app:icon="@drawable/ic_cpu" app:iconSize="14dp" app:iconTint="@color/ng_muted" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <!-- Main ViewPager2 Container for Feature Fragments -->
+    <androidx.viewpager2.widget.ViewPager2
+        android:id="@+id/viewPager"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <TextView android:id="@+id/tvSessionMode" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="10dp" android:gravity="center" android:text="NetGuard-ESP • Framework de Auditoría de Red" android:textSize="11sp" android:textColor="@color/ng_muted" android:background="@color/ng_surface" />
+</LinearLayout>

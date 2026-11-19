@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://netguard.local/contracts/ng-edge/v1/registration.schema.json",
+  "title": "NG-Edge registration — DRAFT; pending Backend/Firmware approval",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "contractVersion": {
+      "const": "1.0.0-draft.1"
+    },
+    "nodeId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "firmwareVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "ipAddress": {
+      "type": "string",
+      "format": "ipv4"
+    },
+    "logicalSegment": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "deviceType": {
+      "enum": [
+        "ESP32",
+        "ORANGE_PI"
+      ]
+    },
+    "agentVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "TCP_CONNECT",
+          "TCP_PORT_CHECK",
+          "LIMITED_RECON",
+          "DNS_CHECK",
+          "TLS_CHECK",
+          "PCAP"
+        ]
+      },
+      "uniqueItems": true,
+      "maxItems": 6
+    }
+  },
+  "required": [
+    "contractVersion",
+    "nodeId",
+    "firmwareVersion",
+    "ipAddress",
+    "logicalSegment",
+    "deviceType",
+    "agentVersion",
+    "capabilities"
+  ]
+}

@@ -1,0 +1,376 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://netguard.local/contracts/ng-edge/v1/execution.schema.json",
+  "title": "NG-Edge execution — DRAFT; pending Backend/Firmware approval",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "contractVersion": {
+      "const": "1.0.0-draft.1"
+    },
+    "executionId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "commandId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "auditId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "testId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "nodeId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "vector": {
+      "enum": [
+        "TCP_CONNECT",
+        "TCP_PORT_CHECK",
+        "LIMITED_RECON",
+        "DNS_CHECK",
+        "TLS_CHECK",
+        "PCAP"
+      ]
+    },
+    "status": {
+      "enum": [
+        "SENT",
+        "RECEIVED",
+        "RUNNING",
+        "COMPLETED",
+        "ERROR"
+      ]
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "verdict": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "ERROR",
+        null
+      ]
+    },
+    "expectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "access": {
+          "enum": [
+            "ALLOWED",
+            "BLOCKED",
+            "UNREACHABLE"
+          ]
+        },
+        "rcode": {
+          "enum": [
+            "NOERROR",
+            "NXDOMAIN",
+            "SERVFAIL",
+            "REFUSED"
+          ]
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "maxItems": 32
+        },
+        "certificateVerified": {
+          "type": "boolean"
+        },
+        "minTlsVersion": {
+          "enum": [
+            "TLSv1.2",
+            "TLSv1.3"
+          ]
+        }
+      },
+      "required": []
+    },
+    "observations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "diagnostic": {
+            "enum": [
+              "CONNECTED",
+              "RST",
+              "TIMEOUT",
+              "NO_ROUTE",
+              "EXECUTION_ERROR",
+              "BLOCKED_CORROBORATED"
+            ]
+          },
+          "durationMs": {
+            "type": "number",
+            "minimum": 0
+          },
+          "firewallCorroborated": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "port",
+          "diagnostic",
+          "durationMs",
+          "firewallCorroborated",
+          "detail"
+        ]
+      }
+    },
+    "dns": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "server": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "rcode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "durationMs": {
+          "type": "number",
+          "minimum": 0
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "server",
+        "query",
+        "rcode",
+        "answers",
+        "durationMs"
+      ]
+    },
+    "tls": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hostname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "certificateVerified": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "hostname",
+        "version",
+        "certificateVerified",
+        "error"
+      ]
+    },
+    "technicalError": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "evidenceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "executionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "nodeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10485760
+          },
+          "mediaType": {
+            "const": "application/vnd.tcpdump.pcap"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "VERIFIED",
+              "REJECTED"
+            ]
+          }
+        },
+        "required": [
+          "evidenceId",
+          "executionId",
+          "nodeId",
+          "sha256",
+          "sizeBytes",
+          "mediaType",
+          "createdAt",
+          "status"
+        ]
+      }
+    }
+  },
+  "required": [
+    "contractVersion",
+    "executionId",
+    "commandId",
+    "auditId",
+    "testId",
+    "nodeId",
+    "vector",
+    "status",
+    "sequence",
+    "occurredAt",
+    "verdict",
+    "expectation",
+    "observations",
+    "evidence"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "SENT",
+              "RECEIVED",
+              "RUNNING"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "verdict": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "COMPLETED"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "verdict": {
+            "enum": [
+              "PASS",
+              "FAIL"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ERROR"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "verdict": {
+            "const": "ERROR"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "contractVersion": "1.0.0-draft.1",
+  "nodeId": "edge-demo-01",
+  "auditId": "audit-demo",
+  "testId": "test-demo",
+  "commandId": "command-demo",
+  "executionId": "execution-demo",
+  "vector": "TCP_CONNECT",
+  "targetId": "lab-web",
+  "targetIp": "192.168.10.20",
+  "parameters": {
+    "ports": [
+      80
+    ],
+    "durationMs": 5000
+  },
+  "issuedAt": "2026-11-16T12:00:00Z",
+  "expiresAt": "2026-11-16T12:00:30Z"
+}

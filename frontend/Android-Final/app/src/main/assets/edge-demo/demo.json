@@ -1,0 +1,406 @@
+{
+  "manifest": {
+    "contractVersion": "1.0.0-draft.1",
+    "enabled": true,
+    "authorizedSegments": [
+      "LAB"
+    ],
+    "vectors": [
+      "TCP_CONNECT",
+      "TCP_PORT_CHECK",
+      "LIMITED_RECON",
+      "DNS_CHECK",
+      "TLS_CHECK",
+      "PCAP"
+    ],
+    "pcapDownload": true,
+    "maxEvidenceBytes": 10485760,
+    "targets": [
+      {
+        "targetId": "lab-web",
+        "label": "Servicio de laboratorio",
+        "ipAddress": "192.168.10.20",
+        "ports": [
+          53,
+          80,
+          443,
+          8080
+        ],
+        "vectors": [
+          "TCP_CONNECT",
+          "TCP_PORT_CHECK",
+          "LIMITED_RECON",
+          "DNS_CHECK",
+          "TLS_CHECK",
+          "PCAP"
+        ],
+        "maxDurationMs": 30000
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "nodeId": "edge-demo-01",
+      "firmwareVersion": "1.0.0",
+      "ipAddress": "192.168.10.10",
+      "ip": "192.168.10.10",
+      "logicalSegment": "LAB",
+      "deviceType": "ORANGE_PI",
+      "agentVersion": "0.1.0-demo",
+      "capabilities": [
+        "TCP_CONNECT",
+        "TCP_PORT_CHECK",
+        "LIMITED_RECON",
+        "DNS_CHECK",
+        "TLS_CHECK",
+        "PCAP"
+      ],
+      "status": "ACTIVE",
+      "lastActivityAt": "2026-11-16T12:00:00Z"
+    },
+    {
+      "nodeId": "edge-offline-02",
+      "firmwareVersion": "1.0.0",
+      "ipAddress": "192.168.10.11",
+      "ip": "192.168.10.11",
+      "logicalSegment": "LAB",
+      "deviceType": "ORANGE_PI",
+      "agentVersion": "0.1.0-demo",
+      "capabilities": [
+        "TCP_CONNECT"
+      ],
+      "status": "INACTIVE",
+      "lastActivityAt": "2026-11-16T11:00:00Z"
+    },
+    {
+      "nodeId": "esp32-legacy",
+      "firmwareVersion": "1.2.0",
+      "ip": "192.168.10.12",
+      "logicalSegment": "LAB",
+      "status": "ACTIVE",
+      "lastActivityAt": "2026-11-16T12:00:00Z"
+    }
+  ],
+  "scenarios": [
+    {
+      "key": "tcp-pass",
+      "label": "TCP accesible · PASS",
+      "execution": {
+        "contractVersion": "1.0.0-draft.1",
+        "executionId": "execution-tcp-pass",
+        "commandId": "command-tcp-pass",
+        "auditId": "audit-demo",
+        "testId": "test-tcp-pass",
+        "nodeId": "edge-demo-01",
+        "vector": "TCP_CONNECT",
+        "status": "COMPLETED",
+        "sequence": 4,
+        "occurredAt": "2026-11-16T12:00:04Z",
+        "verdict": "PASS",
+        "expectation": {
+          "access": "ALLOWED"
+        },
+        "observations": [
+          {
+            "port": 80,
+            "diagnostic": "CONNECTED",
+            "durationMs": 120,
+            "firewallCorroborated": false,
+            "detail": "Observación de demostración; no procede de una sonda física."
+          }
+        ],
+        "evidence": []
+      }
+    },
+    {
+      "key": "tcp-fail",
+      "label": "Acceso contrario a la política · FAIL",
+      "execution": {
+        "contractVersion": "1.0.0-draft.1",
+        "executionId": "execution-tcp-fail",
+        "commandId": "command-tcp-fail",
+        "auditId": "audit-demo",
+        "testId": "test-tcp-fail",
+        "nodeId": "edge-demo-01",
+        "vector": "TCP_PORT_CHECK",
+        "status": "COMPLETED",
+        "sequence": 4,
+        "occurredAt": "2026-11-16T12:00:04Z",
+        "verdict": "FAIL",
+        "expectation": {
+          "access": "BLOCKED"
+        },
+        "observations": [
+          {
+            "port": 80,
+            "diagnostic": "CONNECTED",
+            "durationMs": 120,
+            "firewallCorroborated": false,
+            "detail": "Observación de demostración; no procede de una sonda física."
+          }
+        ],
+        "evidence": []
+      }
+    },
+    {
+      "key": "timeout",
+      "label": "Timeout inconcluso · ERROR",
+      "execution": {
+        "contractVersion": "1.0.0-draft.1",
+        "executionId": "execution-timeout",
+        "commandId": "command-timeout",
+        "auditId": "audit-demo",
+        "testId": "test-timeout",
+        "nodeId": "edge-demo-01",
+        "vector": "TCP_CONNECT",
+        "status": "ERROR",
+        "sequence": 4,
+        "occurredAt": "2026-11-16T12:00:04Z",
+        "verdict": "ERROR",
+        "expectation": {
+          "access": "BLOCKED"
+        },
+        "observations": [
+          {
+            "port": 80,
+            "diagnostic": "TIMEOUT",
+            "durationMs": 5000,
+            "firewallCorroborated": false,
+            "detail": "Observación de demostración; no procede de una sonda física."
+          }
+        ],
+        "evidence": [],
+        "technicalError": "Un timeout no demuestra bloqueo de firewall."
+      }
+    },
+    {
+      "key": "blocked",
+      "label": "Bloqueo corroborado · PASS",
+      "execution": {
+        "contractVersion": "1.0.0-draft.1",
+        "executionId": "execution-blocked",
+        "commandId": "command-blocked",
+        "auditId": "audit-demo",
+        "testId": "test-blocked",
+        "nodeId": "edge-demo-01",
+        "vector": "TCP_PORT_CHECK",
+        "status": "COMPLETED",
+        "sequence": 4,
+        "occurredAt": "2026-11-16T12:00:04Z",
+        "verdict": "PASS",
+        "expectation": {
+          "access": "BLOCKED"
+        },
+        "observations": [
+          {
+            "port": 80,
+            "diagnostic": "BLOCKED_CORROBORATED",
+            "durationMs": 120,
+            "firewallCorroborated": true,
+            "detail": "Observación de demostración; no procede de una sonda física."
+          }
+        ],
+        "evidence": []
+      }
+    },
+    {
+      "key": "recon",
+      "label": "Reconocimiento por puerto · ERROR",
+      "execution": {
+        "contractVersion": "1.0.0-draft.1",
+        "executionId": "execution-recon",
+        "commandId": "command-recon",
+        "auditId": "audit-demo",
+        "testId": "test-recon",
+        "nodeId": "edge-demo-01",
+        "vector": "LIMITED_RECON",
+        "status": "ERROR",
+        "sequence": 4,
+        "occurredAt": "2026-11-16T12:00:04Z",
+        "verdict": "ERROR",
+        "expectation": {
+          "access": "ALLOWED"
+        },
+        "observations": [
+          {
+            "port": 80,
+            "diagnostic": "CONNECTED",
+            "durationMs": 120,
+            "firewallCorroborated": false,
+            "detail": "Observación de demostración; no procede de una sonda física."
+          },
+          {
+            "port": 443,
+            "diagnostic": "RST",
+            "durationMs": 120,
+            "firewallCorroborated": false,
+            "detail": "Observación de demostración; no procede de una sonda física."
+          },
+          {
+            "port": 8080,
+            "diagnostic": "TIMEOUT",
+            "durationMs": 5000,
+            "firewallCorroborated": false,
+            "detail": "Observación de demostración; no procede de una sonda física."
+          }
+        ],
+        "evidence": [],
+        "technicalError": "Resultados mixtos; RST y timeout no prueban bloqueo de firewall."
+      }
+    },
+    {
+      "key": "dns",
+      "label": "NXDOMAIN esperado · PASS",
+      "execution": {
+        "contractVersion": "1.0.0-draft.1",
+        "executionId": "execution-dns",
+        "commandId": "command-dns",
+        "auditId": "audit-demo",
+        "testId": "test-dns",
+        "nodeId": "edge-demo-01",
+        "vector": "DNS_CHECK",
+        "status": "COMPLETED",
+        "sequence": 4,
+        "occurredAt": "2026-11-16T12:00:04Z",
+        "verdict": "PASS",
+        "expectation": {
+          "rcode": "NXDOMAIN",
+          "answers": []
+        },
+        "observations": [],
+        "evidence": [],
+        "dns": {
+          "server": "192.168.10.20",
+          "query": "missing.lab.invalid",
+          "rcode": "NXDOMAIN",
+          "answers": [],
+          "durationMs": 12
+        }
+      }
+    },
+    {
+      "key": "dns-fail",
+      "label": "Respuesta DNS inesperada · FAIL",
+      "execution": {
+        "contractVersion": "1.0.0-draft.1",
+        "executionId": "execution-dns-fail",
+        "commandId": "command-dns-fail",
+        "auditId": "audit-demo",
+        "testId": "test-dns-fail",
+        "nodeId": "edge-demo-01",
+        "vector": "DNS_CHECK",
+        "status": "COMPLETED",
+        "sequence": 4,
+        "occurredAt": "2026-11-16T12:00:04Z",
+        "verdict": "FAIL",
+        "expectation": {
+          "rcode": "NOERROR",
+          "answers": [
+            "192.168.10.30"
+          ]
+        },
+        "observations": [],
+        "evidence": [],
+        "dns": {
+          "server": "192.168.10.20",
+          "query": "service.lab.invalid",
+          "rcode": "NOERROR",
+          "answers": [
+            "192.168.10.99"
+          ],
+          "durationMs": 12
+        }
+      }
+    },
+    {
+      "key": "tls",
+      "label": "Certificado inválido esperado · PASS",
+      "execution": {
+        "contractVersion": "1.0.0-draft.1",
+        "executionId": "execution-tls",
+        "commandId": "command-tls",
+        "auditId": "audit-demo",
+        "testId": "test-tls",
+        "nodeId": "edge-demo-01",
+        "vector": "TLS_CHECK",
+        "status": "COMPLETED",
+        "sequence": 4,
+        "occurredAt": "2026-11-16T12:00:04Z",
+        "verdict": "PASS",
+        "expectation": {
+          "certificateVerified": false,
+          "minTlsVersion": "TLSv1.2"
+        },
+        "observations": [],
+        "evidence": [],
+        "tls": {
+          "hostname": "service.lab.invalid",
+          "version": "TLSv1.3",
+          "certificateVerified": false,
+          "error": "Certificado autofirmado (escenario de demostración)."
+        }
+      }
+    },
+    {
+      "key": "tls-error",
+      "label": "Fallo técnico TLS · ERROR",
+      "execution": {
+        "contractVersion": "1.0.0-draft.1",
+        "executionId": "execution-tls-error",
+        "commandId": "command-tls-error",
+        "auditId": "audit-demo",
+        "testId": "test-tls-error",
+        "nodeId": "edge-demo-01",
+        "vector": "TLS_CHECK",
+        "status": "ERROR",
+        "sequence": 4,
+        "occurredAt": "2026-11-16T12:00:04Z",
+        "verdict": "ERROR",
+        "expectation": {
+          "certificateVerified": true,
+          "minTlsVersion": "TLSv1.2"
+        },
+        "observations": [],
+        "evidence": [],
+        "tls": {
+          "hostname": "service.lab.invalid",
+          "version": null,
+          "certificateVerified": null,
+          "error": "NO_ROUTE"
+        },
+        "technicalError": "No se pudo establecer una conexión para negociar TLS."
+      }
+    },
+    {
+      "key": "pcap",
+      "label": "PCAP vacío de ejemplo · PASS",
+      "execution": {
+        "contractVersion": "1.0.0-draft.1",
+        "executionId": "execution-pcap",
+        "commandId": "command-pcap",
+        "auditId": "audit-demo",
+        "testId": "test-pcap",
+        "nodeId": "edge-demo-01",
+        "vector": "PCAP",
+        "status": "COMPLETED",
+        "sequence": 4,
+        "occurredAt": "2026-11-16T12:00:04Z",
+        "verdict": "PASS",
+        "expectation": {},
+        "observations": [],
+        "evidence": [
+          {
+            "evidenceId": "pcap-demo",
+            "executionId": "execution-pcap",
+            "nodeId": "edge-demo-01",
+            "sha256": "acc530668c8bc60b2d229281130b1899bfc81d70fdada5c34b3236c628f739c8",
+            "sizeBytes": 24,
+            "mediaType": "application/vnd.tcpdump.pcap",
+            "createdAt": "2026-11-16T12:00:04Z",
+            "status": "VERIFIED"
+          }
+        ]
+      }
+    }
+  ]
+}

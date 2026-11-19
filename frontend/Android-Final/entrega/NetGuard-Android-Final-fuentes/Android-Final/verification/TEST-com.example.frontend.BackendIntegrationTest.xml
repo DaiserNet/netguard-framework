@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.frontend.BackendIntegrationTest" tests="16" skipped="0" failures="0" errors="0" timestamp="2026-11-04T07:42:14.897Z" hostname="DESKTOP-QDI9K45" time="0.882">
+  <properties/>
+  <testcase name="evidenceUsesExistingEndpoint" classname="com.example.frontend.BackendIntegrationTest" time="0.616"/>
+  <testcase name="reportsValidationFailuresInsteadOfLocalSuccess" classname="com.example.frontend.BackendIntegrationTest" time="0.056"/>
+  <testcase name="dispatchedEventReadsCommandAndKeepsContextForCompletion" classname="com.example.frontend.BackendIntegrationTest" time="0.014"/>
+  <testcase name="auditDetailReadsCasesLatestExecutionAndFindings" classname="com.example.frontend.BackendIntegrationTest" time="0.029"/>
+  <testcase name="campaignsUseArrayAndNoUnsupportedQueryParameters" classname="com.example.frontend.BackendIntegrationTest" time="0.016"/>
+  <testcase name="infrastructureUsesSupportedDtoFieldsAndCanonicalCidr" classname="com.example.frontend.BackendIntegrationTest" time="0.004"/>
+  <testcase name="showsNestValidationMessages" classname="com.example.frontend.BackendIntegrationTest" time="0.013"/>
+  <testcase name="loginReadsSnakeCaseTokenAndDurationString" classname="com.example.frontend.BackendIntegrationTest" time="0.015"/>
+  <testcase name="recoversFromConcurrentSegmentCreation" classname="com.example.frontend.BackendIntegrationTest" time="0.026"/>
+  <testcase name="historyFiltersBeforePaginationAndKeepsServerTotals" classname="com.example.frontend.BackendIntegrationTest" time="0.014"/>
+  <testcase name="completedEventUsesVerdictAndEnvelopeTimestamp" classname="com.example.frontend.BackendIntegrationTest" time="0.005"/>
+  <testcase name="serverRejectsCredentialsAndQueries" classname="com.example.frontend.BackendIntegrationTest" time="0.013"/>
+  <testcase name="loginAcceptsNumericExpiry" classname="com.example.frontend.BackendIntegrationTest" time="0.003"/>
+  <testcase name="registersSegmentAssetAndMembershipThroughRealHttpClient" classname="com.example.frontend.BackendIntegrationTest" time="0.024"/>
+  <testcase name="reusesExistingSegmentWithoutCreatingDuplicate" classname="com.example.frontend.BackendIntegrationTest" time="0.016"/>
+  <testcase name="serverDerivesBothTransportsIncludingReverseProxyPrefix" classname="com.example.frontend.BackendIntegrationTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -69,3 +69,8 @@ En **+ Nueva infraestructura** se capturan nombre, alias, Servidor/Host, acción
 Solo front: no se implementó `/register/infra` ni almacenamiento remoto. `REGISTER_INFRA`, `config.infraestructura` y `config.tipoNodo` son propuestas pendientes de acordar con el equipo. El registro permanece local y la interfaz lo indica. Los TypeScript modificados contienen lógica del cliente, no backend.
 
 Verificación: `npm run build` y `npm test -- --watch=false`. Se probaron en navegador la entrada sin credenciales, apertura del modal, rechazo de JSON inválido, guardado y persistencia tras recargar.
+
+
+## NG-Edge · frontend preparado
+
+Consulta la [guía completa de NG-Edge](../docs/ng-edge/README.md) para los nuevos flujos web y Android, demostración local, contratos propuestos y dependencias del backend. La nueva sección web está en `/edge`.

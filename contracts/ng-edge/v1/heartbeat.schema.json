@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://netguard.local/contracts/ng-edge/v1/heartbeat.schema.json",
+  "title": "NG-Edge heartbeat — DRAFT; pending Backend/Firmware approval",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "nodeId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "status": {
+      "enum": [
+        "ACTIVE",
+        "EXECUTING",
+        "ERROR"
+      ]
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "firmwareVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "contractVersion": {
+      "const": "1.0.0-draft.1"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    }
+  },
+  "required": [
+    "nodeId",
+    "status",
+    "timestamp"
+  ]
+}

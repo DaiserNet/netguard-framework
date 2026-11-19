@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://netguard.local/contracts/ng-edge/v1/create-test.schema.json",
+  "title": "NG-Edge create-test — DRAFT; pending Backend/Firmware approval",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "contractVersion": {
+      "const": "1.0.0-draft.1"
+    },
+    "auditId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "sourceNodeId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "targetId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "vector": {
+      "enum": [
+        "TCP_CONNECT",
+        "TCP_PORT_CHECK",
+        "LIMITED_RECON",
+        "DNS_CHECK",
+        "TLS_CHECK",
+        "PCAP"
+      ]
+    },
+    "protocol": {
+      "enum": [
+        "TCP",
+        "UDP"
+      ]
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ports": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "uniqueItems": true,
+          "minItems": 1,
+          "maxItems": 32
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 60000
+        },
+        "dnsServer": {
+          "type": "string",
+          "format": "ipv4"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "hostname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        }
+      },
+      "required": [
+        "ports",
+        "durationMs"
+      ]
+    },
+    "expectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "access": {
+          "enum": [
+            "ALLOWED",
+            "BLOCKED",
+            "UNREACHABLE"
+          ]
+        },
+        "rcode": {
+          "enum": [
+            "NOERROR",
+            "NXDOMAIN",
+            "SERVFAIL",
+            "REFUSED"
+          ]
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "maxItems": 32
+        },
+        "certificateVerified": {
+          "type": "boolean"
+        },
+        "minTlsVersion": {
+          "enum": [
+            "TLSv1.2",
+            "TLSv1.3"
+          ]
+        }
+      },
+      "required": []
+    }
+  },
+  "required": [
+    "contractVersion",
+    "auditId",
+    "sourceNodeId",
+    "targetId",
+    "vector",
+    "protocol",
+    "parameters",
+    "expectation"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "vector": {
+            "const": "DNS_CHECK"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "parameters": {
+            "required": [
+              "dnsServer",
+              "query"
+            ]
+          },
+          "expectation": {
+            "required": [
+              "rcode",
+              "answers"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "vector": {
+            "const": "TLS_CHECK"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "parameters": {
+            "required": [
+              "hostname"
+            ]
+          },
+          "expectation": {
+            "required": [
+              "certificateVerified",
+              "minTlsVersion"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "vector": {
+            "enum": [
+              "TCP_CONNECT",
+              "TCP_PORT_CHECK",
+              "LIMITED_RECON"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "expectation": {
+            "required": [
+              "access"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

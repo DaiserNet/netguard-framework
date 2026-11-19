@@ -1,0 +1,29 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme with NetGuard dark palette -->
+    <style name="Theme.FrontEnd" parent="Theme.Material3.Dark.NoActionBar">
+        <!-- Primary brand colors -->
+        <item name="colorPrimary">@color/ng_accent</item>
+        <item name="colorOnPrimary">@color/ng_bg</item>
+        <item name="colorPrimaryContainer">@color/ng_accent_soft</item>
+        <item name="colorOnPrimaryContainer">@color/ng_accent</item>
+
+        <!-- Secondary colors -->
+        <item name="colorSecondary">@color/ng_accent_dark</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorSecondaryContainer">@color/ng_soft</item>
+        <item name="colorOnSecondaryContainer">@color/ng_text</item>
+
+        <!-- Background & Surface -->
+        <item name="android:windowBackground">@color/ng_bg</item>
+        <item name="colorSurface">@color/ng_surface</item>
+        <item name="colorOnSurface">@color/ng_text</item>
+        <item name="colorSurfaceVariant">@color/ng_soft</item>
+        <item name="colorOnSurfaceVariant">@color/ng_muted</item>
+
+        <!-- Status bar and navigation bar -->
+        <item name="android:statusBarColor">@color/ng_bg</item>
+        <item name="android:navigationBarColor">@color/ng_surface</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

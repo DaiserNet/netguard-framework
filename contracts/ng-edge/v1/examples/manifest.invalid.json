@@ -1,0 +1,38 @@
+{
+  "enabled": true,
+  "authorizedSegments": [
+    "LAB"
+  ],
+  "vectors": [
+    "TCP_CONNECT",
+    "TCP_PORT_CHECK",
+    "LIMITED_RECON",
+    "DNS_CHECK",
+    "TLS_CHECK",
+    "PCAP"
+  ],
+  "pcapDownload": true,
+  "maxEvidenceBytes": 10485760,
+  "targets": [
+    {
+      "targetId": "lab-web",
+      "label": "Servicio de laboratorio",
+      "ipAddress": "192.168.10.20",
+      "ports": [
+        53,
+        80,
+        443,
+        8080
+      ],
+      "vectors": [
+        "TCP_CONNECT",
+        "TCP_PORT_CHECK",
+        "LIMITED_RECON",
+        "DNS_CHECK",
+        "TLS_CHECK",
+        "PCAP"
+      ],
+      "maxDurationMs": 30000
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/guards/auth.guard';
 
 export const routes: Routes = [
+  {path:'edge',canActivate:[authGuard],loadComponent:()=>import('./features/edge/edge-page.component').then(m=>m.EdgePageComponent)},
   {
     path: 'login',
     loadComponent: () =>

@@ -28,7 +28,7 @@ import { LoginCardComponent } from '../../components/login-card/login-card.compo
           [error]="authFacade.error()"
           (login)="onLogin($event)"
         />
-        <button class="demo-entry" type="button" (click)="authFacade.enterDemo()" [disabled]="authFacade.isLoading()">Explorar formulario sin credenciales →</button>
+        <button class="demo-entry" type="button" (click)="authFacade.enterDemo()" [disabled]="authFacade.isLoading()">Explorar demostración local →</button>
         <p class="demo-help">Demostración local. No requiere servidor ni registra datos en el backend.</p>
       </section>
     </div>

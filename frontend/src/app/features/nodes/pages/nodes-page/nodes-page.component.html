@@ -1,6 +1,6 @@
 <div class="nodes-page">
   <header class="page-heading">
-    <div><p class="eyebrow">Laboratorio / Nodos ESP32</p><h1>Nodos ESP32</h1><p class="page-description">Supervisa las sondas de auditoría y consulta su disponibilidad en la red.</p></div>
+    <div><p class="eyebrow">Laboratorio / Sondas ESP32 y Edge</p><h1>Sondas ESP32 y Edge</h1><p class="page-description">Supervisa las sondas de auditoría y consulta su disponibilidad en la red.</p></div>
     <button type="button" class="refresh-button" (click)="facade.loadNodes()" [disabled]="facade.isLoading()"><app-icon name="refresh" [class.spinning]="facade.isLoading()" />{{ facade.isLoading() ? 'Actualizando…' : 'Actualizar nodos' }}</button>
   </header>
 
@@ -31,6 +31,8 @@
         <dl class="node-properties">
           <div><dt>Dirección IP</dt><dd>{{ node.ip }}</dd></div>
           <div><dt>Segmento lógico</dt><dd>{{ node.logicalSegment }}</dd></div>
+          <div><dt>Tipo</dt><dd>{{ node.deviceType || 'ESP32 (contrato anterior)' }}</dd></div>
+          <div><dt>Agente / capacidades</dt><dd>{{ node.agentVersion || 'No declarado' }} · {{ node.capabilities?.join(', ') || 'Sin capacidades Edge declaradas' }}</dd></div>
           <div><dt>Firmware</dt><dd>v{{ node.firmwareVersion }}</dd></div>
           <div><dt>Última actividad</dt><dd>{{ node.lastActivityAt | timeAgo }}<small>{{ node.lastActivityAt | date:'dd/MM/yyyy HH:mm' }}</small></dd></div>
           <div><dt>Registrado el</dt><dd>{{ node.registeredAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>

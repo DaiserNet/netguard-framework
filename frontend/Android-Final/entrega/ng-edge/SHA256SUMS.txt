@@ -1,0 +1,2 @@
+60afb546f1ad020896e630cdc56db436c8419a034857178b0d7819812a4042c5  NetGuard-NG-Edge-debug.apk
+b523c3b15b6da25e14cb41b719e2b263a8ca82bf208d194093e52c6735795d1b  NetGuard-NG-Edge-tests.apk

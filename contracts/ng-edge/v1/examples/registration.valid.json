@@ -1,0 +1,17 @@
+{
+  "nodeId": "edge-demo-01",
+  "firmwareVersion": "1.0.0",
+  "ipAddress": "192.168.10.10",
+  "logicalSegment": "LAB",
+  "deviceType": "ORANGE_PI",
+  "agentVersion": "0.1.0-demo",
+  "capabilities": [
+    "TCP_CONNECT",
+    "TCP_PORT_CHECK",
+    "LIMITED_RECON",
+    "DNS_CHECK",
+    "TLS_CHECK",
+    "PCAP"
+  ],
+  "contractVersion": "1.0.0-draft.1"
+}

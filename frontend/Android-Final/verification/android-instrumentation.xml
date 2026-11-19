@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="3" failures="0" errors="0" skipped="0" time="26.963" timestamp="2026-11-04T07:48:43" hostname="localhost">
+  <testsuite name="com.example.frontend.BackendFlowTest" tests="1" failures="0" errors="0" skipped="0" time="11.381" timestamp="2026-11-04T07:48:43" hostname="localhost">
+    <properties>
+      <property name="device" value="Medium_Phone(AVD) - 17" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="loginRegisterInfrastructureExecuteAndReadEvidenceFromRealBackend" classname="com.example.frontend.BackendFlowTest" time="11.381" />
+  </testsuite>
+  <testsuite name="com.example.frontend.FrontendFlowTest" tests="2" failures="0" errors="0" skipped="0" time="12.671" timestamp="2026-11-04T07:48:43" hostname="localhost">
+    <properties>
+      <property name="device" value="Medium_Phone(AVD) - 17" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="allScreensAndInfrastructurePersistAcrossRecreation" classname="com.example.frontend.FrontendFlowTest" time="10.53" />
+    <testcase name="loginValidationAndDemoEntry" classname="com.example.frontend.FrontendFlowTest" time="2.141" />
+  </testsuite>
+</testsuites>

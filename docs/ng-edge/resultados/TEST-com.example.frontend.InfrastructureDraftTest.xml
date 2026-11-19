@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.frontend.InfrastructureDraftTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-11-16T18:13:09.283Z" hostname="DESKTOP-QDI9K45" time="0.017">
+  <properties/>
+  <testcase name="rejectsEmptyAction" classname="com.example.frontend.InfrastructureDraftTest" time="0.002"/>
+  <testcase name="rejectsOutOfRangeIp" classname="com.example.frontend.InfrastructureDraftTest" time="0.002"/>
+  <testcase name="rejectsBrokenJson" classname="com.example.frontend.InfrastructureDraftTest" time="0.003"/>
+  <testcase name="rejectsArray" classname="com.example.frontend.InfrastructureDraftTest" time="0.001"/>
+  <testcase name="rejectsMissingHost" classname="com.example.frontend.InfrastructureDraftTest" time="0.0"/>
+  <testcase name="rejectsNoncontiguousMask" classname="com.example.frontend.InfrastructureDraftTest" time="0.001"/>
+  <testcase name="rejectsEmptyName" classname="com.example.frontend.InfrastructureDraftTest" time="0.001"/>
+  <testcase name="payloadDoesNotMutateConfig" classname="com.example.frontend.InfrastructureDraftTest" time="0.002"/>
+  <testcase name="rejectsWrongType" classname="com.example.frontend.InfrastructureDraftTest" time="0.0"/>
+  <testcase name="acceptsHostType" classname="com.example.frontend.InfrastructureDraftTest" time="0.001"/>
+  <testcase name="rejectsEmptyAlias" classname="com.example.frontend.InfrastructureDraftTest" time="0.0"/>
+  <testcase name="preservesContractAndNestedProperties" classname="com.example.frontend.InfrastructureDraftTest" time="0.002"/>
+  <testcase name="rejectsTrailingText" classname="com.example.frontend.InfrastructureDraftTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

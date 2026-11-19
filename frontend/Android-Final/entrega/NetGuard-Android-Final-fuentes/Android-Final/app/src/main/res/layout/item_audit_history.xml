@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/cardAuditHistory"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="12dp"
+    android:background="@drawable/bg_card_dark"
+    android:clickable="true"
+    android:focusable="true"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <!-- Header: Audit ID & Timestamp -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tvAuditId"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="monospace"
+            android:text="audit-2026-01"
+            android:textColor="@color/ng_text"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvAuditDate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="25/10/2026 16:30"
+            android:textColor="@color/ng_muted"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- Node IDs list -->
+    <TextView
+        android:id="@+id/tvAuditNodes"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:fontFamily="monospace"
+        android:text="Nodos: esp32-01, esp32-02, esp32-03"
+        android:textColor="@color/ng_accent"
+        android:textSize="11sp" />
+
+    <!-- Counts & Results Badges -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tvAuditCounts"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="12 casos • 12 ejecuciones"
+            android:textColor="@color/ng_dim"
+            android:textSize="11sp" />
+
+        <!-- PASS badge -->
+        <TextView
+            android:id="@+id/tvAuditPassCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_badge_pass"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="2dp"
+            android:text="PASS: 10"
+            android:textColor="@color/ng_pass"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <!-- FAIL badge -->
+        <TextView
+            android:id="@+id/tvAuditFailCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_badge_fail"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="2dp"
+            android:text="FAIL: 1"
+            android:textColor="@color/ng_fail_text"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <!-- ERROR badge -->
+        <TextView
+            android:id="@+id/tvAuditErrorCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_badge_warning"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="2dp"
+            android:text="ERR: 1"
+            android:textColor="@color/ng_warning"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+</LinearLayout>

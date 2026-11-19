@@ -1,0 +1,86 @@
+{
+  "name": "netguard-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Orquestador Central y Backend del Sistema de Auditoría de Red NetGuard-ESP",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20.0.0 <25"
+  },
+  "scripts": {
+    "build": "nest build",
+    "start": "nest start",
+    "start:dev": "nest start --watch",
+    "start:prod": "node dist/main.js",
+    "lint": "eslint \"{src,test}/**/*.ts\"",
+    "test": "jest --runInBand",
+    "test:watch": "jest --watch",
+    "test:cov": "jest --runInBand --coverage",
+    "prisma:generate": "prisma generate",
+    "prisma:validate": "prisma validate",
+    "prisma:migrate:dev": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "infra:up": "docker compose up -d --wait",
+    "infra:down": "docker compose down",
+    "certs:dev": "node scripts/generate-dev-certs.cjs",
+    "mqtt:setup": "node scripts/setup-mqtt-lab.cjs",
+    "verify:mqtt": "node scripts/verify-mqtt.cjs",
+    "verify:persistence": "node scripts/verify-postgres-persistence.cjs",
+    "seed:admin": "node scripts/seed-admin.cjs",
+    "postinstall": "prisma generate",
+    "seed:topology": "node scripts/seed-topology.cjs",
+    "seed:cases": "node scripts/seed-test-cases.cjs",
+    "simulate:node": "node scripts/simulate-node.cjs"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.1.0",
+    "@nestjs/config": "^4.0.0",
+    "@nestjs/core": "^11.1.0",
+    "@nestjs/jwt": "^11.0.2",
+    "@nestjs/passport": "^11.0.5",
+    "@nestjs/platform-express": "^11.1.0",
+    "@nestjs/platform-ws": "^11.1.0",
+    "@nestjs/schedule": "^5.0.1",
+    "@nestjs/websockets": "^11.1.0",
+    "@prisma/adapter-pg": "^7.0.0",
+    "@prisma/client": "^7.0.0",
+    "bcrypt": "^6.0.0",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.2",
+    "dotenv": "^17.0.0",
+    "mqtt": "^5.15.0",
+    "passport": "^0.7.0",
+    "passport-jwt": "^4.0.1",
+    "pg": "^8.16.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@nestjs/cli": "^11.0.0",
+    "@types/bcrypt": "^6.0.0",
+    "@types/express": "^5.0.0",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "@types/passport-jwt": "^4.0.1",
+    "@types/ws": "^8.18.0",
+    "eslint": "^10.10.0",
+    "jest": "^30.0.0",
+    "prisma": "^7.10.1",
+    "ts-jest": "^29.4.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.50.0"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "deepmerge-ts": "8.0.2"
+    },
+    "prisma": {
+      "mysql2": "3.24.3"
+    },
+    "@nestjs/platform-express": {
+      "multer": "2.5.0"
+    }
+  }
+}
