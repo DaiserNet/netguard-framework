@@ -1,0 +1,78 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"netguard/edge/internal/agent"
+	"netguard/edge/internal/config"
+	"netguard/edge/internal/logging"
+	"netguard/edge/internal/version"
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	stop()
+	os.Exit(code)
+}
+
+// run accepts its context and streams so CLI failures and cancellation can be
+// tested without os.Exit or process-global signal handlers in unit tests.
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("ng-edge", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	configPath := flags.String("config", "", "JSON config file (otherwise defaults)")
+	showVersion := flags.Bool("version", false, "print version and exit")
+	checkConfig := flags.Bool("check-config", false, "validate configuration and exit")
+	runFor := flags.Duration("run-for", 0, "stop after a duration, e.g. 2s (0 waits for a signal)")
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if flags.NArg() != 0 {
+		fmt.Fprintln(stderr, "ng-edge: positional arguments are not supported")
+		return 2
+	}
+	if *runFor < 0 {
+		fmt.Fprintln(stderr, "ng-edge: run-for must be non-negative")
+		return 2
+	}
+	if *showVersion {
+		if _, err := fmt.Fprintln(stdout, version.Current().String()); err != nil {
+			return 1
+		}
+		return 0
+	}
+	cfg, err := config.Load(*configPath)
+	if err != nil {
+		fmt.Fprintln(stderr, "ng-edge: configuration error:", err)
+		return 2
+	}
+	if *checkConfig {
+		if _, err := fmt.Fprintln(stdout, "configuration OK"); err != nil {
+			return 1
+		}
+		return 0
+	}
+	logger, err := logging.New(stdout, cfg)
+	if err != nil {
+		fmt.Fprintln(stderr, "ng-edge: logger error:", err)
+		return 2
+	}
+	if *runFor > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, *runFor)
+		defer cancel()
+	}
+	agent.Run(ctx, logger, version.Current())
+	return 0
+}
