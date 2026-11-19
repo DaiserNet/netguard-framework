@@ -36,6 +36,10 @@ function runSafe(command, cwd = ROOT) {
   }
 }
 
+function generateFallbackSecret(bytes = 16) {
+  return crypto.randomBytes(bytes).toString('hex');
+}
+
 function ensureEnvironmentFile() {
   let envContent = '';
   if (fs.existsSync(ENV_PATH)) {
@@ -71,7 +75,7 @@ function ensureEnvironmentFile() {
   // 2. Validar POSTGRES_PASSWORD
   let pgPass = map.get('POSTGRES_PASSWORD') || '';
   if (!pgPass) {
-    pgPass = process.env.POSTGRES_PASSWORD || crypto.randomBytes(16).toString('hex');
+    pgPass = process.env.POSTGRES_PASSWORD || generateFallbackSecret(16);
     map.set('POSTGRES_PASSWORD', pgPass);
     console.log('-> Establecido POSTGRES_PASSWORD seguro para entorno local.');
     modified = true;
@@ -89,7 +93,7 @@ function ensureEnvironmentFile() {
   // 4. Validar OPERATOR_PASSWORD
   const currentOpPass = map.get('OPERATOR_PASSWORD') || '';
   if (!currentOpPass) {
-    const generatedOpPass = process.env.OPERATOR_PASSWORD || `Sec_${crypto.randomBytes(12).toString('hex')}!`;
+    const generatedOpPass = process.env.OPERATOR_PASSWORD || generateFallbackSecret(16);
     map.set('OPERATOR_PASSWORD', generatedOpPass);
     console.log('-> Configurada contrasena inicial de operador.');
     modified = true;
