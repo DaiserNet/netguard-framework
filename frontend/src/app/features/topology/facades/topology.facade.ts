@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, OnDestroy, signal } from '@angular/core';
 import { AuthFacade } from '../../../core/auth/facades/auth.facade';
+import { isEdgeMockEnabled } from '../../../core/mocks/edge-mock.data';
 import { InfrastructureStore } from '../infrastructure/infrastructure.store';
 import { Subscription } from 'rxjs';
 import { WebSocketService } from '../../../core/realtime/websocket.service';
@@ -7,6 +8,7 @@ import { NodeStatusChangedEvent } from '../../nodes/models/node.model';
 import { TopologyApiService } from '../data-access/topology-api.service';
 import {
   AuditPath,
+  isProbeTopologyNode,
   LogicalTopology,
   TopologyEdge,
   TopologyNode,
@@ -48,7 +50,7 @@ export class TopologyFacade implements OnDestroy {
   );
 
   readonly esp32Nodes = computed(() =>
-    this.nodes().filter((n) => n.kind === 'ESP32')
+    this.nodes().filter((n) => isProbeTopologyNode(n))
   );
 
   readonly assetNodes = computed(() =>
@@ -103,7 +105,7 @@ export class TopologyFacade implements OnDestroy {
   }
 
   loadTopology(): void {
-    if (this.auth.isDemo()) { this.topologyState.set({nodes:[],edges:[]}); this.errorState.set(null); this.isLoadingState.set(false); return; }
+    if (this.auth.isDemo() && !isEdgeMockEnabled()) { this.topologyState.set({nodes:[],edges:[]}); this.errorState.set(null); this.isLoadingState.set(false); return; }
     this.isLoadingState.set(true);
     this.errorState.set(null);
 
@@ -115,7 +117,7 @@ export class TopologyFacade implements OnDestroy {
 
           // Automatically subscribe to WebSocket room for each ESP32 node
           for (const node of topology.nodes) {
-            if (node.kind === 'ESP32') {
+            if (isProbeTopologyNode(node)) {
               this.wsService.subscribeToNode(node.resourceId);
             }
           }
@@ -148,7 +150,7 @@ export class TopologyFacade implements OnDestroy {
     this.topologyState.update((current) => ({
       ...current,
       nodes: current.nodes.map((node) => {
-        if (node.kind === 'ESP32' && node.resourceId === event.nodeId) {
+        if (isProbeTopologyNode(node) && node.resourceId === event.nodeId) {
           return {
             ...node,
             status: event.payload.status,

@@ -334,6 +334,55 @@ export class TopologyGraphComponent implements AfterViewInit, OnDestroy {
             'border-color': '#b91c1c',
           },
         },
+        // ORANGE_PI: Edge probes (Representative Orange palette #F97316 / #EA580C)
+        {
+          selector: 'node[kind = "ORANGE_PI"], node[type = "ORANGE_PI"]',
+          style: {
+            'label': 'data(label)',
+            'font-family': 'ui-monospace, monospace',
+            'font-size': '11px',
+            'font-weight': 'bold',
+            'text-valign': 'bottom',
+            'text-halign': 'center',
+            'text-margin-y': 4,
+            'color': this.darkMode() ? '#fff7ed' : '#0f172a',
+            'background-color': '#F97316',
+            'border-color': this.darkMode() ? '#FDBA74' : '#EA580C',
+            'shape': 'ellipse',
+            'width': 36,
+            'height': 36,
+            'border-width': 3,
+          },
+        },
+        {
+          selector: 'node[kind = "ORANGE_PI"][status = "ACTIVE"], node[type = "ORANGE_PI"][status = "ACTIVE"]',
+          style: {
+            'background-color': '#F97316',
+            'border-color': this.darkMode() ? '#FDBA74' : '#EA580C',
+          },
+        },
+        {
+          selector: 'node[kind = "ORANGE_PI"][status = "EXECUTING"], node[type = "ORANGE_PI"][status = "EXECUTING"]',
+          style: {
+            'background-color': '#EA580C',
+            'border-color': '#FED7AA',
+            'border-width': 4,
+          },
+        },
+        {
+          selector: 'node[kind = "ORANGE_PI"][status = "INACTIVE"], node[type = "ORANGE_PI"][status = "INACTIVE"]',
+          style: {
+            'background-color': '#9A3412',
+            'border-color': '#F97316',
+          },
+        },
+        {
+          selector: 'node[kind = "ORANGE_PI"][status = "ERROR"], node[type = "ORANGE_PI"][status = "ERROR"]',
+          style: {
+            'background-color': '#ef4444',
+            'border-color': '#F97316',
+          },
+        },
         // Edges
         {
           selector: 'edge',

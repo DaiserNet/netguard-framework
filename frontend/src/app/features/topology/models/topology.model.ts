@@ -1,6 +1,20 @@
 import { NodeStatus } from '../../nodes/models/node.model';
 
-export type TopologyKind = 'SEGMENT' | 'ASSET' | 'ESP32';
+export type TopologyKind = 'SEGMENT' | 'ASSET' | 'ESP32' | 'ORANGE_PI';
+
+export function isOrangePiTopologyNode(
+  node: Pick<TopologyNode, 'kind' | 'type'> | null | undefined
+): boolean {
+  if (!node) return false;
+  return node.kind === 'ORANGE_PI' || node.type === 'ORANGE_PI';
+}
+
+export function isProbeTopologyNode(
+  node: Pick<TopologyNode, 'kind' | 'type'> | null | undefined
+): boolean {
+  if (!node) return false;
+  return node.kind === 'ESP32' || node.kind === 'ORANGE_PI' || node.type === 'ORANGE_PI';
+}
 
 export interface TopologyNodeResponse {
   id: string;

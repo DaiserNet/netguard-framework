@@ -25,6 +25,9 @@ import { NodeStatusBadgeComponent } from '../node-status-badge/node-status-badge
         <div>
           <h3 class="text-base font-semibold text-slate-800 flex items-center gap-2">
             <span class="font-mono">{{ node().nodeId }}</span>
+            @if (node().deviceType === 'ORANGE_PI') {
+              <span class="orange-pi-chip">ORANGE PI</span>
+            }
           </h3>
           <p class="text-xs text-slate-500 mt-0.5 font-mono">v{{ node().firmwareVersion }}</p>
         </div>
@@ -167,6 +170,16 @@ import { NodeStatusBadgeComponent } from '../node-status-badge/node-status-badge
       }
       .text-red-700 {
         color: #b91c1c;
+      }
+      .orange-pi-chip {
+        display: inline-block;
+        padding: 1px 6px;
+        border-radius: 4px;
+        font-size: 10px;
+        font-weight: 700;
+        background-color: #ffedd5;
+        color: #c2410c;
+        border: 1px solid #f97316;
       }
     `,
   ],

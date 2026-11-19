@@ -39,32 +39,11 @@ p {
   font-size: 11px;
   letter-spacing: 0.12em;
 }
-.badge {
-  display: inline-block;
-  border: 1px solid #315062;
-  background: #163341;
-  color: #8de5ed;
-  padding: 6px 10px;
-  border-radius: 7px;
-  font-size: 11px;
-}
-.notice {
-  padding: 14px 18px;
-  background: #152d3c;
-  border-left: 3px solid #67ddeb;
-  border-radius: 7px;
-  margin: 18px 0;
-  color: #bfcedb;
-  line-height: 1.6;
-}
-.error {
-  border-color: #f28394;
-  color: #ffb5c1;
-  background: #351f2d;
-}
-.feedback {
-  color: #9eddb7;
-}
+.badge { display: inline-block; border: 1px solid #315062; background: #163341; color: #8de5ed; padding: 6px 10px; border-radius: 7px; font-size: 11px; }
+.badge-orange { border-color: #f97316; background: rgba(249, 115, 22, 0.18); color: #fdba74; font-weight: 700; }
+.notice { padding: 14px 18px; background: #152d3c; border-left: 3px solid #67ddeb; border-radius: 7px; margin: 18px 0; color: #bfcedb; line-height: 1.6; }
+.error { border-color: #f28394; color: #ffb5c1; background: #351f2d; }
+.feedback { color: #9eddb7; }
 .toolbar {
   justify-content: flex-start;
   margin: 16px 0;

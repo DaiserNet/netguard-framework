@@ -1,6 +1,12 @@
 import { computed, inject, Injectable, OnDestroy, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { AuthFacade } from '../../core/auth/facades/auth.facade';
+import {
+  edgeMockStore,
+  isEdgeMockEnabled,
+  MOCK_EDGE_MANIFEST,
+  MOCK_PCAP_BYTES,
+} from '../../core/mocks/edge-mock.data';
 import { WebSocketService } from '../../core/realtime/websocket.service';
 import { EdgeApiService } from './edge-api.service';
 import {
@@ -80,14 +86,42 @@ export class EdgeStore implements OnDestroy {
         if (!response.ok) throw Error('No se pudo abrir la demostración.');
         const data = (await response.json()) as EdgeDemo;
         if (this.destroyed) return;
-        this.manifest.set(parseManifest(data.manifest));
-        this.nodes.set(
-          data.nodes
-            .map(normalizeEdgeNode)
-            .map((n) =>
-              n.status === 'ACTIVE' ? { ...n, lastActivityAt: new Date().toISOString() } : n,
+        const demoManifest = parseManifest(data.manifest);
+        const demoNodes = data.nodes
+          .map(normalizeEdgeNode)
+          .map((n) =>
+            n.status === 'ACTIVE' ? { ...n, lastActivityAt: new Date().toISOString() } : n,
+          );
+        if (isEdgeMockEnabled()) {
+          this.manifest.set({
+            ...demoManifest,
+            authorizedSegments: Array.from(
+              new Set([
+                ...MOCK_EDGE_MANIFEST.authorizedSegments,
+                ...demoManifest.authorizedSegments,
+              ]),
             ),
-        );
+            targets: [
+              ...MOCK_EDGE_MANIFEST.targets.filter(
+                (t) => !demoManifest.targets.some((dt) => dt.targetId === t.targetId),
+              ),
+              ...demoManifest.targets,
+            ],
+          });
+          const mockNodes = edgeMockStore.getNodes();
+          this.nodes.set([
+            ...mockNodes,
+            ...demoNodes.filter((dn) => !mockNodes.some((mn) => mn.nodeId === dn.nodeId)),
+          ]);
+          const initialExecs = edgeMockStore.getExecutions();
+          this.executions.set(initialExecs);
+          if (!this.selectedId() && initialExecs.length) {
+            this.selectedId.set(initialExecs[0].executionId);
+          }
+        } else {
+          this.manifest.set(demoManifest);
+          this.nodes.set(demoNodes);
+        }
         this.scenarios.set(
           data.scenarios.map((s) => ({ ...s, execution: parseExecution(s.execution) })),
         );
@@ -96,7 +130,16 @@ export class EdgeStore implements OnDestroy {
         );
       } else {
         const nodes = await this.api.nodes();
-        if (!this.destroyed) this.nodes.set(nodes);
+        if (!this.destroyed) {
+          this.nodes.set(nodes);
+          if (isEdgeMockEnabled() && !this.ready()) {
+            const manifest = await this.api.probe();
+            if (!this.destroyed) {
+              this.manifest.set(manifest);
+              await this.refreshHistory();
+            }
+          }
+        }
       }
     } catch (error) {
       if (!this.destroyed) this.error.set(this.explain(error));
@@ -273,7 +316,9 @@ export class EdgeStore implements OnDestroy {
       const manifest = this.manifest();
       if (!manifest) throw Error('Contrato no disponible.');
       let bytes: Uint8Array;
-      if (this.demo()) {
+      if (isEdgeMockEnabled()) {
+        bytes = new Uint8Array(MOCK_PCAP_BYTES);
+      } else if (this.demo()) {
         const response = await fetch(new URL('edge-demo/example-empty.pcap', document.baseURI));
         bytes = new Uint8Array(await response.arrayBuffer());
       } else bytes = await this.api.pcap(e, manifest);

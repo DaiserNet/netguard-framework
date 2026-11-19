@@ -17,6 +17,10 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
           <span>Equipo / Servidor</span>
         </div>
         <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+          <span>Orange Pi (Edge Activo)</span>
+        </div>
+        <div class="flex items-center gap-2">
           <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
           <span>ESP32 Activo</span>
         </div>
@@ -112,6 +116,10 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
       }
       .bg-indigo-500 {
         background-color: #6366f1;
+      }
+      .bg-orange-500 {
+        background-color: #f97316;
+        box-shadow: 0 0 0 1px #ea580c;
       }
       .bg-emerald-500 {
         background-color: #10b981;

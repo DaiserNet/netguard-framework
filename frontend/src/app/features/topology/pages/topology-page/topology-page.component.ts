@@ -5,6 +5,7 @@ import { TopologyGraphComponent } from '../../components/topology-graph/topology
 import { TopologyLegendComponent } from '../../components/topology-legend/topology-legend.component';
 import { InfrastructureFormComponent } from '../../infrastructure/infrastructure-form.component';
 import { TopologyFacade } from '../../facades/topology.facade';
+import { isProbeTopologyNode } from '../../models/topology.model';
 
 @Component({
   selector: 'app-topology-page',
@@ -17,7 +18,7 @@ import { TopologyFacade } from '../../facades/topology.facade';
 export class TopologyPageComponent implements OnInit {
   readonly facade = inject(TopologyFacade);
   readonly segments = computed(() => this.facade.nodes().filter(node => node.kind === 'SEGMENT'));
-  readonly esp32Nodes = computed(() => this.facade.nodes().filter(node => node.kind === 'ESP32'));
+  readonly esp32Nodes = computed(() => this.facade.nodes().filter(node => isProbeTopologyNode(node)));
   readonly assets = computed(() => this.facade.nodes().filter(node => node.kind === 'ASSET'));
 
   ngOnInit(): void {

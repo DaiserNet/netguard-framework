@@ -5,7 +5,7 @@ import {
   output,
 } from '@angular/core';
 import { NodeStatusBadgeComponent } from '../../../nodes/components/node-status-badge/node-status-badge.component';
-import { TopologyNode } from '../../models/topology.model';
+import { isOrangePiTopologyNode, isProbeTopologyNode, TopologyNode } from '../../models/topology.model';
 
 @Component({
   selector: 'app-topology-details-panel',
@@ -18,8 +18,8 @@ import { TopologyNode } from '../../models/topology.model';
         <!-- Header -->
         <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
           <div>
-            <span class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded" [class]="kindBadgeClass(el.kind)">
-              {{ el.kind }}
+            <span class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded" [class]="kindBadgeClass(el)">
+              {{ isOrangePi(el) ? 'ORANGE_PI' : el.kind }}
             </span>
             <h3 class="text-base font-bold text-slate-900 mt-1 font-mono">
               {{ el.label }}
@@ -71,7 +71,7 @@ import { TopologyNode } from '../../models/topology.model';
             </div>
           }
 
-          @if (el.kind === 'ESP32' && el.status) {
+          @if (isProbe(el) && el.status) {
             <div>
               <span class="text-slate-400 block font-medium mb-1">Estado Operativo</span>
               <app-node-status-badge [status]="el.status" />
@@ -81,11 +81,11 @@ import { TopologyNode } from '../../models/topology.model';
 
         <!-- Audit Path Quick Actions -->
         <div class="pt-3 border-t border-slate-100 flex flex-col gap-2">
-          @if (el.kind === 'ESP32') {
+          @if (isProbe(el)) {
             <button
               type="button"
               (click)="setAsOrigin.emit(el.resourceId)"
-              class="w-full py-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-medium transition-colors"
+              [class]="isOrangePi(el) ? 'w-full py-1.5 px-3 bg-orange-600 hover:bg-orange-700 text-white rounded text-xs font-medium transition-colors' : 'w-full py-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-medium transition-colors'"
             >
               Fijar como Origen de Auditoría
             </button>
@@ -186,6 +186,12 @@ import { TopologyNode } from '../../models/topology.model';
       .bg-white {
         background-color: #ffffff;
       }
+      .bg-orange-600 {
+        background-color: #ea580c;
+      }
+      .bg-orange-700:hover {
+        background-color: #c2410c;
+      }
       .bg-emerald-600 {
         background-color: #059669;
       }
@@ -252,6 +258,11 @@ import { TopologyNode } from '../../models/topology.model';
         background-color: #d1fae5;
         color: #065f46;
       }
+      .kind-orange-pi {
+        background-color: #ffedd5;
+        color: #c2410c;
+        border: 1px solid #f97316;
+      }
     `,
   ],
 })
@@ -261,8 +272,14 @@ export class TopologyDetailsPanelComponent {
   readonly setAsOrigin = output<string>();
   readonly setAsTarget = output<string>();
 
-  kindBadgeClass(kind: string): string {
-    switch (kind) {
+  readonly isOrangePi = isOrangePiTopologyNode;
+  readonly isProbe = isProbeTopologyNode;
+
+  kindBadgeClass(node: TopologyNode): string {
+    if (isOrangePiTopologyNode(node)) {
+      return 'kind-orange-pi';
+    }
+    switch (node.kind) {
       case 'SEGMENT':
         return 'kind-segment';
       case 'ASSET':

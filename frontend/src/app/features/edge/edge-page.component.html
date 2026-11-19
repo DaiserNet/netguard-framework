@@ -83,7 +83,7 @@
         <article class="node">
           <div class="section-title">
             <h3>{{ n.nodeId }}</h3>
-            <span class="badge">{{ n.deviceType }}</span>
+            <span class="badge" [class.badge-orange]="n.deviceType === 'ORANGE_PI'">{{ n.deviceType }}</span>
           </div>
           <p>{{ n.ipAddress }} · {{ n.logicalSegment }}</p>
           <p>Firmware {{ n.firmwareVersion }} · Agente {{ n.agentVersion || 'No declarado' }}</p>
