@@ -150,12 +150,14 @@ export function validateEnvironment(input: Record<string, unknown>): Environment
   }
 
   for (const origin of parseOrigins(config.CORS_ORIGINS)) {
+    let isValid: boolean;
     try {
       const url = new URL(origin);
-      if (!['http:', 'https:'].includes(url.protocol) || url.origin !== origin) {
-        throw new Error();
-      }
+      isValid = ['http:', 'https:'].includes(url.protocol) && url.origin === origin;
     } catch {
+      isValid = false;
+    }
+    if (!isValid) {
       throw new Error(`CORS_ORIGINS contiene un origen HTTP(S) inválido: ${origin}`);
     }
   }

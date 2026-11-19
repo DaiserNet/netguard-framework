@@ -35,5 +35,8 @@
     "typescript": "~6.0.2",
     "typescript-eslint": "8.71.0",
     "vitest": "^4.0.8"
+  },
+  "overrides": {
+    "undici": "^7.30.2"
   }
 }

@@ -1,2 +1,6 @@
 /reports/
 /node_modules/
+.gradle/
+build/
+.idea/
+*.iml

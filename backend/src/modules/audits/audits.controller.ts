@@ -10,26 +10,26 @@ export class AuditsController {
 
   @Get()
   async getAllAudits(@Query() query: AuditQueryDto) {
-    return this.auditsService.findAll(query);
+    return await this.auditsService.findAll(query);
   }
 
   @Get('history')
   async getAuditHistory(@Query() query: AuditQueryDto) {
-    return this.auditsService.getHistory(query);
+    return await this.auditsService.getHistory(query);
   }
 
   @Get('executions/:executionId')
   async getExecutionDetail(@Param('executionId', ParseUUIDPipe) executionId: string) {
-    return this.auditsService.findExecutionById(executionId);
+    return await this.auditsService.findExecutionById(executionId);
   }
 
   @Get(':auditId')
   async getAuditDetail(@Param('auditId') auditId: string) {
-    return this.auditsService.findByAuditId(auditId);
+    return await this.auditsService.findByAuditId(auditId);
   }
 
   @Get(':auditId/report')
   async getAuditReport(@Param('auditId') auditId: string) {
-    return this.auditsService.generateReport(auditId);
+    return await this.auditsService.generateReport(auditId);
   }
 }

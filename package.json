@@ -34,5 +34,8 @@
   },
   "devDependencies": {
     "prettier": "^3.8.1"
+  },
+  "overrides": {
+    "undici": "^7.30.2"
   }
 }

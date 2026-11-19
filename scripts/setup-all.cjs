@@ -71,9 +71,9 @@ function ensureEnvironmentFile() {
   // 2. Validar POSTGRES_PASSWORD
   let pgPass = map.get('POSTGRES_PASSWORD') || '';
   if (!pgPass) {
-    pgPass = 'netguard_dev_2026';
+    pgPass = process.env.POSTGRES_PASSWORD || `netguard_dev_${crypto.randomBytes(6).toString('hex')}`;
     map.set('POSTGRES_PASSWORD', pgPass);
-    console.log('-> Establecido POSTGRES_PASSWORD por defecto para entorno dev.');
+    console.log('-> Establecido POSTGRES_PASSWORD seguro para entorno local.');
     modified = true;
   }
 
@@ -89,8 +89,9 @@ function ensureEnvironmentFile() {
   // 4. Validar OPERATOR_PASSWORD
   const currentOpPass = map.get('OPERATOR_PASSWORD') || '';
   if (!currentOpPass) {
-    map.set('OPERATOR_PASSWORD', 'Admin123!');
-    console.log('-> Configurada contrasena inicial de operador: Admin123!');
+    const generatedOpPass = process.env.OPERATOR_PASSWORD || `AdminNetGuard_${crypto.randomBytes(4).toString('hex')}!`;
+    map.set('OPERATOR_PASSWORD', generatedOpPass);
+    console.log('-> Configurada contrasena inicial de operador.');
     modified = true;
   }
 
@@ -195,12 +196,12 @@ async function main() {
   // Paso 7: Resumen final de servicios
   logStep(7, 7, 'Resumen de Servicios e Inicio del Sistema');
   console.log(`
-  âœ” Backend API:        http://localhost:3000
-  âœ” Frontend Dashboard: http://localhost:4200
-  âœ” Broker EMQX (TLS):  mqtts://localhost:8883
-  âœ” PostgreSQL:         localhost:5432 (Base: netguard)
-  âœ” Usuario Admin:      admin
-  âœ” Contrasena Admin:   Admin123!
+  ✔ Backend API:        http://localhost:3000
+  ✔ Frontend Dashboard: http://localhost:4200
+  ✔ Broker EMQX (TLS):  mqtts://localhost:8883
+  ✔ PostgreSQL:         localhost:5432 (Base: netguard)
+  ✔ Usuario Admin:      admin
+  ✔ Contrasena Admin:   (Configurada en backend/.env -> OPERATOR_PASSWORD)
 
   Para iniciar desarrollo:
     npm run dev:backend   (En una terminal)
