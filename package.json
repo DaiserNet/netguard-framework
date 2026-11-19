@@ -3,10 +3,6 @@
   "version": "1.0.0",
   "private": true,
   "description": "Monorepo Orquestador de NetGuard-ESP (Backend, Frontend, Firmware & Contracts)",
-  "workspaces": [
-    "backend",
-    "frontend"
-  ],
   "scripts": {
     "setup": "node scripts/setup-all.cjs",
     "infra:up": "docker compose -f backend/compose.yaml up -d --wait",
