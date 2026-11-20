@@ -1,0 +1,17 @@
+{
+  "nodeId": "edge-opi-users-01",
+  "nodeType": "ORANGE_PI",
+  "firmwareVersion": "2.0.0-edge",
+  "ipAddress": "10.50.10.50",
+  "logicalSegment": "USERS",
+  "capabilities": [
+    "TCP_CONNECT",
+    "TCP_PORT_CHECK",
+    "LIMITED_RECON",
+    "DNS_CHECK",
+    "TLS_CHECK",
+    "PCAP"
+  ],
+  "architecture": "arm64",
+  "registeredAt": "2026-11-14T10:05:00.000Z"
+}

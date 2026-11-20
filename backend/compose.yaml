@@ -77,3 +77,4 @@ volumes:
   postgres_data:
   emqx_data:
   emqx_log:
+  pcap_storage:

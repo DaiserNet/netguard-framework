@@ -1,13 +1,28 @@
-import { BadRequestException, ConflictException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import Ajv from 'ajv';
+import addFormats from 'ajv-formats';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { TestCasesService } from '../../src/modules/test-cases/test-cases.service';
 import type { PrismaService } from '../../src/shared/infrastructure/persistence/prisma.service';
 import type { TopologyService } from '../../src/modules/topology/topology.service';
 import type { NodesService } from '../../src/modules/nodes/nodes.service';
-import { ExecutionStatus, ExpectedResult, NodeStatus, TestVector, type Esp32Node, type NetworkAsset, type TestCase } from '../../src/generated/prisma/client';
+import { ExecutionStatus, ExpectedResult, NodeStatus, NodeType, TestVector, type Esp32Node, type NetworkAsset, type TestCase } from '../../src/generated/prisma/client';
 import { TargetMissingIpError } from '../../src/modules/test-cases/domain/test-case.errors';
 import { TopologyReferenceNotFoundError } from '../../src/modules/topology/domain/topology.errors';
+import {
+  CAPABILITIES_CATALOG,
+  isNodeCompatibleWithVector,
+  validateVectorParameters,
+} from '../../src/modules/test-cases/catalog/capabilities.catalog';
 
-describe('TestCasesService (NE-32 / HU-007, NE-33 / Catálogo, NE-34 / Despacho MQTT, NE-35 / IP Real)', () => {
+describe('TestCasesService (NE-32 / HU-007, NE-33 / Catálogo, NE-34 / Despacho MQTT, NE-35 / IP Real, BE-04 / NE-75)', () => {
   let service: TestCasesService;
   let mockPrisma: {
     esp32Node: {
@@ -42,6 +57,9 @@ describe('TestCasesService (NE-32 / HU-007, NE-33 / Catálogo, NE-34 / Despacho 
 
   const sampleNode: Esp32Node = {
     nodeId: 'esp32-001',
+    nodeType: NodeType.ESP32,
+    capabilities: ['CONNECTIVITY', 'TCP_CONNECT', 'LIMITED_RECON'],
+    architecture: 'xtensa',
     firmwareVersion: '1.0.0',
     ip: '192.168.10.15',
     logicalSegment: 'laboratorio-b',
@@ -354,6 +372,231 @@ describe('TestCasesService (NE-32 / HU-007, NE-33 / Catálogo, NE-34 / Despacho 
           data: (expect.objectContaining({ status: NodeStatus.ACTIVE }) as unknown),
         }) as unknown),
       );
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // 5. MOTOR DE POLÍTICAS DE AUDITORÍA Y DESPACHO SEGÚN CAPABILITIES (BE-04 / NE-75)
+  // ---------------------------------------------------------------------------
+  describe('Motor de Políticas de Auditoría y Despacho según Capabilities (BE-04 / NE-75)', () => {
+    const sampleOrangePiNode: Esp32Node = {
+      nodeId: 'opi-edge-01',
+      nodeType: NodeType.ORANGE_PI,
+      capabilities: ['TCP_CONNECT', 'TCP_PORT_CHECK', 'LIMITED_RECON', 'DNS_CHECK', 'TLS_CHECK', 'PCAP'],
+      architecture: 'arm64',
+      firmwareVersion: '2.0.0-edge',
+      ip: '192.168.10.50',
+      logicalSegment: 'laboratorio-b',
+      status: NodeStatus.ACTIVE,
+      lastActivityAt: new Date('2026-11-15T12:00:00Z'),
+      errorReason: null,
+      registeredAt: new Date('2026-11-15T12:00:00Z'),
+      createdAt: new Date('2026-11-15T12:00:00Z'),
+      updatedAt: new Date('2026-11-15T12:00:00Z'),
+    };
+
+    const sampleDnsTarget: NetworkAsset = {
+      id: 'srv-dns-01',
+      name: 'Servidor DNS Interno',
+      type: 'DNS_SERVER',
+      ip: '10.50.20.2',
+      segmentId: 'dmz-servicios',
+    };
+
+    let validateCommandSchema: ReturnType<Ajv['compile']>;
+
+    beforeAll(() => {
+      const ajv = new Ajv({ allErrors: true, strict: false });
+      addFormats(ajv);
+      const schemaPath = path.resolve(__dirname, '../../../contracts/commands/audit-command.schema.json');
+      const schema = JSON.parse(fs.readFileSync(schemaPath, 'utf8')) as Record<string, unknown>;
+      validateCommandSchema = ajv.compile(schema);
+    });
+
+    it('rechaza con 422 Unprocessable Entity al intentar despachar DNS_CHECK o PCAP hacia una sonda ESP32 sin esa capability', async () => {
+      mockPrisma.testCase.findUnique.mockResolvedValue(sampleTestCase);
+      mockPrisma.esp32Node.findUnique.mockResolvedValue(sampleNode); // ESP32 con ['CONNECTIVITY', 'TCP_CONNECT', 'LIMITED_RECON']
+
+      await expect(
+        service.executeTestCase(sampleTestCase.id, {
+          nodeId: 'esp32-001',
+          vector: 'DNS_CHECK',
+          domain: 'internal.service.netguard.local',
+        }),
+      ).rejects.toThrow(UnprocessableEntityException);
+
+      await expect(
+        service.executeTestCase(sampleTestCase.id, {
+          nodeId: 'esp32-001',
+          vector: 'PCAP',
+          durationSeconds: 10,
+        }),
+      ).rejects.toThrow(UnprocessableEntityException);
+
+      expect(mockPublisher.publish).not.toHaveBeenCalled();
+      expect(mockPrisma.testExecution.create).not.toHaveBeenCalled();
+    });
+
+    it('rechaza previamente al despacho cuando la sonda Orange Pi se encuentra en estado INACTIVE', async () => {
+      mockPrisma.testCase.findUnique.mockResolvedValueOnce(sampleTestCase);
+      mockPrisma.esp32Node.findUnique.mockResolvedValueOnce({
+        ...sampleOrangePiNode,
+        status: NodeStatus.INACTIVE,
+      });
+
+      await expect(
+        service.executeTestCase(sampleTestCase.id, {
+          nodeId: 'opi-edge-01',
+          vector: 'DNS_CHECK',
+          domain: 'internal.netguard.local',
+        }),
+      ).rejects.toThrow(ConflictException);
+
+      expect(mockPublisher.publish).not.toHaveBeenCalled();
+      expect(mockPrisma.testExecution.create).not.toHaveBeenCalled();
+    });
+
+    it('rechaza antes de publicar cuando el destino, servidor DNS, lista de puertos o duración exceden las políticas autorizadas', async () => {
+      mockPrisma.testCase.findUnique.mockResolvedValue(sampleTestCase);
+      mockPrisma.esp32Node.findUnique.mockResolvedValue(sampleOrangePiNode);
+      mockTopologyService.validateTargetAsset.mockResolvedValue(sampleTarget);
+
+      // 1. Servidor DNS externo público (8.8.8.8 fuera de contención Air-Gapped)
+      await expect(
+        service.executeTestCase(sampleTestCase.id, {
+          nodeId: 'opi-edge-01',
+          vector: 'DNS_CHECK',
+          dnsServer: '8.8.8.8',
+          domain: 'internal.netguard.local',
+        }),
+      ).rejects.toThrow(UnprocessableEntityException);
+
+      // 2. Duración de captura PCAP superior al límite de política (>60s)
+      await expect(
+        service.executeTestCase(sampleTestCase.id, {
+          nodeId: 'opi-edge-01',
+          vector: 'PCAP',
+          durationSeconds: 120,
+        }),
+      ).rejects.toThrow(UnprocessableEntityException);
+
+      // 3. Lista de puertos de reconocimiento superior a 64 puertos o con puertos fuera de rango
+      const excessivePorts = Array.from({ length: 70 }, (_, idx) => idx + 1);
+      await expect(
+        service.executeTestCase(sampleTestCase.id, {
+          nodeId: 'opi-edge-01',
+          vector: 'LIMITED_RECON',
+          ports: excessivePorts,
+        }),
+      ).rejects.toThrow(UnprocessableEntityException);
+
+      expect(mockPublisher.publish).not.toHaveBeenCalled();
+    });
+
+    it('despacha exitosamente DNS_CHECK hacia opi-edge-01 ACTIVE cumpliendo audit-command.schema.json y persistiendo estado SENT', async () => {
+      const dnsTestCase: TestCase = {
+        ...sampleTestCase,
+        sourceNodeId: 'opi-edge-01',
+        targetId: 'srv-dns-01',
+        protocol: 'DNS',
+        port: 53,
+      };
+      mockPrisma.testCase.findUnique.mockResolvedValueOnce(dnsTestCase);
+      mockPrisma.esp32Node.findUnique.mockResolvedValueOnce(sampleOrangePiNode);
+      mockTopologyService.validateTargetAsset.mockResolvedValueOnce(sampleDnsTarget);
+      mockPrisma.testExecution.create.mockResolvedValueOnce({});
+      mockPrisma.esp32Node.update.mockResolvedValueOnce({});
+      mockPrisma.testExecution.update.mockResolvedValueOnce({});
+
+      const result = await service.executeTestCase(dnsTestCase.id, {
+        nodeId: 'opi-edge-01',
+        vector: 'DNS_CHECK',
+        domain: 'internal.service.netguard.local',
+        recordType: 'A',
+        timeoutMs: 2500,
+      });
+
+      expect(result.status).toBe(ExecutionStatus.SENT);
+      expect(result.dispatchStatus).toBe('DISPATCHED');
+      expect(result.nodeId).toBe('opi-edge-01');
+      expect(result.commandId).toBeDefined();
+      expect(result.contractVersion).toBe('1.0.0');
+      expect(result.expiresAt).toBeDefined();
+      expect(result.command.vector).toBe('DNS_CHECK');
+      expect(result.command.protocol).toBe('DNS');
+      expect(result.command.port).toBe(53);
+      expect(result.command.targetIp).toBe('10.50.20.2');
+      expect(result.command.parameters.dnsQuery).toEqual({
+        domain: 'internal.service.netguard.local',
+        recordType: 'A',
+      });
+
+      // Validar que el comando emitido cumple 100% con contracts/commands/audit-command.schema.json
+      const isSchemaValid = validateCommandSchema(result.command);
+      expect(isSchemaValid).toBe(true);
+      expect(validateCommandSchema.errors).toBeNull();
+
+      expect(mockPublisher.publish).toHaveBeenCalledTimes(1);
+      expect(mockPublisher.publish).toHaveBeenCalledWith(
+        'netguard/nodes/opi-edge-01/command',
+        expect.stringContaining('"vector":"DNS_CHECK"') as unknown,
+      );
+    });
+
+    it('despacha exitosamente LIMITED_RECON y PCAP hacia opi-edge-01 cumpliendo el contrato JSON Schema', async () => {
+      mockPrisma.testCase.findUnique.mockResolvedValue(sampleTestCase);
+      mockPrisma.esp32Node.findUnique.mockResolvedValue(sampleOrangePiNode);
+      mockTopologyService.validateTargetAsset.mockResolvedValue(sampleTarget);
+      mockPrisma.testExecution.create.mockResolvedValue({});
+      mockPrisma.esp32Node.update.mockResolvedValue({});
+      mockPrisma.testExecution.update.mockResolvedValue({});
+
+      const reconResult = await service.executeTestCase(sampleTestCase.id, {
+        nodeId: 'opi-edge-01',
+        vector: 'LIMITED_RECON',
+        ports: [22, 80, 443, 8080],
+        timeoutMs: 8000,
+      });
+
+      expect(reconResult.command.vector).toBe('LIMITED_RECON');
+      expect(reconResult.command.port).toBeNull();
+      expect(reconResult.command.parameters.ports).toEqual([22, 80, 443, 8080]);
+      expect(validateCommandSchema(reconResult.command)).toBe(true);
+
+      const pcapResult = await service.executeTestCase(sampleTestCase.id, {
+        nodeId: 'opi-edge-01',
+        vector: 'PCAP',
+        durationSeconds: 10,
+        maxPackets: 40,
+        pcapFilter: 'tcp and port 80',
+      });
+
+      expect(pcapResult.command.vector).toBe('PCAP');
+      expect(pcapResult.command.parameters.pcapConfig).toEqual({
+        interface: 'eth0',
+        filter: 'tcp and port 80',
+        packetCount: 40,
+        snaplen: 1514,
+      });
+      expect(validateCommandSchema(pcapResult.command)).toBe(true);
+    });
+
+    it('verifica utilidades puras del catálogo de capabilities (CAPABILITIES_CATALOG)', () => {
+      expect(CAPABILITIES_CATALOG.DNS_CHECK.canonicalCapability).toBe('DNS_CHECK');
+      expect(CAPABILITIES_CATALOG.PCAP.maxPackets).toBe(1000);
+
+      const espCheck = isNodeCompatibleWithVector(sampleNode, 'TLS_CHECK');
+      expect(espCheck.compatible).toBe(false);
+
+      const opiCheck = isNodeCompatibleWithVector(sampleOrangePiNode, 'TLS_CHECK');
+      expect(opiCheck.compatible).toBe(true);
+
+      const badParams = validateVectorParameters('DNS_CHECK', {
+        domain: 'bad domain with spaces',
+        recordType: 'INVALID_TYPE',
+      });
+      expect(badParams.valid).toBe(false);
+      expect(badParams.errors.length).toBeGreaterThanOrEqual(2);
     });
   });
 });

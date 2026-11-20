@@ -1,5 +1,10 @@
-import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { ExpectedResult, TestVector } from '../../../generated/prisma/client';
+import { SUPPORTED_AUDIT_VECTORS, type AuditCommandVector } from '../catalog/capabilities.catalog';
+
+const ALL_CREATABLE_VECTORS = [
+  ...new Set([...Object.values(TestVector), ...SUPPORTED_AUDIT_VECTORS]),
+];
 
 export class CreateTestCaseDto {
   @IsString()
@@ -28,8 +33,10 @@ export class CreateTestCaseDto {
   @Max(65535)
   port?: number;
 
-  @IsEnum(TestVector)
-  vector!: TestVector;
+  @IsIn(ALL_CREATABLE_VECTORS, {
+    message: `vector debe ser uno de: ${ALL_CREATABLE_VECTORS.join(', ')}`,
+  })
+  vector!: TestVector | AuditCommandVector;
 
   @IsEnum(ExpectedResult)
   expectedResult!: ExpectedResult;

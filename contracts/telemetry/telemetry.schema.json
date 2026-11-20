@@ -1,0 +1,141 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://netguard.local/contracts/telemetry/telemetry.schema.json",
+  "title": "NetGuardTelemetryReportContract",
+  "description": "Contrato formal para el reporte de telemetria, resultados y evidencias de sondas al Backend (netguard/nodes/{nodeId}/telemetry)",
+  "type": "object",
+  "required": [
+    "executionId",
+    "nodeId",
+    "targetId",
+    "timestamp",
+    "status"
+  ],
+  "properties": {
+    "executionId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identificador de la ejecucion que origina la telemetria"
+    },
+    "nodeId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{3,50}$",
+      "description": "Identificador unico de la sonda que realizo la medicion"
+    },
+    "targetId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Identificador del activo evaluado"
+    },
+    "timestamp": {
+      "oneOf": [
+        { "type": "string", "format": "date-time" },
+        { "type": "integer", "minimum": 0 }
+      ],
+      "description": "Estampa temporal ISO 8601 o milisegundos Unix del resultado"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["SUCCESS", "TIMEOUT", "REFUSED", "UNREACHABLE", "ERROR"],
+      "description": "Estado de la prueba a nivel de capa de red / socket"
+    },
+    "observedResult": {
+      "type": "string",
+      "enum": ["ALLOWED", "BLOCKED", "UNREACHABLE"],
+      "description": "Resultado de postura deducido por la sonda o validado por el Backend"
+    },
+    "durationMs": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Tiempo total de ejecucion de la medicion en milisegundos"
+    },
+    "error": {
+      "type": ["string", "null"],
+      "description": "Mensaje de error tecnico si status es ERROR o UNREACHABLE"
+    },
+    "metrics": {
+      "type": "object",
+      "properties": {
+        "rttMs": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Tiempo de ida y vuelta (Round Trip Time) medido en ms"
+        },
+        "openPorts": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1, "maximum": 65535 },
+          "description": "Puertos confirmados en estado OPEN / ALLOWED"
+        },
+        "closedPorts": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1, "maximum": 65535 },
+          "description": "Puertos que respondieron con RST (CLOSED / BLOCKED)"
+        },
+        "filteredPorts": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1, "maximum": 65535 },
+          "description": "Puertos bloqueados silenciosamente por firewall (TIMEOUT / FILTERED)"
+        },
+        "banner": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Banner o identificador de servicio capturado"
+        },
+        "dnsDetails": {
+          "type": "object",
+          "properties": {
+            "queryDomain": { "type": "string" },
+            "resolvedIps": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "responseCode": { "type": "string" },
+            "authoritative": { "type": "boolean" }
+          },
+          "additionalProperties": true
+        },
+        "tlsDetails": {
+          "type": "object",
+          "properties": {
+            "tlsVersion": { "type": "string" },
+            "cipherSuite": { "type": "string" },
+            "peerCertificateSubject": { "type": "string" },
+            "peerCertificateIssuer": { "type": "string" },
+            "validUntil": { "type": "string" },
+            "handshakeSuccessful": { "type": "boolean" }
+          },
+          "additionalProperties": true
+        },
+        "pcapEvidence": {
+          "type": "object",
+          "required": ["pcapSha256", "pcapSizeBytes", "packetCount"],
+          "properties": {
+            "pcapSha256": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$",
+              "description": "Hash SHA-256 criptografico del archivo .pcap capturado"
+            },
+            "pcapSizeBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Tamano en bytes del archivo capturado"
+            },
+            "packetCount": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Numero de paquetes capturados"
+            },
+            "storagePath": {
+              "type": "string",
+              "description": "Ruta o identificador para descarga de la evidencia"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}

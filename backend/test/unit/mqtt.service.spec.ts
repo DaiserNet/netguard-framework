@@ -108,4 +108,17 @@ describe('MqttService (HU-004 / NE-42)', () => {
       new Uint8Array(payload),
     );
   });
+
+  it('publica órdenes operativas mediante publishCommand en netguard/nodes/{nodeId}/command con QoS 1 y retain: false (BE-04)', async () => {
+    service.onModuleInit();
+    mockClient.connected = true;
+
+    await service.publishCommand('opi-edge-01', { command: 'RUN_AUDIT', vector: 'DNS_CHECK' });
+
+    expect(mockClient.publishAsync).toHaveBeenCalledWith(
+      'netguard/nodes/opi-edge-01/command',
+      JSON.stringify({ command: 'RUN_AUDIT', vector: 'DNS_CHECK' }),
+      { qos: 1, retain: false },
+    );
+  });
 });

@@ -1,0 +1,10 @@
+{
+  "nodeId": "esp32-users-01",
+  "firmwareVersion": "1.2.0",
+  "status": "ACTIVE",
+  "timestamp": "2026-11-14T10:15:30.000Z",
+  "uptimeMs": 3600000,
+  "metrics": {
+    "freeHeapBytes": 194560
+  }
+}

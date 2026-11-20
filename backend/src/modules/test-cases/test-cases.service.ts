@@ -5,27 +5,49 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
   UnprocessableEntityException,
-  Optional,
 } from '@nestjs/common';
-import { AuditEventsGateway } from '../events/audit-events.gateway';
 import { randomUUID } from 'node:crypto';
-import { PrismaService } from '../../shared/infrastructure/persistence/prisma.service';
-import { TopologyService } from '../topology/topology.service';
-import { NodesService } from '../nodes/nodes.service';
+import {
+  ExecutionStatus,
+  NodeStatus,
+  TestVector,
+  type TestCase,
+  type TestExecution,
+} from '../../generated/prisma/client';
 import { MESSAGE_PUBLISHER, type MessagePublisherPort } from '../../shared/application/ports/message-publisher.port';
-import { ExecutionStatus, NodeStatus, TestVector, type TestCase, type TestExecution } from '../../generated/prisma/client';
+import { PrismaService } from '../../shared/infrastructure/persistence/prisma.service';
+import { AuditEventsGateway } from '../events/audit-events.gateway';
+import { NodesService } from '../nodes/nodes.service';
+import {
+  AirGappedContainmentError,
+  InvalidTopologyError,
+  TopologyReferenceNotFoundError,
+} from '../topology/domain/topology.errors';
+import { isValidIpv4, validateAirGappedContainment } from '../topology/helpers/cidr.helper';
+import { TopologyService } from '../topology/topology.service';
 import { AUDIT_CATALOG, type AuditTemplate } from './catalog/audit-catalog';
+import {
+  AUDIT_COMMAND_CONTRACT_VERSION,
+  DEFAULT_RECON_PORTS,
+  getVectorSpec,
+  isNodeCompatibleWithVector,
+  validateVectorParameters,
+  type AuditCommandVector,
+  type DnsRecordType,
+} from './catalog/capabilities.catalog';
+import { TargetMissingIpError, TestCaseNotFoundError } from './domain/test-case.errors';
 import { CreateTestCaseDto } from './dto/create-test-case.dto';
 import { ExecuteTestCaseDto } from './dto/execute-test-case.dto';
 import { TestCaseQueryDto } from './dto/test-case-query.dto';
 import type {
+  AuditCommandParameters,
   AuditCommandPayload,
   TestCaseResponseDto,
   TestExecutionResponseDto,
 } from './dto/test-case-response.dto';
-import { TestCaseNotFoundError, TargetMissingIpError } from './domain/test-case.errors';
 
 @Injectable()
 export class TestCasesService {
@@ -69,21 +91,48 @@ export class TestCasesService {
       throw new TargetMissingIpError(targetId);
     }
 
+    const requestedVector = String(dto.vector).trim().toUpperCase();
+
     // Validación 3: Coherencia de vector y puerto
-    if ((dto.vector === TestVector.CONNECTIVITY || dto.vector === TestVector.TLS_AUDIT) && !dto.port) {
+    if (
+      (requestedVector === TestVector.CONNECTIVITY ||
+        requestedVector === TestVector.TLS_AUDIT ||
+        requestedVector === 'TCP_CONNECT' ||
+        requestedVector === 'TLS_CHECK') &&
+      !dto.port
+    ) {
       throw new BadRequestException(
         `El vector de auditoría ${dto.vector} requiere especificar obligatoriamente un puerto TCP/TLS (1-65535)`,
       );
     }
+
+    const persistedVector: TestVector =
+      requestedVector === TestVector.RECONNAISSANCE || requestedVector === 'LIMITED_RECON'
+        ? TestVector.RECONNAISSANCE
+        : requestedVector === TestVector.TLS_AUDIT || requestedVector === 'TLS_CHECK'
+          ? TestVector.TLS_AUDIT
+          : requestedVector === TestVector.HID
+            ? TestVector.HID
+            : TestVector.CONNECTIVITY;
+
+    const effectiveProtocol =
+      requestedVector === 'DNS_CHECK' && (!dto.protocol || dto.protocol.toUpperCase() === 'TCP')
+        ? 'DNS'
+        : requestedVector === 'TLS_CHECK' && (!dto.protocol || dto.protocol.toUpperCase() === 'TCP')
+          ? 'TLS'
+          : (dto.protocol || 'TCP').trim().toUpperCase();
+
+    const effectivePort =
+      dto.port ?? (requestedVector === 'DNS_CHECK' ? 53 : null);
 
     const created = await this.prisma.testCase.create({
       data: {
         auditId: dto.auditId.trim(),
         sourceNodeId: nodeId,
         targetId: targetAsset.id,
-        protocol: (dto.protocol || 'TCP').trim().toUpperCase(),
-        port: dto.port ?? null,
-        vector: dto.vector,
+        protocol: effectiveProtocol,
+        port: effectivePort,
+        vector: persistedVector,
         expectedResult: dto.expectedResult,
       },
     });
@@ -140,7 +189,9 @@ export class TestCasesService {
     });
   }
 
-  async findById(id: string): Promise<TestCase & { targetIp: string | null; targetName?: string; executions: TestExecution[] }> {
+  async findById(
+    id: string,
+  ): Promise<TestCase & { targetIp: string | null; targetName?: string; executions: TestExecution[] }> {
     const testCase = await this.prisma.testCase.findUnique({
       where: { id },
       include: {
@@ -167,7 +218,7 @@ export class TestCasesService {
   }
 
   // ---------------------------------------------------------------------------
-  // 3. DESPACHO DE ÓRDENES MQTT CON IP REAL RESUELTA (HU-008 / NE-34, NE-35)
+  // 3. MOTOR DE POLÍTICAS DE AUDITORÍA Y DESPACHO SEGÚN CAPABILITIES (BE-04 / NE-75)
   // ---------------------------------------------------------------------------
   async executeTestCase(id: string, executeDto?: ExecuteTestCaseDto): Promise<TestExecutionResponseDto> {
     const testCase = await this.prisma.testCase.findUnique({
@@ -180,66 +231,266 @@ export class TestCasesService {
 
     const nodeId = (executeDto?.nodeId || testCase.sourceNodeId).trim();
 
-    // 1. Verificar existencia y estado del nodo físico
+    // 1. Verificar existencia y disponibilidad (ACTIVE) del nodo físico/edge
     const node = await this.prisma.esp32Node.findUnique({
       where: { nodeId },
     });
 
     if (!node) {
+      this.logger.warn(`[Politica Despacho] Rechazado: Sonda '${nodeId}' no registrada en el inventario`);
       throw new NotFoundException(`La sonda física '${nodeId}' no está registrada en el sistema`);
     }
 
     if (node.status === NodeStatus.EXECUTING) {
+      this.logger.warn(
+        `[Politica Despacho] Rechazado: Sonda '${nodeId}' (${node.nodeType}) ocupada en estado EXECUTING`,
+      );
       throw new ConflictException(
         `Conflicto de ejecución: La sonda física '${nodeId}' se encuentra actualmente ocupada (EXECUTING) en otra prueba`,
       );
     }
 
     if (node.status === NodeStatus.INACTIVE) {
+      this.logger.warn(
+        `[Politica Despacho] Rechazado: Sonda '${nodeId}' (${node.nodeType}) no disponible en estado INACTIVE`,
+      );
       throw new ConflictException(
         `Sonda no disponible: La sonda física '${nodeId}' está marcada como INACTIVA (sin heartbeats recibidos recientemente)`,
       );
     }
 
     if (node.status === NodeStatus.ERROR) {
+      this.logger.warn(
+        `[Politica Despacho] Rechazado: Sonda '${nodeId}' (${node.nodeType}) en estado ERROR (${node.errorReason || 'Sin detalle'})`,
+      );
       throw new ConflictException(
         `Sonda en estado de error: La sonda física '${nodeId}' reportó un fallo previo (${node.errorReason || 'Sin detalle'})`,
       );
     }
 
-    // 2. Resolver la IP Real del Objetivo desde la Topología (Fail-Fast)
-    const targetAsset = await this.topologyService.validateTargetAsset(testCase.targetId);
+    // 2. Determinar vector efectivo y validar compatibilidad de capabilities (HTTP 422)
+    const effectiveVector: string = executeDto?.vector
+      ? executeDto.vector.trim().toUpperCase()
+      : testCase.protocol?.toUpperCase() === 'DNS' && String(testCase.vector) === TestVector.CONNECTIVITY
+        ? 'DNS_CHECK'
+        : String(testCase.vector).trim().toUpperCase();
+
+    const compatibility = isNodeCompatibleWithVector(node, effectiveVector);
+    if (!compatibility.compatible) {
+      this.logger.warn(`[Politica Capabilities] Comando rechazado: ${compatibility.reason}`);
+      throw new UnprocessableEntityException(compatibility.reason);
+    }
+
+    const vectorSpec = getVectorSpec(effectiveVector)!;
+
+    // 3. Validar topología autorizada, destino IP, servidor DNS, puertos y duración
+    const effectiveTargetId = (executeDto?.targetId || testCase.targetId).trim();
+    const targetAsset = await this.topologyService.validateTargetAsset(effectiveTargetId);
     if (!targetAsset.ip) {
+      this.logger.warn(
+        `[Politica Topologia] Rechazado: El activo objetivo '${effectiveTargetId}' carece de direccion IP`,
+      );
       throw new UnprocessableEntityException(
-        `El activo objetivo '${testCase.targetId}' no tiene una dirección IP asignada para auditoría`,
+        `El activo objetivo '${effectiveTargetId}' no tiene una dirección IP asignada para auditoría`,
       );
     }
-    const targetIp = targetAsset.ip;
 
-    const executionId = randomUUID();
-    const now = new Date();
+    try {
+      validateAirGappedContainment(targetAsset.ip);
+    } catch (error) {
+      const msg = (error as Error).message;
+      this.logger.warn(`[Politica Contencion] Destino rechazado ('${targetAsset.ip}'): ${msg}`);
+      throw new UnprocessableEntityException(msg);
+    }
+
+    let targetIp = targetAsset.ip;
+
+    const rawDnsServer = executeDto?.dnsServer ?? executeDto?.parameters?.dnsServer;
+    if (rawDnsServer !== undefined) {
+      const dnsServerTrimmed = rawDnsServer.trim();
+      if (!dnsServerTrimmed) {
+        throw new BadRequestException('El parametro dnsServer no puede ser una cadena vacia');
+      }
+
+      if (isValidIpv4(dnsServerTrimmed)) {
+        try {
+          validateAirGappedContainment(dnsServerTrimmed);
+        } catch (error) {
+          const msg = (error as Error).message;
+          this.logger.warn(`[Politica DNS] Servidor DNS externo rechazado ('${dnsServerTrimmed}'): ${msg}`);
+          throw new UnprocessableEntityException(msg);
+        }
+        targetIp = dnsServerTrimmed;
+      } else {
+        try {
+          const dnsAsset = await this.topologyService.validateTargetAsset(dnsServerTrimmed);
+          if (!dnsAsset.ip) {
+            throw new UnprocessableEntityException(
+              `El servidor DNS '${dnsServerTrimmed}' no tiene una dirección IP asignada en la topología`,
+            );
+          }
+          validateAirGappedContainment(dnsAsset.ip);
+          targetIp = dnsAsset.ip;
+        } catch (error) {
+          if (
+            error instanceof TopologyReferenceNotFoundError ||
+            error instanceof AirGappedContainmentError ||
+            error instanceof InvalidTopologyError
+          ) {
+            this.logger.warn(
+              `[Politica DNS] Servidor DNS no autorizado ('${dnsServerTrimmed}'): ${error.message}`,
+            );
+            throw new UnprocessableEntityException(error.message);
+          }
+          throw error;
+        }
+      }
+    }
+
+    const rawPorts = executeDto?.ports ?? executeDto?.parameters?.ports;
+    const rawDurationSeconds =
+      executeDto?.durationSeconds ??
+      executeDto?.captureDurationSeconds ??
+      executeDto?.parameters?.durationSeconds;
+
+    const effectivePort: number | null =
+      executeDto?.port !== undefined
+        ? executeDto.port
+        : effectiveVector === 'LIMITED_RECON' || effectiveVector === 'RECONNAISSANCE'
+          ? null
+          : (testCase.port ?? vectorSpec.defaultPort);
+
     const timeoutMs =
-      executeDto?.timeoutMs ?? (testCase.vector === TestVector.RECONNAISSANCE ? 15000 : 5000);
+      executeDto?.timeoutMs ??
+      executeDto?.parameters?.timeoutMs ??
+      (rawDurationSeconds !== undefined ? rawDurationSeconds * 1000 : vectorSpec.defaultTimeoutMs);
 
-    // 3. Estructurar comando MQTT con IP real resuelta
+    const domain = executeDto?.domain ?? executeDto?.parameters?.dnsQuery?.domain;
+    const recordType = (
+      executeDto?.recordType ??
+      executeDto?.parameters?.dnsQuery?.recordType ??
+      'A'
+    ).toUpperCase() as DnsRecordType;
+    const tlsHostname =
+      executeDto?.tlsHostname ??
+      executeDto?.hostname ??
+      executeDto?.sni ??
+      executeDto?.parameters?.tlsHostname;
+    const verifyCertificate =
+      executeDto?.verifyCertificate ?? executeDto?.parameters?.verifyCertificate;
+    const maxPackets =
+      executeDto?.maxPackets ??
+      executeDto?.packetCount ??
+      executeDto?.parameters?.pcapConfig?.packetCount;
+    const pcapFilter = executeDto?.pcapFilter ?? executeDto?.parameters?.pcapConfig?.filter;
+    const pcapInterface = executeDto?.interface ?? executeDto?.parameters?.pcapConfig?.interface;
+    const snaplen = executeDto?.snaplen ?? executeDto?.parameters?.pcapConfig?.snaplen;
+
+    const paramValidation = validateVectorParameters(effectiveVector, {
+      port: effectivePort,
+      ports: rawPorts,
+      timeoutMs,
+      durationSeconds: rawDurationSeconds,
+      domain,
+      recordType,
+      hostname: tlsHostname,
+      maxPackets,
+      snaplen,
+      pcapInterface,
+    });
+
+    if (!paramValidation.valid) {
+      const reason = paramValidation.errors.join('; ');
+      this.logger.warn(
+        `[Politica Parametros] Comando rechazado para sonda '${nodeId}' (${effectiveVector}): ${reason}`,
+      );
+      throw new UnprocessableEntityException(`Parámetros de auditoría no autorizados: ${reason}`);
+    }
+
+    // 4. Construir comando MQTT conforme a contracts/commands/audit-command.schema.json
+    const executionId = randomUUID();
+    const commandId = randomUUID();
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + timeoutMs).toISOString();
+
+    const effectiveProtocol = executeDto?.protocol
+      ? executeDto.protocol.trim().toUpperCase()
+      : effectiveVector === 'DNS_CHECK'
+        ? 'DNS'
+        : effectiveVector === 'TLS_CHECK' || effectiveVector === 'TLS_AUDIT'
+          ? 'TLS'
+          : (testCase.protocol || vectorSpec.defaultProtocol).trim().toUpperCase();
+
+    const parameters: AuditCommandParameters = {
+      timeoutMs,
+      commandId,
+      contractVersion: AUDIT_COMMAND_CONTRACT_VERSION,
+      expiresAt,
+    };
+
+    if (
+      effectiveVector === 'LIMITED_RECON' ||
+      effectiveVector === 'RECONNAISSANCE' ||
+      effectiveVector === 'TCP_PORT_CHECK'
+    ) {
+      if (Array.isArray(rawPorts) && rawPorts.length > 0) {
+        parameters.ports = [...rawPorts];
+      } else if (effectiveVector === 'LIMITED_RECON' || effectiveVector === 'RECONNAISSANCE') {
+        parameters.ports = [...DEFAULT_RECON_PORTS];
+      } else if (effectivePort !== null && effectivePort !== undefined) {
+        parameters.ports = [effectivePort];
+      }
+    }
+
+    if (effectiveVector === 'DNS_CHECK') {
+      parameters.dnsQuery = {
+        domain: (domain || `${effectiveTargetId}.netguard.local`).trim(),
+        recordType,
+      };
+      if (rawDnsServer) {
+        parameters.dnsServer = rawDnsServer.trim();
+      }
+    }
+
+    if (effectiveVector === 'TLS_CHECK' || effectiveVector === 'TLS_AUDIT') {
+      parameters.tlsHostname = (tlsHostname || `${effectiveTargetId}.netguard.local`).trim();
+      if (verifyCertificate !== undefined) {
+        parameters.verifyCertificate = verifyCertificate;
+      }
+    }
+
+    if (effectiveVector === 'PCAP') {
+      parameters.pcapConfig = {
+        interface: (pcapInterface || 'eth0').trim(),
+        ...(pcapFilter
+          ? { filter: pcapFilter.trim() }
+          : effectivePort !== null
+            ? { filter: `tcp and port ${effectivePort}` }
+            : {}),
+        packetCount: maxPackets ?? 50,
+        snaplen: snaplen ?? 1514,
+      };
+      if (rawDurationSeconds !== undefined) {
+        parameters.durationSeconds = rawDurationSeconds;
+      }
+    }
+
     const commandPayload: AuditCommandPayload = {
       command: 'RUN_AUDIT',
       executionId,
       testCaseId: testCase.id,
       auditId: testCase.auditId,
       nodeId,
-      vector: testCase.vector,
-      targetId: testCase.targetId,
+      vector: effectiveVector as AuditCommandVector,
+      targetId: effectiveTargetId,
       targetIp,
-      protocol: testCase.protocol,
-      port: testCase.port,
-      parameters: {
-        timeoutMs,
-      },
+      protocol: effectiveProtocol,
+      port: effectivePort,
+      parameters,
       timestamp: now.toISOString(),
     };
 
-    // 4. Reserva Atómica: Crear TestExecution (PENDING) y bloquear nodo a EXECUTING
+    // 5. Reserva Atómica: Crear TestExecution (PENDING) y bloquear nodo a EXECUTING
     await this.prisma.$transaction([
       this.prisma.testExecution.create({
         data: {
@@ -260,7 +511,7 @@ export class TestCasesService {
       }),
     ]);
 
-    // 5. Despacho por broker MQTT seguro (QoS 1)
+    // 6. Despacho por broker MQTT seguro (QoS 1, retain: false)
     const topic = `netguard/nodes/${nodeId}/command`;
     try {
       await this.messagePublisher.publish(topic, JSON.stringify(commandPayload));
@@ -273,11 +524,13 @@ export class TestCasesService {
         },
       });
 
-      this.logger.log(`✓ Orden de auditoría ${executionId} despachada por MQTT hacia ${nodeId} (${testCase.vector} -> ${targetIp}:${testCase.port ?? 'all'})`);
+      this.logger.log(
+        `✓ Orden de auditoría ${executionId} (cmd=${commandId}) despachada por MQTT hacia ${nodeId} (${effectiveVector} -> ${targetIp}:${effectivePort ?? 'all'})`,
+      );
     } catch (publishError: unknown) {
       this.logger.error(`Fallo al despachar comando MQTT hacia ${topic}:`, publishError);
 
-      // Compensación atómica: Marcar ejecución en ERROR y liberar el nodo a ACTIVE
+      // Compensacion atomica: Marcar ejecucion en ERROR y liberar el nodo a ACTIVE
       await this.prisma.$transaction([
         this.prisma.testExecution.update({
           where: { executionId },
@@ -294,22 +547,51 @@ export class TestCasesService {
         }),
       ]);
 
+      this.eventsGateway?.emitExecutionLifecycle?.({
+        executionId,
+        auditId: testCase.auditId,
+        testCaseId: testCase.id,
+        nodeId,
+        nodeType: node.nodeType,
+        sourceNodeId: testCase.sourceNodeId,
+        targetId: effectiveTargetId,
+        vector: effectiveVector,
+        status: ExecutionStatus.ERROR,
+        verdict: 'ERROR',
+        expectedResult: testCase.expectedResult,
+        errorCode: 'MQTT_DISPATCH_FAILED',
+        timestamp: new Date().toISOString(),
+      });
+
       throw new ServiceUnavailableException(
-        `Fallo al entregar la orden de auditoría al broker MQTT. La sonda '${nodeId}' ha sido liberada a ACTIVE.`,
+        `Fallo al entregar la orden de auditoria al broker MQTT. La sonda '${nodeId}' ha sido liberada a ACTIVE.`,
       );
     }
 
+    const sentAtIso = new Date().toISOString();
     const responseDto: TestExecutionResponseDto = {
       executionId,
+      commandId,
+      contractVersion: AUDIT_COMMAND_CONTRACT_VERSION,
+      expiresAt,
       testCaseId: testCase.id,
       nodeId,
       status: ExecutionStatus.SENT,
-      sentAt: new Date().toISOString(),
+      dispatchStatus: 'DISPATCHED',
+      sentAt: sentAtIso,
       createdAt: now.toISOString(),
       command: commandPayload,
     };
 
-    this.eventsGateway?.emitExecutionDispatched(responseDto);
+    this.eventsGateway?.emitExecutionDispatched({
+      ...responseDto,
+      auditId: testCase.auditId,
+      nodeType: node.nodeType,
+      sourceNodeId: testCase.sourceNodeId,
+      targetId: effectiveTargetId,
+      vector: effectiveVector,
+      expectedResult: testCase.expectedResult,
+    });
     return responseDto;
   }
 

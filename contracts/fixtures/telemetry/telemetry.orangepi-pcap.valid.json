@@ -1,0 +1,17 @@
+{
+  "executionId": "f5fb065f-0005-8998-fe9f-f953b9a901ff",
+  "nodeId": "edge-opi-users-01",
+  "targetId": "asset-srv-debian",
+  "timestamp": "2026-11-14T11:20:05.000Z",
+  "status": "SUCCESS",
+  "observedResult": "ALLOWED",
+  "durationMs": 4200,
+  "metrics": {
+    "pcapEvidence": {
+      "pcapSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pcapSizeBytes": 2048,
+      "packetCount": 18,
+      "storagePath": "evidence/pcap/f5fb065f-0005-8998-fe9f-f953b9a901ff.pcap"
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "executionId": "non-uuid-1234",
+  "nodeId": "",
+  "targetId": "",
+  "status": "TOTALLY_FINE",
+  "metrics": "this should be an object, not string"
+}

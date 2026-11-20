@@ -1,0 +1,19 @@
+{
+  "executionId": "e4ea054e-fff4-7887-ed8f-e842a8f890ee",
+  "nodeId": "edge-opi-users-01",
+  "targetId": "asset-srv-debian",
+  "timestamp": "2026-11-14T11:15:02.000Z",
+  "status": "SUCCESS",
+  "observedResult": "ALLOWED",
+  "durationMs": 85,
+  "metrics": {
+    "tlsDetails": {
+      "tlsVersion": "TLSv1.3",
+      "cipherSuite": "TLS_AES_256_GCM_SHA384",
+      "peerCertificateSubject": "CN=secure.netguard.local",
+      "peerCertificateIssuer": "CN=NetGuard Root CA",
+      "validUntil": "2027-11-14T00:00:00.000Z",
+      "handshakeSuccessful": true
+    }
+  }
+}

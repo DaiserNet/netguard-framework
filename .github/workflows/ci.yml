@@ -70,6 +70,9 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      - name: Generar cliente Prisma
+        run: npm run prisma:generate
+
       - name: Validar esquema Prisma
         run: npm run prisma:validate
 

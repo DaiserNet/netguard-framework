@@ -1,0 +1,89 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://netguard.local/contracts/nodes/register.schema.json",
+  "title": "NetGuardNodeRegistrationContract",
+  "description": "Contrato formal para el registro e inventario de sondas fisicas y edge (ESP32 y Orange Pi Zero 3)",
+  "type": "object",
+  "required": ["nodeId", "firmwareVersion", "logicalSegment"],
+  "anyOf": [
+    { "required": ["ipAddress"] },
+    { "required": ["ip"] }
+  ],
+  "properties": {
+    "nodeId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{3,50}$",
+      "description": "Identificador unico inmutable de la sonda (ej. esp32-test-001, edge-opi-001)"
+    },
+    "nodeType": {
+      "type": "string",
+      "enum": ["ESP32", "ORANGE_PI"],
+      "default": "ESP32",
+      "description": "Tipo de hardware y runtime de la sonda"
+    },
+    "firmwareVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50,
+      "description": "Version semantica del firmware o binario del agente"
+    },
+    "ipAddress": {
+      "type": "string",
+      "format": "ipv4",
+      "description": "Direccion IPv4 asignada a la interfaz de auditoria"
+    },
+    "ip": {
+      "type": "string",
+      "format": "ipv4",
+      "description": "Alias retrocompatible para la direccion IPv4"
+    },
+    "logicalSegment": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Segmento de red logico al que esta conectada la sonda (ej. USERS, MGMT, SERVERS)"
+    },
+    "segmentId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Alias retrocompatible para el segmento logico"
+    },
+    "logical_segment": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Alias retrocompatible en formato snake_case"
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "TCP_CONNECT",
+          "TCP_PORT_CHECK",
+          "LIMITED_RECON",
+          "DNS_CHECK",
+          "TLS_CHECK",
+          "PCAP",
+          "CONNECTIVITY",
+          "RECONNAISSANCE",
+          "TLS_AUDIT"
+        ]
+      },
+      "uniqueItems": true,
+      "description": "Lista de vectores de auditoria que la sonda es capaz de ejecutar"
+    },
+    "architecture": {
+      "type": "string",
+      "enum": ["xtensa", "arm64", "x86_64", "unknown"],
+      "description": "Arquitectura de CPU del procesador"
+    },
+    "registeredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Estampa de tiempo ISO 8601 del registro"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,20 @@
+{
+  "command": "RUN_AUDIT",
+  "executionId": "d3d9043d-efe3-6776-dc7f-d731f7e789dd",
+  "testCaseId": "c1ca033c-dfd3-6666-cc7f-c63af6d678cc",
+  "auditId": "audit-dns-isolation",
+  "nodeId": "edge-opi-users-01",
+  "vector": "DNS_CHECK",
+  "targetId": "asset-dns-server",
+  "targetIp": "10.50.20.2",
+  "protocol": "DNS",
+  "port": 53,
+  "parameters": {
+    "timeoutMs": 2000,
+    "dnsQuery": {
+      "domain": "internal.service.netguard.local",
+      "recordType": "A"
+    }
+  },
+  "timestamp": "2026-11-14T11:10:00.000Z"
+}

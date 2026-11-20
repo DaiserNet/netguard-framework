@@ -81,14 +81,37 @@ export class MqttService implements OnModuleInit, OnModuleDestroy, MessagePublis
   async publish(topic: string, payload: string | Uint8Array): Promise<void> {
     this.validateTopic(topic);
     const client = this.requireClient();
-    await this.execute(
-      () =>
-        client.publishAsync(topic, typeof payload === 'string' ? payload : Buffer.from(payload), {
-          qos: 1,
-          retain: false,
-        }),
-      'PUBLISH_FAILED',
-    );
+    try {
+      await this.execute(
+        () =>
+          client.publishAsync(topic, typeof payload === 'string' ? payload : Buffer.from(payload), {
+            qos: 1,
+            retain: false,
+          }),
+        'PUBLISH_FAILED',
+      );
+    } catch (error) {
+      this.logger.error(
+        `Fallo al publicar mensaje MQTT en '${topic}' (qos: 1, retain: false): ${(error as Error).message}`,
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Publica una orden de auditoria hacia `netguard/nodes/{nodeId}/command` con QoS 1 y retain: false (BE-04 / NE-75).
+   */
+  async publishCommand(nodeId: string, payload: string | Record<string, unknown> | Uint8Array): Promise<void> {
+    const cleanNodeId = typeof nodeId === 'string' ? nodeId.trim() : '';
+    if (!cleanNodeId || !/^[a-zA-Z0-9_-]{3,50}$/.test(cleanNodeId)) {
+      throw new MessageTransportError('INVALID_TOPIC');
+    }
+    const topic = `netguard/nodes/${cleanNodeId}/command`;
+    const serialized =
+      typeof payload === 'string' || payload instanceof Uint8Array
+        ? payload
+        : JSON.stringify(payload);
+    await this.publish(topic, serialized);
   }
 
   async subscribe(topic: string, handler: MessageHandler): Promise<void> {
