@@ -6,6 +6,8 @@ const bcrypt = require('bcrypt');
 const envPath = path.resolve(__dirname, '../.env');
 dotenv.config({ path: envPath });
 
+class SeedConfigurationError extends Error {}
+
 function resolvePrismaClient() {
   const candidatePaths = [
     path.resolve(__dirname, '../dist/src/generated/prisma/client.js'),
@@ -21,7 +23,7 @@ function resolvePrismaClient() {
   try {
     return require('@prisma/client').PrismaClient;
   } catch {
-    throw new Error('No se encontro el cliente Prisma compilado en dist/. Ejecuta npm run build previamente.');
+    throw new SeedConfigurationError('No se encontro el cliente Prisma compilado en dist/. Ejecuta npm run build previamente.');
   }
 }
 
@@ -31,7 +33,7 @@ async function seed() {
 
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
-    throw new Error('DATABASE_URL no se encuentra definida en el entorno');
+    throw new SeedConfigurationError('DATABASE_URL no se encuentra definida en el entorno');
   }
 
   const adapter = new PrismaPg({ connectionString });
@@ -45,7 +47,13 @@ async function seed() {
     }
 
     const username = process.env.OPERATOR_USERNAME || 'admin';
-    const password = process.env.OPERATOR_PASSWORD || 'AdminNetGuard2026!';
+    const password = process.env.OPERATOR_PASSWORD;
+
+    if (!password?.trim() || Array.from(password).length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
+      throw new SeedConfigurationError(
+        'OPERATOR_PASSWORD debe contener al menos 8 caracteres y como máximo 72 bytes UTF-8.',
+      );
+    }
 
     // Rondas de salt para hashing criptografico con bcrypt
     const passwordHash = await bcrypt.hash(password, 10);
@@ -65,6 +73,9 @@ async function seed() {
 }
 
 seed().catch((err) => {
-  console.error('Error durante el sembrado del operador administrador:', err);
-  process.exit(1);
+  const message = err instanceof SeedConfigurationError
+    ? err.message
+    : 'Revisa las dependencias, la conexión a PostgreSQL y las migraciones.';
+  console.error('Error durante el sembrado del operador inicial.', message);
+  process.exitCode = 1;
 });
