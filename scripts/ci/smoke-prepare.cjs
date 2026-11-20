@@ -98,6 +98,7 @@ try {
     POSTGRES_USER: 'netguard_smoke',
     POSTGRES_PASSWORD: postgresPassword,
     POSTGRES_DB: 'netguard_smoke',
+    NETGUARD_SMOKE_OPERATOR_PASSWORD: secret(),
     JWT_SECRET: secret(),
     JWT_EXPIRES_IN: '3600s',
     MQTT_ENABLED: 'true',

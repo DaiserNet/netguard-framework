@@ -12,6 +12,9 @@
 !prisma/**
 !src/
 !src/**
+!scripts/
+scripts/**
+!scripts/seed-admin.cjs
 
 # Regenerar Prisma dentro de la construcción.
 src/generated

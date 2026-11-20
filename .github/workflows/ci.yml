@@ -285,11 +285,11 @@ jobs:
             --target runtime \
             --tag netguard-backend:container-check ./backend
 
-      - name: Construir herramientas de migración
+      - name: Construir herramientas de inicialización
         timeout-minutes: 15
         run: |
           docker build --platform linux/amd64 --progress=plain \
-            --target build \
+            --target bootstrap-tools \
             --tag netguard-backend:smoke-tools ./backend
 
       - name: Construir imagen del frontend
@@ -422,12 +422,13 @@ jobs:
           node scripts/ci/smoke-permissions.cjs \
             "$NETGUARD_SMOKE_PROJECT" "$NETGUARD_SMOKE_DIR"
 
-      - name: Arrancar servicios smoke y aplicar migraciones
+      - name: Arrancar servicios smoke e inicializar el backend
         id: smoke_services
         timeout-minutes: 10
         run: |
           set -Eeuo pipefail
           compose=(
+            env -u DATABASE_URL -u NETGUARD_SMOKE_OPERATOR_PASSWORD
             docker compose
             --project-name "$NETGUARD_SMOKE_PROJECT"
             --env-file "$NETGUARD_SMOKE_ENV_FILE"
@@ -436,6 +437,19 @@ jobs:
 
           "${compose[@]}" up --detach --wait --wait-timeout 240 --no-build postgres emqx
           "${compose[@]}" --profile tools run --rm --no-deps -T migrate
+          "${compose[@]}" --profile tools run --rm --no-deps -T seed-operator
+          operator_ready=$(
+            "${compose[@]}" exec -T postgres psql -X -v ON_ERROR_STOP=1 \
+              -U netguard_smoke -d netguard_smoke -Atc \
+              "SELECT count(*) = 1
+                  AND count(*) FILTER (WHERE username = 'smoke-bootstrap' AND is_active) = 1
+               FROM public.users"
+          )
+          if [[ "$operator_ready" != t ]]; then
+            echo 'Se esperaba un único operador activo con el nombre smoke-bootstrap.' >&2
+            exit 1
+          fi
+          echo 'Operador inicial del smoke verificado.'
           "${compose[@]}" up --detach --wait --wait-timeout 180 --no-build backend frontend
           "${compose[@]}" ps
 
