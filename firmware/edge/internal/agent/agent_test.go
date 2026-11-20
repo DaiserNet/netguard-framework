@@ -41,7 +41,7 @@ func (f *fakeTransport) Close(ctx context.Context) error {
 func TestProbeIsSingleOpaqueLitePublication(t *testing.T) {
 	fake := &fakeTransport{}
 	cfg := config.MQTTConfig{Profile: "lite", NodeID: "NG-EDGE-DEV"}
-	if err := runTransport(context.Background(), slog.New(slog.NewTextHandler(io.Discard, nil)), fake, cfg, true); err != nil {
+	if err := runTransport(context.Background(), slog.New(slog.NewTextHandler(io.Discard, nil)), fake, cfg, true, nil); err != nil {
 		t.Fatal(err)
 	}
 	var payload map[string]string
@@ -63,7 +63,7 @@ func TestTransportCleanupOnCancelAndFailure(t *testing.T) {
 		} else {
 			cancel()
 		}
-		err := runTransport(ctx, slog.New(slog.NewTextHandler(io.Discard, nil)), fake, config.MQTTConfig{}, false)
+		err := runTransport(ctx, slog.New(slog.NewTextHandler(io.Discard, nil)), fake, config.MQTTConfig{}, false, nil)
 		cancel()
 		if (err != nil) != failure || !fake.closed || fake.closeContextCanceled || fake.publishes != 0 {
 			t.Fatal("transport not closed correctly")

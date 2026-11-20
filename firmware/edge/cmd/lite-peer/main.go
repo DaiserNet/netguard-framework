@@ -21,6 +21,7 @@ import (
 
 	"github.com/eclipse/paho.golang/packets"
 	"github.com/eclipse/paho.golang/paho"
+	"netguard/edge/internal/presence"
 )
 
 func main() {
@@ -37,13 +38,14 @@ func run() error {
 	}
 	defaultLab := filepath.Join(filepath.Dir(executable), "../../../..", "netguard-test-lab-lite")
 	lab := flag.String("lab", defaultLab, "path to existing netguard-test-lab-lite")
-	mode := flag.String("mode", "listen-results", "listen-results, send-command or acl-deny")
+	mode := flag.String("mode", "listen-results", "listen-results, listen-heartbeats, send-command or acl-deny")
+	count := flag.Int("count", 3, "heartbeat samples to observe (2..10)")
 	wait := flag.Duration("timeout", 90*time.Second, "maximum peer lifetime")
 	flag.Parse()
 	if flag.NArg() != 0 || *wait <= 0 || *wait > 2*time.Minute {
 		return errors.New("INVALID_ARGUMENTS")
 	}
-	if *mode != "listen-results" && *mode != "send-command" && *mode != "acl-deny" {
+	if *mode != "listen-results" && *mode != "listen-heartbeats" && *mode != "send-command" && *mode != "acl-deny" {
 		return errors.New("INVALID_MODE")
 	}
 	f, err := os.Open(filepath.Join(*lab, ".env"))
@@ -129,6 +131,44 @@ func run() error {
 	}
 	defer client.Disconnect(&paho.Disconnect{ReasonCode: 0})
 	base := "netguard/v1/nodes/NG-EDGE-DEV/"
+	if *mode == "listen-heartbeats" {
+		if *count < 2 || *count > 10 {
+			return errors.New("INVALID_HEARTBEAT_COUNT")
+		}
+		op, stop := context.WithTimeout(ctx, 5*time.Second)
+		sub, err := client.Subscribe(op, &paho.Subscribe{Subscriptions: []paho.SubscribeOptions{{Topic: base + "heartbeat", QoS: 1, RetainHandling: 2}}})
+		stop()
+		if err != nil || sub == nil || len(sub.Reasons) != 1 || sub.Reasons[0] != 1 {
+			return errors.New("SUBSCRIBE_FAILED")
+		}
+		fmt.Println("PEER_READY heartbeat qos=1")
+		var previous time.Time
+		var lastUptime int64
+		for i := 0; i < *count; i++ {
+			select {
+			case message := <-messages:
+				var hb presence.Heartbeat
+				if message.Topic != base+"heartbeat" || json.Unmarshal(message.Payload, &hb) != nil || hb.NodeID != "NG-EDGE-DEV" || hb.Status != "ACTIVE" || hb.FirmwareVersion == "" || hb.UptimeMS < 0 || (i > 0 && hb.UptimeMS < lastUptime) {
+					return errors.New("HEARTBEAT_INVALID")
+				}
+				now := time.Now()
+				gap := int64(0)
+				if !previous.IsZero() {
+					gap = now.Sub(previous).Milliseconds()
+				}
+				previous = now
+				lastUptime = hb.UptimeMS
+				if err := json.NewEncoder(os.Stdout).Encode(map[string]any{"event": "heartbeat_received", "nodeId": hb.NodeID, "status": hb.Status, "firmwareVersion": hb.FirmwareVersion, "uptimeMs": hb.UptimeMS, "spacingMs": gap, "qos": message.QoS}); err != nil {
+					return errors.New("PEER_OUTPUT_FAILED")
+				}
+			case <-failed:
+				return errors.New("CONNECTION_LOST")
+			case <-ctx.Done():
+				return errors.New("PEER_TIMEOUT")
+			}
+		}
+		return nil
+	}
 	if *mode == "listen-results" {
 		op, stop := context.WithTimeout(ctx, 5*time.Second)
 		sub, err := client.Subscribe(op, &paho.Subscribe{Subscriptions: []paho.SubscribeOptions{{Topic: base + "results", QoS: 1, RetainHandling: 2}}})

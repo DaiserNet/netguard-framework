@@ -14,6 +14,7 @@ import (
 
 	"netguard/edge/internal/config"
 	"netguard/edge/internal/mqtt"
+	"netguard/edge/internal/presence"
 	"netguard/edge/internal/version"
 )
 
@@ -27,11 +28,19 @@ type Transport interface {
 	Close(context.Context) error
 }
 
-func Run(ctx context.Context, logger *slog.Logger, info version.Info, cfg *config.MQTTConfig, probe bool) (runErr error) {
+type Options struct {
+	MQTT         *config.MQTTConfig
+	Presence     *config.PresenceConfig
+	Probe        bool
+	RegisterOnly bool
+}
+
+func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Options) (runErr error) {
+	cfg, probe := options.MQTT, options.Probe
 	enabled := cfg != nil && cfg.Enabled
 	logger.Info("agent_started", "version", info.Version, "commit", info.Commit,
 		"go", info.GoVersion, "os", info.OS, "arch", info.Arch,
-		"scope", "EDGE-02", "networking_enabled", enabled)
+		"scope", "EDGE-03", "networking_enabled", enabled || (options.Presence != nil && options.Presence.Enabled))
 	defer func() {
 		reason := "completed"
 		if ctx.Err() != nil {
@@ -42,6 +51,28 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, cfg *confi
 		}
 		logger.Info("agent_stopped", "reason", reason)
 	}()
+	var runner *presence.Runner
+	if options.Presence != nil && options.Presence.Enabled {
+		p := *options.Presence
+		id, created, err := presence.EnsureIdentity(p.IdentityFile, p.NodeID)
+		if err != nil {
+			return err
+		}
+		logger.Info("identity_ready", "node_id", id, "created", created)
+		registrar := presence.NewRegistrar(func(ctx context.Context) (string, error) { return presence.InterfaceIPv4(ctx, p.InterfaceName) }, logger)
+		defer registrar.Close()
+		if options.RegisterOnly {
+			_, err := registrar.Register(ctx, p, info)
+			if err != nil && ctx.Err() != nil {
+				return errors.New("REGISTRATION_NOT_CONFIRMED")
+			}
+			return err
+		}
+		if !enabled {
+			return errors.New("PRESENCE_REQUIRES_MQTT")
+		}
+		runner = &presence.Runner{Registrar: registrar, Logger: logger, Config: p, Info: info, Topic: mqtt.NodeTopics(*cfg).Heartbeat, StartedAt: time.Now()}
+	}
 	if !enabled {
 		<-ctx.Done()
 		return nil
@@ -50,13 +81,33 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, cfg *confi
 	if err != nil {
 		return err
 	}
-	return runTransport(ctx, logger, client, *cfg, probe)
+	if runner != nil {
+		runner.Publisher = client
+	}
+	return runTransport(ctx, logger, client, *cfg, probe, runner)
 }
 
-func runTransport(ctx context.Context, logger *slog.Logger, transport Transport, cfg config.MQTTConfig, probe bool) (runErr error) {
+func runTransport(ctx context.Context, logger *slog.Logger, transport Transport, cfg config.MQTTConfig, probe bool, runner *presence.Runner) (runErr error) {
+	runCtx, cancelRun := context.WithCancel(ctx)
+	var presenceDone chan struct{}
+	var presenceErr error
+	if runner != nil {
+		presenceDone = make(chan struct{})
+		go func() { presenceErr = runner.Run(runCtx); close(presenceDone) }()
+	}
 	defer func() {
 		stop, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
+		cancelRun()
+		if presenceDone != nil {
+			select {
+			case <-presenceDone:
+			case <-stop.Done():
+				if runErr == nil {
+					runErr = errors.New("PRESENCE_SHUTDOWN_TIMEOUT")
+				}
+			}
+		}
 		if err := transport.Close(stop); err != nil && runErr == nil {
 			runErr = err
 		}
@@ -94,6 +145,8 @@ func runTransport(ctx context.Context, logger *slog.Logger, transport Transport,
 			return nil
 		case <-transport.Failure():
 			return transport.Err()
+		case <-presenceDone:
+			return presence.NormalCancellation(ctx, presenceErr)
 		case message := <-transport.Messages():
 			logger.Info("mqtt_message_received", "topic", message.Topic, "bytes", len(message.Payload),
 				"payload_sha256", fmt.Sprintf("%x", sha256.Sum256(message.Payload)), "executed", false)

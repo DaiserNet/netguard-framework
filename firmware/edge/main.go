@@ -14,6 +14,7 @@ import (
 	"netguard/edge/internal/config"
 	"netguard/edge/internal/logging"
 	"netguard/edge/internal/mqtt"
+	"netguard/edge/internal/presence"
 	"netguard/edge/internal/version"
 )
 
@@ -34,6 +35,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	checkConfig := flags.Bool("check-config", false, "validate configuration and exit")
 	runFor := flags.Duration("run-for", 0, "stop after a duration, e.g. 2s (0 waits for a signal)")
 	probe := flags.Bool("mqtt-probe", false, "publish one diagnostic transport probe in the lite profile, then exit")
+	initIdentity := flags.Bool("init-identity", false, "create or validate the provisioned persistent identity, then exit without network")
+	registerOnly := flags.Bool("register-only", false, "register over HTTP with transient retries, then exit without MQTT or heartbeat")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -63,6 +66,18 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "ng-edge: mqtt-probe requires enabled MQTT with the lite profile")
 		return 2
 	}
+	if (*initIdentity || *registerOnly) && (cfg.Presence == nil || !cfg.Presence.Enabled) {
+		fmt.Fprintln(stderr, "ng-edge: enabled presence configuration is required")
+		return 2
+	}
+	if (*initIdentity && *registerOnly) || (*probe && (cfg.Presence != nil && cfg.Presence.Enabled)) {
+		fmt.Fprintln(stderr, "ng-edge: incompatible operation modes")
+		return 2
+	}
+	if cfg.Presence != nil && cfg.Presence.Enabled && !*initIdentity && !*registerOnly && !*checkConfig && (cfg.MQTT == nil || !cfg.MQTT.Enabled) {
+		fmt.Fprintln(stderr, "ng-edge: normal presence requires MQTT; use register-only for independent HTTP")
+		return 2
+	}
 	if *checkConfig {
 		if cfg.MQTT != nil && cfg.MQTT.Enabled {
 			if err := mqtt.CheckFiles(*cfg.MQTT); err != nil {
@@ -71,6 +86,17 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			}
 		}
 		if _, err := fmt.Fprintln(stdout, "configuration OK"); err != nil {
+			return 1
+		}
+		return 0
+	}
+	if *initIdentity {
+		id, created, err := presence.EnsureIdentity(cfg.Presence.IdentityFile, cfg.Presence.NodeID)
+		if err != nil {
+			fmt.Fprintln(stderr, "ng-edge: identity error:", err)
+			return 1
+		}
+		if _, err := fmt.Fprintf(stdout, "nodeId=%s created=%t\n", id, created); err != nil {
 			return 1
 		}
 		return 0
@@ -85,7 +111,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		ctx, cancel = context.WithTimeout(ctx, *runFor)
 		defer cancel()
 	}
-	if err := agent.Run(ctx, logger, version.Current(), cfg.MQTT, *probe); err != nil {
+	if err := agent.Run(ctx, logger, version.Current(), agent.Options{MQTT: cfg.MQTT, Presence: cfg.Presence, Probe: *probe, RegisterOnly: *registerOnly}); err != nil {
 		logger.Error("agent_failed", "code", err.Error())
 		return 1
 	}

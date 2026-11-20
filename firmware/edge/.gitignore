@@ -5,3 +5,5 @@
 /config.mqtt.*.local.json
 /secrets/
 /certs/
+/state/
+/config.presence.*.local.json

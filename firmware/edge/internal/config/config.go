@@ -14,9 +14,10 @@ import (
 const MaxFileBytes = 8192
 
 type Config struct {
-	LogLevel  string      `json:"logLevel"`
-	LogFormat string      `json:"logFormat"`
-	MQTT      *MQTTConfig `json:"mqtt,omitempty"`
+	LogLevel  string          `json:"logLevel"`
+	LogFormat string          `json:"logFormat"`
+	MQTT      *MQTTConfig     `json:"mqtt,omitempty"`
+	Presence  *PresenceConfig `json:"presence,omitempty"`
 }
 
 func Defaults() Config {
@@ -57,12 +58,23 @@ func Load(path string) (Config, error) {
 			}
 		}
 	}
+	if err == nil && cfg.Presence != nil && cfg.Presence.IdentityFile != "" && !filepath.IsAbs(cfg.Presence.IdentityFile) {
+		cfg.Presence.IdentityFile = filepath.Join(filepath.Dir(path), cfg.Presence.IdentityFile)
+	}
 	return cfg, err
 }
 
 func parse(data []byte) (Config, error) {
 	cfg := Defaults()
 	err := object(data, func(key string, raw json.RawMessage) error {
+		if key == "presence" {
+			presence, err := parsePresence(raw)
+			if err != nil {
+				return err
+			}
+			cfg.Presence = &presence
+			return nil
+		}
 		if key == "mqtt" {
 			mqtt, err := parseMQTT(raw)
 			if err != nil {
@@ -72,7 +84,7 @@ func parse(data []byte) (Config, error) {
 			return nil
 		}
 		if key != "logLevel" && key != "logFormat" {
-			return errors.New("unknown config field; allowed: logLevel, logFormat, mqtt")
+			return errors.New("unknown config field; allowed: logLevel, logFormat, mqtt, presence")
 		}
 		text, err := stringValue(raw)
 		if err != nil {
@@ -158,7 +170,17 @@ func (c Config) Validate() error {
 		return errors.New("logFormat must be json or text")
 	}
 	if c.MQTT != nil {
-		return c.MQTT.Validate()
+		if err := c.MQTT.Validate(); err != nil {
+			return err
+		}
+	}
+	if c.Presence != nil {
+		if err := c.Presence.Validate(); err != nil {
+			return err
+		}
+		if c.Presence.Enabled && c.MQTT != nil && c.MQTT.Enabled && c.Presence.NodeID != c.MQTT.NodeID {
+			return errors.New("presence.nodeId must match mqtt.nodeId")
+		}
 	}
 	return nil
 }

@@ -19,6 +19,7 @@ const MaxPayloadBytes = 16 * 1024
 type Topics struct {
 	Command     string
 	ProbeResult string
+	Heartbeat   string
 	Publish     []string
 }
 
@@ -26,9 +27,9 @@ func NodeTopics(c config.MQTTConfig) Topics {
 	base := "netguard/nodes/" + c.NodeID + "/"
 	if c.Profile == "lite" {
 		base = "netguard/v1/nodes/" + c.NodeID + "/"
-		return Topics{base + "commands", base + "results", []string{base + "register", base + "heartbeat", base + "events", base + "results"}}
+		return Topics{Command: base + "commands", ProbeResult: base + "results", Heartbeat: base + "heartbeat", Publish: []string{base + "register", base + "heartbeat", base + "events", base + "results"}}
 	}
-	return Topics{Command: base + "command", Publish: []string{base + "telemetry", base + "result", base + "error", base + "heartbeat", base + "register"}}
+	return Topics{Command: base + "command", Heartbeat: base + "heartbeat", Publish: []string{base + "telemetry", base + "result", base + "error", base + "heartbeat", base + "register"}}
 }
 
 func readFile(path string, limit int64, private bool) ([]byte, error) {

@@ -6,7 +6,7 @@ import (
 	"runtime"
 )
 
-const Version = "0.2.0"
+const Version = "0.3.0"
 
 // Commit can be set at build time with -ldflags -X. A local, untagged build
 // deliberately reports unknown instead of claiming a release revision.

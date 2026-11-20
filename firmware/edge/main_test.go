@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"netguard/edge/internal/config"
 	"netguard/edge/internal/version"
 )
 
@@ -30,6 +31,8 @@ func TestCLI(t *testing.T) {
 		{"negative duration", []string{"--run-for=-1s"}, 2, "run-for must be non-negative"},
 		{"invalid duration", []string{"--run-for=forever"}, 2, "invalid value"},
 		{"probe without transport", []string{"--mqtt-probe"}, 2, "mqtt-probe requires"},
+		{"identity without presence", []string{"--init-identity"}, 2, "enabled presence"},
+		{"register without presence", []string{"--register-only"}, 2, "enabled presence"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out, errOut bytes.Buffer
@@ -40,6 +43,22 @@ func TestCLI(t *testing.T) {
 				t.Fatalf("missing %q in stdout=%q stderr=%q", tc.want, out.String(), errOut.String())
 			}
 		})
+	}
+}
+
+func TestIdentityCLIWithoutNetwork(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "presence.json")
+	cfg := config.Config{LogLevel: "info", LogFormat: "json", Presence: &config.PresenceConfig{Enabled: true, NodeID: "NG-EDGE-DEV", IdentityFile: "node-id", InterfaceName: "unused", LogicalSegment: "laboratorio-b", RegisterURL: "http://127.0.0.1:1/api/v1/nodes/register"}}
+	data, _ := json.Marshal(cfg)
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, expected := range []string{"created=true", "created=false"} {
+		var out, errOut bytes.Buffer
+		if code := run(context.Background(), []string{"--config=" + path, "--init-identity"}, &out, &errOut); code != 0 || !strings.Contains(out.String(), expected) || errOut.Len() != 0 {
+			t.Fatalf("identity init failed: %d %s %s", code, out.String(), errOut.String())
+		}
 	}
 }
 
@@ -69,7 +88,7 @@ func TestLifecycle(t *testing.T) {
 				t.Fatal(err)
 			}
 			if start["msg"] != "agent_started" || start["networking_enabled"] != false ||
-				start["scope"] != "EDGE-02" || start["arch"] != version.Current().Arch ||
+				start["scope"] != "EDGE-03" || start["arch"] != version.Current().Arch ||
 				stop["msg"] != "agent_stopped" || stop["reason"] != tc.reason {
 				t.Fatalf("unexpected lifecycle: %v / %v", start, stop)
 			}
