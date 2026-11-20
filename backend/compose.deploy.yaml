@@ -1,0 +1,127 @@
+name: netguard-backend-deploy
+
+x-bootstrap-tool: &bootstrap-tool
+  image: netguard-backend:bootstrap-${COMPOSE_PROJECT_NAME}
+  restart: "no"
+  init: true
+  user: node
+  read_only: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  tmpfs:
+    - /tmp
+  environment: &bootstrap-env
+    HOME: /tmp
+    DATABASE_URL: ${NETGUARD_DEPLOY_DATABASE_URL:?Define NETGUARD_DEPLOY_DATABASE_URL}
+
+x-deploy-readonly-file: &deploy-readonly-file
+  type: bind
+  read_only: true
+  bind:
+    create_host_path: false
+
+services:
+  postgres:
+    ports: !reset []
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+
+  migrate:
+    <<: *bootstrap-tool
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: bootstrap-tools
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: [node, node_modules/prisma/build/index.js, migrate, deploy]
+
+  seed-operator:
+    <<: *bootstrap-tool
+    pull_policy: never
+    environment:
+      <<: *bootstrap-env
+      OPERATOR_USERNAME: ${NETGUARD_DEPLOY_OPERATOR_USERNAME:-admin}
+      OPERATOR_PASSWORD: ${NETGUARD_DEPLOY_OPERATOR_PASSWORD:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    command: [node, scripts/seed-admin.cjs]
+
+  emqx:
+    volumes:
+      - <<: *deploy-readonly-file
+        source: ${NETGUARD_DEPLOY_MQTT_DIR:?}/infra/emqx/local/auth-bootstrap.json
+        target: /opt/emqx/etc/auth-bootstrap.json
+      - <<: *deploy-readonly-file
+        source: ${NETGUARD_DEPLOY_MQTT_DIR:?}/certs/ca.crt
+        target: /opt/emqx/etc/certs/netguard-ca.crt
+      - <<: *deploy-readonly-file
+        source: ${NETGUARD_DEPLOY_MQTT_DIR:?}/certs/server.crt
+        target: /opt/emqx/etc/certs/netguard-server.crt
+      - <<: *deploy-readonly-file
+        source: ${NETGUARD_DEPLOY_MQTT_DIR:?}/certs/server.key
+        target: /opt/emqx/etc/certs/netguard-server.key
+
+  backend:
+    image: netguard-backend:deploy-local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      emqx:
+        condition: service_healthy
+      seed-operator:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: ${NETGUARD_DEPLOY_DATABASE_URL:?}
+      JWT_SECRET: ${NETGUARD_DEPLOY_JWT_SECRET:?}
+      MQTT_ENABLED: "true"
+      MQTT_URL: mqtts://emqx:8883
+      MQTT_CLIENT_ID: netguard-api-deploy
+      MQTT_USERNAME: netguard-api
+      MQTT_PASSWORD: ${NETGUARD_DEPLOY_MQTT_PASSWORD:?}
+      MQTT_CA_PATH: /run/netguard/ca.crt
+      MQTT_CERT_PATH: /run/netguard/api.crt
+      MQTT_KEY_PATH: /run/netguard/api.key
+    ports:
+      - "127.0.0.1:${NETGUARD_DEPLOY_API_PORT:-3000}:3000"
+    volumes:
+      - pcap_storage:/app/storage/pcap
+      - <<: *deploy-readonly-file
+        source: ${NETGUARD_DEPLOY_MQTT_DIR:?}/certs/ca.crt
+        target: /run/netguard/ca.crt
+      - <<: *deploy-readonly-file
+        source: ${NETGUARD_DEPLOY_MQTT_DIR:?}/certs/api.crt
+        target: /run/netguard/api.crt
+      - <<: *deploy-readonly-file
+        source: ${NETGUARD_DEPLOY_MQTT_DIR:?}/certs/api.key
+        target: /run/netguard/api.key
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3000/api/v1/health',
+          {signal: AbortSignal.timeout(3000)})
+          .then(async response => {
+            const report = await response.json();
+            if (!response.ok || report.services?.database !== 'up' ||
+                report.services?.mqtt !== 'up') process.exitCode = 1;
+          }).catch(() => { process.exitCode = 1; });
+      interval: 5s
+      timeout: 5s
+      start_period: 15s
+      retries: 20
