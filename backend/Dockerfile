@@ -28,6 +28,10 @@ RUN npm run build \
     && mkdir -p /app/storage/pcap \
     && chmod 700 /app/storage /app/storage/pcap
 
+FROM build AS bootstrap-tools
+
+COPY scripts/seed-admin.cjs ./scripts/seed-admin.cjs
+
 FROM build AS production-dependencies
 
 # El cliente ya está generado y compilado.

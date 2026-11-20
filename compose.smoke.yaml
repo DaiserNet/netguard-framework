@@ -59,7 +59,7 @@ services:
       start_period: 30s
       retries: 10
 
-  migrate:
+  migrate: &bootstrap-tool
     profiles: [tools]
     image: netguard-backend:smoke-tools
     platform: linux/amd64
@@ -67,7 +67,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-      target: build
+      target: bootstrap-tools
     restart: "no"
     init: true
     user: node
@@ -85,6 +85,15 @@ services:
       - node_modules/prisma/build/index.js
       - migrate
       - deploy
+
+  seed-operator:
+    <<: *bootstrap-tool
+    environment:
+      HOME: /tmp
+      DATABASE_URL: ${DATABASE_URL:?}
+      OPERATOR_USERNAME: smoke-bootstrap
+      OPERATOR_PASSWORD: ${NETGUARD_SMOKE_OPERATOR_PASSWORD:?}
+    command: [node, scripts/seed-admin.cjs]
 
   backend:
     image: netguard-backend:container-check
