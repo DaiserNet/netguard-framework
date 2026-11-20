@@ -1,4 +1,4 @@
-// Package config loads the local, network-independent EDGE-01 configuration.
+// Package config loads bounded local configuration without logging its values.
 package config
 
 import (
@@ -8,13 +8,15 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 )
 
 const MaxFileBytes = 8192
 
 type Config struct {
-	LogLevel  string `json:"logLevel"`
-	LogFormat string `json:"logFormat"`
+	LogLevel  string      `json:"logLevel"`
+	LogFormat string      `json:"logFormat"`
+	MQTT      *MQTTConfig `json:"mqtt,omitempty"`
 }
 
 func Defaults() Config {
@@ -46,58 +48,102 @@ func Load(path string) (Config, error) {
 	if len(data) > MaxFileBytes {
 		return Config{}, fmt.Errorf("config exceeds %d bytes", MaxFileBytes)
 	}
-	return parse(data)
+	cfg, err := parse(data)
+	if err == nil && cfg.MQTT != nil {
+		base := filepath.Dir(path)
+		for _, field := range []*string{&cfg.MQTT.CAFile, &cfg.MQTT.PasswordFile, &cfg.MQTT.ClientCertFile, &cfg.MQTT.ClientKeyFile} {
+			if *field != "" && !filepath.IsAbs(*field) {
+				*field = filepath.Join(base, *field)
+			}
+		}
+	}
+	return cfg, err
 }
 
 func parse(data []byte) (Config, error) {
 	cfg := Defaults()
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	// Read fields explicitly to reject duplicate keys and null values as well as
-	// unknown fields. Only a single JSON object is accepted.
-	token, err := decoder.Token()
-	if err != nil || token != json.Delim('{') {
-		return Config{}, errors.New("config must be a JSON object")
-	}
-	seen := make(map[string]bool)
-	for decoder.More() {
-		token, err = decoder.Token()
+	err := object(data, func(key string, raw json.RawMessage) error {
+		if key == "mqtt" {
+			mqtt, err := parseMQTT(raw)
+			if err != nil {
+				return err
+			}
+			cfg.MQTT = &mqtt
+			return nil
+		}
+		if key != "logLevel" && key != "logFormat" {
+			return errors.New("unknown config field; allowed: logLevel, logFormat, mqtt")
+		}
+		text, err := stringValue(raw)
 		if err != nil {
-			return Config{}, errors.New("invalid config JSON")
+			return fmt.Errorf("%s must be a string", key)
 		}
-		key, ok := token.(string)
-		if !ok || (key != "logLevel" && key != "logFormat") {
-			return Config{}, errors.New("unknown config field; allowed: logLevel, logFormat")
-		}
-		if seen[key] {
-			return Config{}, fmt.Errorf("duplicate config field: %s", key)
-		}
-		seen[key] = true
-		var value any
-		if err := decoder.Decode(&value); err != nil {
-			return Config{}, errors.New("invalid config JSON")
-		}
-		text, ok := value.(string)
-		if !ok {
-			return Config{}, fmt.Errorf("%s must be a string", key)
-		}
-		switch key {
-		case "logLevel":
+		if key == "logLevel" {
 			cfg.LogLevel = text
-		case "logFormat":
+		} else {
 			cfg.LogFormat = text
 		}
-	}
-	if _, err := decoder.Token(); err != nil {
-		return Config{}, errors.New("invalid config JSON")
-	}
-	var extra any
-	if err := decoder.Decode(&extra); err != io.EOF {
-		return Config{}, errors.New("config must contain exactly one JSON object")
+		return nil
+	})
+	if err != nil {
+		return Config{}, err
 	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+func stringValue(raw json.RawMessage) (string, error) {
+	var value any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return "", err
+	}
+	text, ok := value.(string)
+	if !ok {
+		return "", errors.New("expected string")
+	}
+	return text, nil
+}
+
+func object(data []byte, assign func(string, json.RawMessage) error) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	// Read fields explicitly to reject duplicate keys and null values as well as
+	// unknown fields. Only a single JSON object is accepted.
+	token, err := decoder.Token()
+	if err != nil || token != json.Delim('{') {
+		return errors.New("config must be a JSON object")
+	}
+	seen := make(map[string]bool)
+	for decoder.More() {
+		token, err = decoder.Token()
+		if err != nil {
+			return errors.New("invalid config JSON")
+		}
+		key, ok := token.(string)
+		if !ok {
+			return errors.New("invalid config field")
+		}
+		if seen[key] {
+			return errors.New("duplicate config field")
+		}
+		seen[key] = true
+		var raw json.RawMessage
+		if err := decoder.Decode(&raw); err != nil {
+			return errors.New("invalid config JSON")
+		}
+		if err := assign(key, raw); err != nil {
+			return err
+		}
+	}
+	if _, err := decoder.Token(); err != nil {
+		return errors.New("invalid config JSON")
+	}
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		return errors.New("config must contain exactly one JSON object")
+	}
+	return nil
 }
 
 func (c Config) Validate() error {
@@ -110,6 +156,9 @@ func (c Config) Validate() error {
 	case "json", "text":
 	default:
 		return errors.New("logFormat must be json or text")
+	}
+	if c.MQTT != nil {
+		return c.MQTT.Validate()
 	}
 	return nil
 }

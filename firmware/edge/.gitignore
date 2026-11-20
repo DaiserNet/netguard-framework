@@ -2,3 +2,6 @@
 /.cache/
 /evidence/
 /config.local.json
+/config.mqtt.*.local.json
+/secrets/
+/certs/

@@ -29,6 +29,7 @@ func TestCLI(t *testing.T) {
 		{"positional", []string{"unexpected"}, 2, "positional arguments"},
 		{"negative duration", []string{"--run-for=-1s"}, 2, "run-for must be non-negative"},
 		{"invalid duration", []string{"--run-for=forever"}, 2, "invalid value"},
+		{"probe without transport", []string{"--mqtt-probe"}, 2, "mqtt-probe requires"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out, errOut bytes.Buffer
@@ -68,7 +69,7 @@ func TestLifecycle(t *testing.T) {
 				t.Fatal(err)
 			}
 			if start["msg"] != "agent_started" || start["networking_enabled"] != false ||
-				start["scope"] != "EDGE-01" || start["arch"] != version.Current().Arch ||
+				start["scope"] != "EDGE-02" || start["arch"] != version.Current().Arch ||
 				stop["msg"] != "agent_stopped" || stop["reason"] != tc.reason {
 				t.Fatalf("unexpected lifecycle: %v / %v", start, stop)
 			}

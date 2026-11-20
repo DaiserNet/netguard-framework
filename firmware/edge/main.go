@@ -13,6 +13,7 @@ import (
 	"netguard/edge/internal/agent"
 	"netguard/edge/internal/config"
 	"netguard/edge/internal/logging"
+	"netguard/edge/internal/mqtt"
 	"netguard/edge/internal/version"
 )
 
@@ -32,6 +33,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	showVersion := flags.Bool("version", false, "print version and exit")
 	checkConfig := flags.Bool("check-config", false, "validate configuration and exit")
 	runFor := flags.Duration("run-for", 0, "stop after a duration, e.g. 2s (0 waits for a signal)")
+	probe := flags.Bool("mqtt-probe", false, "publish one diagnostic transport probe in the lite profile, then exit")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -57,7 +59,17 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "ng-edge: configuration error:", err)
 		return 2
 	}
+	if *probe && (cfg.MQTT == nil || !cfg.MQTT.Enabled || cfg.MQTT.Profile != "lite") {
+		fmt.Fprintln(stderr, "ng-edge: mqtt-probe requires enabled MQTT with the lite profile")
+		return 2
+	}
 	if *checkConfig {
+		if cfg.MQTT != nil && cfg.MQTT.Enabled {
+			if err := mqtt.CheckFiles(*cfg.MQTT); err != nil {
+				fmt.Fprintln(stderr, "ng-edge: configuration error:", err)
+				return 2
+			}
+		}
 		if _, err := fmt.Fprintln(stdout, "configuration OK"); err != nil {
 			return 1
 		}
@@ -73,6 +85,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		ctx, cancel = context.WithTimeout(ctx, *runFor)
 		defer cancel()
 	}
-	agent.Run(ctx, logger, version.Current())
+	if err := agent.Run(ctx, logger, version.Current(), cfg.MQTT, *probe); err != nil {
+		logger.Error("agent_failed", "code", err.Error())
+		return 1
+	}
 	return 0
 }

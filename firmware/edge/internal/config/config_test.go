@@ -18,8 +18,8 @@ func TestLoad(t *testing.T) {
 		wantError     bool
 	}{
 		{"empty object", `{}`, Defaults(), false},
-		{"partial", `{"logLevel":"debug"}`, Config{"debug", "json"}, false},
-		{"text", `{"logLevel":"warn","logFormat":"text"}`, Config{"warn", "text"}, false},
+		{"partial", `{"logLevel":"debug"}`, Config{LogLevel: "debug", LogFormat: "json"}, false},
+		{"text", `{"logLevel":"warn","logFormat":"text"}`, Config{LogLevel: "warn", LogFormat: "text"}, false},
 		{"malformed", `{`, Config{}, true},
 		{"empty file", ``, Config{}, true},
 		{"null", `null`, Config{}, true},
