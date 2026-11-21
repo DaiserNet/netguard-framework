@@ -137,7 +137,7 @@ func (m *Manager) Start(parent context.Context, c commands.Command) (*Session, e
 		return nil, errors.New("CAPTURE_CONTEXT_CANCELED")
 	}
 	ip, err := netip.ParseAddr(c.TargetIP)
-	if err != nil || !ip.Is4() || (!ip.IsPrivate() && !ip.IsLoopback()) {
+	if err != nil || !commands.AllowedTargetIPv4(ip) {
 		return nil, errors.New("CAPTURE_TARGET_INVALID")
 	}
 	// Defense in depth for direct callers, independent of executor admission.

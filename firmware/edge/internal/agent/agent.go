@@ -18,6 +18,7 @@ import (
 	"netguard/edge/internal/executor"
 	"netguard/edge/internal/mqtt"
 	"netguard/edge/internal/presence"
+	"netguard/edge/internal/upload"
 	"netguard/edge/internal/vectors"
 	"netguard/edge/internal/version"
 )
@@ -45,7 +46,7 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 	enabled := cfg != nil && cfg.Enabled
 	logger.Info("agent_started", "version", info.Version, "commit", info.Commit,
 		"go", info.GoVersion, "os", info.OS, "arch", info.Arch,
-		"scope", "EDGE-09", "networking_enabled", enabled || (options.Presence != nil && options.Presence.Enabled))
+		"scope", "EDGE-10", "networking_enabled", enabled || (options.Presence != nil && options.Presence.Enabled))
 	defer func() {
 		reason := "completed"
 		if ctx.Err() != nil {
@@ -60,6 +61,7 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 	var policy commands.Policy
 	var vectorRunner *vectors.Runner
 	var captureManager *capture.Manager
+	var uploader *upload.Client
 	executionEnabled := options.Execution != nil && options.Execution.Enabled
 	if executionEnabled {
 		if !enabled || cfg.Profile != "backend" {
@@ -79,6 +81,13 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 			if err != nil {
 				return err
 			}
+		}
+		if uc := options.Execution.Upload; uc != nil && uc.Enabled {
+			uploader, err = upload.New(uc.URL, uc.TokenFile, uc.CAFile)
+			if err != nil {
+				return err
+			}
+			defer uploader.Close()
 		}
 	}
 	if options.Presence != nil && options.Presence.Enabled {
@@ -124,6 +133,12 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 			execute = runner.Execute
 		}
 		worker = executor.New(cfg.NodeID, policy, options.Execution.QueueCapacity, client, execute, logger)
+		if runner != nil {
+			runner.Busy = worker.Busy
+		}
+		if uploader != nil {
+			worker.Complete = uploader.Complete(logger)
+		}
 	}
 	return runTransport(ctx, logger, client, *cfg, probe, runner, worker)
 }

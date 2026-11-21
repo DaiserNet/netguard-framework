@@ -204,3 +204,102 @@ func TestExpiredQueuedAndCancellation(t *testing.T) {
 		t.Fatal("active execution not canceled")
 	}
 }
+
+func TestDeliveryUsesLiveContextAfterMeasurementDeadline(t *testing.T) {
+	var measurement context.Context
+	e, r := engine(1, func(ctx context.Context, c commands.Command) vectors.Result {
+		op, cancel := context.WithTimeout(ctx, 5*time.Millisecond)
+		defer cancel()
+		measurement = op
+		<-op.Done()
+		return vectors.Result{ExecutionID: c.ExecutionID, NodeID: c.NodeID, TargetID: c.TargetID, Status: "SUCCESS", Metrics: map[string]any{}}
+	})
+	completed := make(chan struct{})
+	e.Complete = func(ctx context.Context, c commands.Command, result vectors.Result) vectors.Result {
+		if measurement.Err() == nil {
+			t.Error("measurement was not canceled before delivery")
+		}
+		if ctx.Err() != nil {
+			t.Error("delivery inherited a canceled measurement context")
+		}
+		close(completed)
+		return result
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan struct{})
+	go func() { defer close(done); e.Run(ctx) }()
+	if err := e.Submit(ctx, command(42)); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-completed:
+	case <-time.After(3 * time.Second):
+		t.Fatal("delivery not called")
+	}
+	for {
+		r.mu.Lock()
+		n := len(r.items)
+		r.mu.Unlock()
+		if n == 3 {
+			break
+		}
+		select {
+		case <-r.signal:
+		case <-time.After(3 * time.Second):
+			t.Fatal("telemetry not published after delivery")
+		}
+	}
+	cancel()
+	<-done
+}
+
+func TestBusyIncludesQueueExecutionAndCompletion(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	completing := make(chan struct{})
+	delivered := make(chan struct{})
+	e, _ := engine(1, func(ctx context.Context, c commands.Command) vectors.Result {
+		close(started)
+		<-release
+		return vectors.Result{ExecutionID: c.ExecutionID, NodeID: c.NodeID, Status: "SUCCESS", Metrics: map[string]any{}}
+	})
+	e.Complete = func(ctx context.Context, c commands.Command, r vectors.Result) vectors.Result {
+		close(completing)
+		<-delivered
+		return r
+	}
+	if e.Busy() {
+		t.Fatal("new worker busy")
+	}
+	if err := e.Submit(context.Background(), command(51)); err != nil {
+		t.Fatal(err)
+	}
+	if !e.Busy() {
+		t.Fatal("queued audit reported idle")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan struct{})
+	go func() { defer close(done); e.Run(ctx) }()
+	<-started
+	if !e.Busy() {
+		t.Fatal("running audit idle")
+	}
+	close(release)
+	<-completing
+	if !e.Busy() {
+		t.Fatal("delivery reported idle")
+	}
+	close(delivered)
+	deadline := time.After(3 * time.Second)
+	for e.Busy() {
+		select {
+		case <-deadline:
+			t.Fatal("finished audit busy")
+		case <-time.After(time.Millisecond):
+		}
+	}
+	cancel()
+	<-done
+}

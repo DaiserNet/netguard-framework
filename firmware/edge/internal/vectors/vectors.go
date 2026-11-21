@@ -18,6 +18,7 @@ import (
 )
 
 type Result struct {
+	LocalCapture   *LocalCapture  `json:"-"`
 	ExecutionID    string         `json:"executionId"`
 	NodeID         string         `json:"nodeId"`
 	TargetID       string         `json:"targetId"`
@@ -27,6 +28,13 @@ type Result struct {
 	DurationMS     int64          `json:"durationMs"`
 	Error          string         `json:"error,omitempty"`
 	Metrics        map[string]any `json:"metrics"`
+}
+
+// LocalCapture is attached only after the capture file has been finalized.
+// It never enters a MQTT payload.
+type LocalCapture struct {
+	Path string
+	Size int64
 }
 type PortObservation struct {
 	Port          int    `json:"port"`

@@ -31,6 +31,12 @@
       "directory": "state/pcap",
       "interfaceName": "enp1s0",
       "helperPath": "/usr/local/libexec/ng-edge/tcpdump"
+    },
+    "upload": {
+      "enabled": false,
+      "url": "https://backend.netguard.local/api/v1/evidence/pcap",
+      "caFile": "certs/ca.crt",
+      "tokenFile": "secrets/evidence-jwt"
     }
   }
 }

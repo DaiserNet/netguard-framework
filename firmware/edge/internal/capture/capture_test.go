@@ -319,3 +319,17 @@ func TestRealLibpcapTenSecondLimit(t *testing.T) {
 		t.Fatal("invalid PCAP after time limit", err)
 	}
 }
+
+func TestCaptureAcceptsMainLaboratoryRange(t *testing.T) {
+	m := fakeManager(t, "idle")
+	c := testCommand()
+	c.TargetIP = "198.51.100.7"
+	s, e := m.Start(context.Background(), c)
+	if e != nil {
+		t.Fatal(e)
+	}
+	a, e := s.Stop()
+	if e != nil || a.Filter != "host 198.51.100.7 and tcp and (port 8080)" {
+		t.Fatal(a, e)
+	}
+}

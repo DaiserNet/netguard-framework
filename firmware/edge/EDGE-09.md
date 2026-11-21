@@ -75,8 +75,9 @@ resultado MQTT mantiene la observación del vector original; no publica PCAP,
 rutas locales ni una confirmación de entrega. Una captura puede terminar por el
 límite mientras el vector continúa dentro de su propio plazo.
 
-El SHA-256 del PCAP y su entrega por HTTPS corresponden a EDGE-10 y permanecen
-pendientes. No se añadieron cliente de carga, tokens, recibos ni reintentos.
+El SHA-256 del PCAP y su entrega por HTTPS corresponden al incremento
+[EDGE-10](EDGE-10.md). EDGE-09 puede seguir funcionando solo con captura local,
+sin activar la entrega.
 
 ## Pruebas
 

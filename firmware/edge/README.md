@@ -1,6 +1,6 @@
-# NG-Edge — EDGE-09
+# NG-Edge — EDGE-10
 
-Agente Go 0.9.0 para Orange Pi Zero 3 / Linux ARM64. Incluye configuración,
+Agente Go 0.10.0 para Orange Pi Zero 3 / Linux ARM64. Incluye configuración,
 versión, logs, MQTT 5/TLS, identidad persistente, registro HTTP y heartbeat.
 Con ejecución habilitada implementa validación/autorización/deduplicación de
 comandos, cola acotada, TCP_CONNECT, TCP_PORT_CHECK, LIMITED_RECON, DNS_CHECK
@@ -8,10 +8,14 @@ comandos, cola acotada, TCP_CONNECT, TCP_PORT_CHECK, LIMITED_RECON, DNS_CHECK
 EDGE-09 añade captura PCAP local optativa antes de cada vector autorizado,
 mediante tcpdump/libpcap, limitada a 10 s y 5 MiB.
 Véase [configuración y pruebas EDGE-09](EDGE-09.md).
+EDGE-10 añade SHA-256 y entrega HTTPS/JWT con confirmación verificada;
+[configuración, contrato de main y pruebas](EDGE-10.md).
+La [revisión de compatibilidad EDGE-04–09](MAIN-COMPATIBILITY.md) documenta los
+flujos comprobados, correcciones y la reserva de despacho pendiente en main.
 
 `config.execution.example.json` y `policy.example.json` son plantillas sin secretos.
 Sin `execution.enabled` se conserva el funcionamiento de presencia y transporte.
-EDGE-10 a EDGE-14 siguen pendientes, salvo la base de ejecución/cancelación
+EDGE-11 a EDGE-14 siguen pendientes, salvo la base de ejecución/cancelación
 necesaria para estos vectores.
 
 ## Componentes
@@ -22,10 +26,11 @@ necesaria para estos vectores.
 | `main.go` | CLI, códigos de salida, contexto por señales y conexión entre paquetes. |
 | `internal/config` | JSON local acotado, validación y perfiles MQTT `lite`/`backend`. Rutas relativas al JSON. |
 | `internal/logging` | `log/slog` JSON o texto, nivel configurable y atributo `component=ng-edge`. |
-| `internal/version` | Versión 0.9.0, revisión opcional, Go y OS/arquitectura del binario. |
+| `internal/version` | Versión 0.10.0, revisión opcional, Go y OS/arquitectura del binario. |
 | `internal/agent` | Ciclo de vida, interfaz `Transport`, presencia y conexión con el ejecutor optativo. |
 | `internal/commands` | Contrato Edge, inventario local y validación de alcance antes de abrir sockets. |
 | `internal/executor` | Cola acotada, deduplicación, ejecución única y eventos correlacionados. |
+| `internal/upload` | SHA-256 del PCAP cerrado, carga multipart HTTPS/JWT y comprobación del recibo. |
 | `internal/capture` | Captura PCAP local, BPF por IP/protocolo/puertos, límites y cierre del helper. |
 | `internal/vectors` | TCP, reconocimiento, DNS A explícito y TLS con CA/hostname verificados. |
 | `config.execution.example.json`, `policy.example.json` | Ejemplos sin secretos de ejecución e inventario autorizado. |
@@ -74,7 +79,7 @@ error. Se acepta un objeto JSON de hasta 8192 bytes con estos campos opcionales:
   contraseñas inline ni desactivar verificación TLS. Backend exige mTLS con CN
   igual a nodeId/username. Véase la guía para los contratos reales de cada perfil.
 - El bloque opcional `execution` contiene `enabled`, `policyFile`, `caFile` y
-  `queueCapacity` y `capture` optativo. Requiere MQTT con perfil `backend`; consultar esta sección y la guía EDGE-09.
+  `queueCapacity`, `capture` y `upload` optativos. Requiere MQTT con perfil `backend`; consultar esta sección y la guía EDGE-09.
 - El archivo se abre solo para lectura y se cierra al terminar. No se recarga
   automáticamente. El archivo explícito debe ser regular.
 
@@ -181,7 +186,7 @@ finalización mediante un canal cerrado. El contexto común cancela HTTP, espera
 y MQTT. Al cerrar se cancela y espera presencia, después el transporte; ambos
 comparten el presupuesto de 5 s. El ejecutor de vectores comparte ese contexto y presupuesto de cierre.
 
-Los logs indican `scope=EDGE-09` y `networking_enabled` según configuración.
+Los logs indican `scope=EDGE-10` y `networking_enabled` según configuración.
 La confirmación HTTP produce `node_registered`; `heartbeat_sent` significa
 PUBACK aceptado. La BD real y las transiciones ACTIVE/INACTIVE requieren su
 validación separada. Solo se anuncian capabilities implementadas cuando la ejecución está habilitada.

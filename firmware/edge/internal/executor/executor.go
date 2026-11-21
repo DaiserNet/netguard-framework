@@ -34,6 +34,7 @@ type Executor struct {
 	Policy    commands.Policy
 	Publisher Publisher
 	Execute   ExecuteFunc
+	Complete  func(context.Context, commands.Command, vectors.Result) vectors.Result
 	Logger    *slog.Logger
 	queue     chan admission
 	mu        sync.Mutex
@@ -150,6 +151,9 @@ func (e *Executor) Run(ctx context.Context) {
 			}
 			result := e.Execute(op, c)
 			cancel()
+			if e.Complete != nil {
+				result = e.Complete(ctx, c, result)
+			}
 			// Network failures and certificate rejections are observations, not
 			// admission errors. Backend computes COMPLETED/ERROR and PASS/FAIL.
 			e.publish(ctx, "telemetry", result)
@@ -166,6 +170,19 @@ func (e *Executor) finish(c commands.Command) {
 		v.active = false
 		e.seen[k] = v
 	}
+}
+
+// Busy includes queued and running audits, and evidence delivery. It is used by
+// heartbeat so main does not overwrite EXECUTING with an idle ACTIVE report.
+func (e *Executor) Busy() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, item := range e.seen {
+		if item.active {
+			return true
+		}
+	}
+	return false
 }
 func (e *Executor) event(ctx context.Context, c commands.Command, status, code string) {
 	payload := map[string]any{"executionId": c.ExecutionID, "nodeId": e.NodeID, "status": status, "timestamp": time.Now().UTC().Format(time.RFC3339Nano)}

@@ -47,5 +47,6 @@ func (r *Runner) Execute(parent context.Context, c commands.Command) vectors.Res
 		r.Logger.Info("capture_stored", "node_id", artifact.NodeID, "execution_id", artifact.ExecutionID,
 			"bytes", artifact.Size, "packets", artifact.Packets, "stop_reason", artifact.StopReason)
 	}
+	result.LocalCapture = &vectors.LocalCapture{Path: artifact.Path, Size: artifact.Size}
 	return result
 }

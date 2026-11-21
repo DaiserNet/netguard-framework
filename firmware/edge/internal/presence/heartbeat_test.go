@@ -84,3 +84,36 @@ func TestNoHeartbeatAfterHTTP400(t *testing.T) {
 		t.Fatal("heartbeat sent without confirmed registration")
 	}
 }
+
+func TestHeartbeatReflectsExecutorBusyState(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		var p Registration
+		json.NewDecoder(request.Body).Decode(&p)
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(responseNode(p))
+	}))
+	defer server.Close()
+	registrar := newTestRegistrar()
+	defer registrar.Close()
+	publisher := &fakePublisher{}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	busy := true
+	runner := Runner{Registrar: registrar, Publisher: publisher, Logger: registrar.Logger, Config: testConfig(server.URL), Info: version.Current(), Busy: func() bool { return busy }, Wait: func(context.Context, time.Duration) error {
+		if !busy {
+			cancel()
+			return ctx.Err()
+		}
+		busy = false
+		return nil
+	}}
+	if e := runner.Run(ctx); e != context.Canceled {
+		t.Fatal(e)
+	}
+	for i, status := range []string{"EXECUTING", "ACTIVE"} {
+		var hb Heartbeat
+		if e := json.Unmarshal(publisher.payloads[i], &hb); e != nil || hb.Status != status {
+			t.Fatal(hb, e)
+		}
+	}
+}

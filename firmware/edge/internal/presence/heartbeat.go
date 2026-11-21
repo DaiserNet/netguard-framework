@@ -37,6 +37,7 @@ type Runner struct {
 	StartedAt time.Time
 	Interval  time.Duration
 	Wait      func(context.Context, time.Duration) error
+	Busy      func() bool
 }
 
 func (r *Runner) Run(ctx context.Context) error {
@@ -75,14 +76,18 @@ func (r *Runner) Run(ctx context.Context) error {
 		if uptime < 0 {
 			uptime = 0
 		}
-		payload, _ := json.Marshal(Heartbeat{r.Config.NodeID, "ACTIVE", r.Info.Version, uptime})
+		status := "ACTIVE"
+		if r.Busy != nil && r.Busy() {
+			status = "EXECUTING"
+		}
+		payload, _ := json.Marshal(Heartbeat{r.Config.NodeID, status, r.Info.Version, uptime})
 		if err := r.Publisher.Publish(ctx, r.Topic, payload); err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
 			r.Logger.Warn("heartbeat_unconfirmed", "node_id", r.Config.NodeID)
 		} else {
-			r.Logger.Info("heartbeat_sent", "node_id", r.Config.NodeID, "status", "ACTIVE", "uptime_ms", uptime, "qos", 1)
+			r.Logger.Info("heartbeat_sent", "node_id", r.Config.NodeID, "status", status, "uptime_ms", uptime, "qos", 1)
 		}
 		if err := wait(ctx, interval); err != nil {
 			return err

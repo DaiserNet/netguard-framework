@@ -218,7 +218,7 @@ func LoadPolicy(path string) (Policy, error) {
 	ids := map[string]bool{}
 	for _, t := range p.Targets {
 		ip, err := netip.ParseAddr(t.IP)
-		if t.ID == "" || len(t.ID) > 100 || ids[t.ID] || err != nil || !ip.Is4() || (!ip.IsPrivate() && !ip.IsLoopback()) || len(t.Ports) == 0 || len(t.Ports) > 64 || len(t.Vectors) == 0 {
+		if t.ID == "" || len(t.ID) > 100 || ids[t.ID] || err != nil || !AllowedTargetIPv4(ip) || len(t.Ports) == 0 || len(t.Ports) > 64 || len(t.Vectors) == 0 {
 			return p, errors.New("POLICY_TARGET_INVALID")
 		}
 		ids[t.ID] = true
@@ -338,7 +338,21 @@ func (p Policy) Validate(c Command, localNode string, now time.Time) error {
 		if q == nil || !validHostname(q.Domain) || (q.RecordType != "" && q.RecordType != "A") {
 			return bad("INVALID_DNS_QUERY")
 		}
-		if len(c.Parameters.Ports) > 0 || (c.Parameters.DNSServer != "" && c.Parameters.DNSServer != c.TargetIP && c.Parameters.DNSServer != c.TargetID) {
+		serverAuthorized := c.Parameters.DNSServer == "" || c.Parameters.DNSServer == c.TargetIP || c.Parameters.DNSServer == c.TargetID
+		// main preserves a DNS asset selector even when targetIp is already
+		// resolved. Accept that alias only if the local inventory authorizes the
+		// same address, DNS capability and requested port under that asset ID.
+		for _, resolver := range p.Targets {
+			if resolver.ID != c.Parameters.DNSServer || resolver.IP != c.TargetIP {
+				continue
+			}
+			for _, allowed := range resolver.Vectors {
+				if Canonical(allowed) == "DNS_CHECK" && slices.Contains(resolver.Ports, ports[0]) {
+					serverAuthorized = true
+				}
+			}
+		}
+		if len(c.Parameters.Ports) > 0 || !serverAuthorized {
 			return bad("DNS_SERVER_NOT_AUTHORIZED")
 		}
 	} else if c.Parameters.DNSQuery != nil || c.Parameters.DNSServer != "" {

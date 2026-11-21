@@ -13,12 +13,20 @@ type ExecutionConfig struct {
 	CAFile        string         `json:"caFile,omitempty"`
 	QueueCapacity int            `json:"queueCapacity"`
 	Capture       *CaptureConfig `json:"capture,omitempty"`
+	Upload        *UploadConfig  `json:"upload,omitempty"`
 }
 
 func parseExecution(raw json.RawMessage) (ExecutionConfig, error) {
 	c := ExecutionConfig{QueueCapacity: 8}
 	err := object(raw, func(key string, value json.RawMessage) error {
 		switch key {
+		case "upload":
+			upload, err := parseUpload(value)
+			if err != nil {
+				return err
+			}
+			c.Upload = &upload
+			return nil
 		case "capture":
 			capture, err := parseCapture(value)
 			if err != nil {
@@ -55,6 +63,14 @@ func parseExecution(raw json.RawMessage) (ExecutionConfig, error) {
 }
 
 func (c ExecutionConfig) Validate() error {
+	if c.Upload != nil {
+		if err := c.Upload.Validate(); err != nil {
+			return err
+		}
+		if c.Upload.Enabled && (!c.Enabled || c.Capture == nil || !c.Capture.Enabled) {
+			return errors.New("upload requires enabled execution and capture")
+		}
+	}
 	if c.Capture != nil {
 		if err := c.Capture.Validate(); err != nil {
 			return err
