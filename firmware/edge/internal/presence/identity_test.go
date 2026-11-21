@@ -78,6 +78,11 @@ func TestIdentityCorruptionAndPermissions(t *testing.T) {
 		if err := os.WriteFile(path, []byte("NG-EDGE-DEV\n"), 0644); err != nil {
 			t.Fatal(err)
 		}
+		// File creation respects the caller's umask. Set the insecure mode
+		// explicitly so this negative case also runs under a private 0077 umask.
+		if err := os.Chmod(path, 0644); err != nil {
+			t.Fatal(err)
+		}
 		if _, _, err := EnsureIdentity(path, "NG-EDGE-DEV"); err == nil {
 			t.Fatal("publicly readable identity accepted")
 		}
