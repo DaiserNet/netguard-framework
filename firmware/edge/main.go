@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"netguard/edge/internal/agent"
+	"netguard/edge/internal/capture"
 	"netguard/edge/internal/commands"
 	"netguard/edge/internal/config"
 	"netguard/edge/internal/logging"
@@ -82,6 +83,12 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	if *checkConfig {
 		if cfg.Execution != nil && cfg.Execution.Enabled {
+			if cc := cfg.Execution.Capture; cc != nil && cc.Enabled {
+				if _, err := capture.New(cc.Directory, cc.HelperPath, cc.InterfaceName); err != nil {
+					fmt.Fprintln(stderr, "ng-edge:", err)
+					return 2
+				}
+			}
 			if _, err := commands.LoadPolicy(cfg.Execution.PolicyFile); err != nil {
 				fmt.Fprintln(stderr, "ng-edge:", err)
 				return 2

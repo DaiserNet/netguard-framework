@@ -8,16 +8,24 @@ import (
 // ExecutionConfig is opt-in. PolicyFile is a reviewed snapshot of Backend's
 // approved inventory; receiving a command never adds a target to this policy.
 type ExecutionConfig struct {
-	Enabled       bool   `json:"enabled"`
-	PolicyFile    string `json:"policyFile"`
-	CAFile        string `json:"caFile,omitempty"`
-	QueueCapacity int    `json:"queueCapacity"`
+	Enabled       bool           `json:"enabled"`
+	PolicyFile    string         `json:"policyFile"`
+	CAFile        string         `json:"caFile,omitempty"`
+	QueueCapacity int            `json:"queueCapacity"`
+	Capture       *CaptureConfig `json:"capture,omitempty"`
 }
 
 func parseExecution(raw json.RawMessage) (ExecutionConfig, error) {
 	c := ExecutionConfig{QueueCapacity: 8}
 	err := object(raw, func(key string, value json.RawMessage) error {
 		switch key {
+		case "capture":
+			capture, err := parseCapture(value)
+			if err != nil {
+				return err
+			}
+			c.Capture = &capture
+			return nil
 		case "enabled":
 			if string(value) != "true" && string(value) != "false" {
 				return errors.New("execution.enabled must be boolean")
@@ -47,6 +55,14 @@ func parseExecution(raw json.RawMessage) (ExecutionConfig, error) {
 }
 
 func (c ExecutionConfig) Validate() error {
+	if c.Capture != nil {
+		if err := c.Capture.Validate(); err != nil {
+			return err
+		}
+		if c.Capture.Enabled && !c.Enabled {
+			return errors.New("capture requires enabled execution")
+		}
+	}
 	if !c.Enabled {
 		return nil
 	}

@@ -88,7 +88,7 @@ func TestLifecycle(t *testing.T) {
 				t.Fatal(err)
 			}
 			if start["msg"] != "agent_started" || start["networking_enabled"] != false ||
-				start["scope"] != "EDGE-08" || start["arch"] != version.Current().Arch ||
+				start["scope"] != "EDGE-09" || start["arch"] != version.Current().Arch ||
 				stop["msg"] != "agent_stopped" || stop["reason"] != tc.reason {
 				t.Fatalf("unexpected lifecycle: %v / %v", start, stop)
 			}

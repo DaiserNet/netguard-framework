@@ -68,6 +68,9 @@ func Load(path string) (Config, error) {
 				*field = filepath.Join(filepath.Dir(path), *field)
 			}
 		}
+		if cfg.Execution.Capture != nil && cfg.Execution.Capture.Directory != "" && !filepath.IsAbs(cfg.Execution.Capture.Directory) {
+			cfg.Execution.Capture.Directory = filepath.Join(filepath.Dir(path), cfg.Execution.Capture.Directory)
+		}
 	}
 	return cfg, err
 }

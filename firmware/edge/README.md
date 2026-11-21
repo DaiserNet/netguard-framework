@@ -1,16 +1,17 @@
-# NG-Edge — EDGE-08
+# NG-Edge — EDGE-09
 
-Agente Go 0.8.0 para Orange Pi Zero 3 / Linux ARM64. Incluye configuración,
+Agente Go 0.9.0 para Orange Pi Zero 3 / Linux ARM64. Incluye configuración,
 versión, logs, MQTT 5/TLS, identidad persistente, registro HTTP y heartbeat.
 Con ejecución habilitada implementa validación/autorización/deduplicación de
 comandos, cola acotada, TCP_CONNECT, TCP_PORT_CHECK, LIMITED_RECON, DNS_CHECK
 (registros A) y TLS_CHECK con verificación estricta.
+EDGE-09 añade captura PCAP local optativa antes de cada vector autorizado,
+mediante tcpdump/libpcap, limitada a 10 s y 5 MiB.
+Véase [configuración y pruebas EDGE-09](EDGE-09.md).
 
-La [guía del incremento EDGE-04 a EDGE-08](../../docs/edge-04-08-development.md)
-documenta configuración, inventario aprobado, contratos, pruebas y limitaciones.
 `config.execution.example.json` y `policy.example.json` son plantillas sin secretos.
 Sin `execution.enabled` se conserva el funcionamiento de presencia y transporte.
-EDGE-09 a EDGE-14 siguen pendientes, salvo la base de ejecución/cancelación
+EDGE-10 a EDGE-14 siguen pendientes, salvo la base de ejecución/cancelación
 necesaria para estos vectores.
 
 ## Componentes
@@ -21,10 +22,11 @@ necesaria para estos vectores.
 | `main.go` | CLI, códigos de salida, contexto por señales y conexión entre paquetes. |
 | `internal/config` | JSON local acotado, validación y perfiles MQTT `lite`/`backend`. Rutas relativas al JSON. |
 | `internal/logging` | `log/slog` JSON o texto, nivel configurable y atributo `component=ng-edge`. |
-| `internal/version` | Versión 0.8.0, revisión opcional, Go y OS/arquitectura del binario. |
+| `internal/version` | Versión 0.9.0, revisión opcional, Go y OS/arquitectura del binario. |
 | `internal/agent` | Ciclo de vida, interfaz `Transport`, presencia y conexión con el ejecutor optativo. |
 | `internal/commands` | Contrato Edge, inventario local y validación de alcance antes de abrir sockets. |
 | `internal/executor` | Cola acotada, deduplicación, ejecución única y eventos correlacionados. |
+| `internal/capture` | Captura PCAP local, BPF por IP/protocolo/puertos, límites y cierre del helper. |
 | `internal/vectors` | TCP, reconocimiento, DNS A explícito y TLS con CA/hostname verificados. |
 | `config.execution.example.json`, `policy.example.json` | Ejemplos sin secretos de ejecución e inventario autorizado. |
 | `tools/check.sh` | Verificación Linux y compilación AMD64/ARM64 reproducibles. |
@@ -72,7 +74,7 @@ error. Se acepta un objeto JSON de hasta 8192 bytes con estos campos opcionales:
   contraseñas inline ni desactivar verificación TLS. Backend exige mTLS con CN
   igual a nodeId/username. Véase la guía para los contratos reales de cada perfil.
 - El bloque opcional `execution` contiene `enabled`, `policyFile`, `caFile` y
-  `queueCapacity`. Requiere MQTT con perfil `backend`; consultar la guía EDGE-08.
+  `queueCapacity` y `capture` optativo. Requiere MQTT con perfil `backend`; consultar esta sección y la guía EDGE-09.
 - El archivo se abre solo para lectura y se cierra al terminar. No se recarga
   automáticamente. El archivo explícito debe ser regular.
 
@@ -179,13 +181,14 @@ finalización mediante un canal cerrado. El contexto común cancela HTTP, espera
 y MQTT. Al cerrar se cancela y espera presencia, después el transporte; ambos
 comparten el presupuesto de 5 s. El ejecutor de vectores comparte ese contexto y presupuesto de cierre.
 
-Los logs indican `scope=EDGE-08` y `networking_enabled` según configuración.
+Los logs indican `scope=EDGE-09` y `networking_enabled` según configuración.
 La confirmación HTTP produce `node_registered`; `heartbeat_sent` significa
 PUBACK aceptado. La BD real y las transiciones ACTIVE/INACTIVE requieren su
 validación separada. Solo se anuncian capabilities implementadas cuando la ejecución está habilitada.
 
 El binario ARM64 se genera con `CGO_ENABLED=0` y `GOARM64=v8.0`. No requiere
-Go, libpcap, compilador C ni Internet en Orange Pi para ejecutarse. La estrategia
-de compilación cambiará cuando EDGE-09 incorpore libpcap; no se instala nada ahora.
+Go, compilador C ni Internet en Orange Pi para ejecutarse. La captura optativa
+requiere tcpdump/libpcap del sistema y permisos mínimos en el helper.
+El agente conserva `CGO_ENABLED=0` para ARM64.
 
 Referencia de la API utilizada: [Eclipse Paho/autopaho v0.23.0](https://pkg.go.dev/github.com/eclipse/paho.golang@v0.23.0/autopaho).

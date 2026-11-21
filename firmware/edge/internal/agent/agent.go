@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"time"
 
+	"netguard/edge/internal/capture"
 	"netguard/edge/internal/commands"
 	"netguard/edge/internal/config"
 	"netguard/edge/internal/executor"
@@ -44,7 +45,7 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 	enabled := cfg != nil && cfg.Enabled
 	logger.Info("agent_started", "version", info.Version, "commit", info.Commit,
 		"go", info.GoVersion, "os", info.OS, "arch", info.Arch,
-		"scope", "EDGE-08", "networking_enabled", enabled || (options.Presence != nil && options.Presence.Enabled))
+		"scope", "EDGE-09", "networking_enabled", enabled || (options.Presence != nil && options.Presence.Enabled))
 	defer func() {
 		reason := "completed"
 		if ctx.Err() != nil {
@@ -58,6 +59,7 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 	var runner *presence.Runner
 	var policy commands.Policy
 	var vectorRunner *vectors.Runner
+	var captureManager *capture.Manager
 	executionEnabled := options.Execution != nil && options.Execution.Enabled
 	if executionEnabled {
 		if !enabled || cfg.Profile != "backend" {
@@ -71,6 +73,12 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 		vectorRunner, err = vectors.New(options.Execution.CAFile)
 		if err != nil {
 			return err
+		}
+		if cc := options.Execution.Capture; cc != nil && cc.Enabled {
+			captureManager, err = capture.New(cc.Directory, cc.HelperPath, cc.InterfaceName)
+			if err != nil {
+				return err
+			}
 		}
 	}
 	if options.Presence != nil && options.Presence.Enabled {
@@ -110,7 +118,12 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 	}
 	var worker *executor.Executor
 	if executionEnabled {
-		worker = executor.New(cfg.NodeID, policy, options.Execution.QueueCapacity, client, vectorRunner.Execute, logger)
+		execute := vectorRunner.Execute
+		if captureManager != nil {
+			runner := &capture.Runner{Manager: captureManager, Policy: policy, NodeID: cfg.NodeID, Vector: execute, Logger: logger}
+			execute = runner.Execute
+		}
+		worker = executor.New(cfg.NodeID, policy, options.Execution.QueueCapacity, client, execute, logger)
 	}
 	return runTransport(ctx, logger, client, *cfg, probe, runner, worker)
 }
