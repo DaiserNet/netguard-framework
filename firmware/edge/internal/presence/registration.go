@@ -13,6 +13,7 @@ import (
 	"mime"
 	"net/http"
 	"net/netip"
+	"slices"
 	"time"
 
 	"netguard/edge/internal/config"
@@ -57,11 +58,12 @@ type HTTPDoer interface {
 }
 
 type Registrar struct {
-	Doer   HTTPDoer
-	IP     func(context.Context) (string, error)
-	Wait   func(context.Context, time.Duration) error
-	Jitter func(time.Duration) time.Duration
-	Logger *slog.Logger
+	Capabilities []string
+	Doer         HTTPDoer
+	IP           func(context.Context) (string, error)
+	Wait         func(context.Context, time.Duration) error
+	Jitter       func(time.Duration) time.Duration
+	Logger       *slog.Logger
 }
 
 func NewHTTPClient() *http.Client {
@@ -128,7 +130,8 @@ func (r *Registrar) Register(ctx context.Context, cfg config.PresenceConfig, inf
 			}
 			err = &RegistrationError{Code: code, Temporary: temporary}
 		} else {
-			request := Registration{cfg.NodeID, info.Version, ip, cfg.LogicalSegment, "ORANGE_PI", info.Arch, []string{}}
+			capabilities := append([]string{}, r.Capabilities...)
+			request := Registration{cfg.NodeID, info.Version, ip, cfg.LogicalSegment, "ORANGE_PI", info.Arch, capabilities}
 			node, err = r.attempt(ctx, cfg.RegisterURL, request)
 		}
 		if err == nil {
@@ -215,7 +218,7 @@ func (r *Registrar) attempt(ctx context.Context, url string, payload Registratio
 	if node.NodeID != payload.NodeID || node.FirmwareVersion != payload.FirmwareVersion || node.IP != payload.IPAddress || node.LogicalSegment != payload.LogicalSegment || node.NodeType != "ORANGE_PI" || node.Architecture != payload.Architecture || node.Status != "ACTIVE" {
 		return bad("REGISTRATION_RESPONSE_MISMATCH", false, 200)
 	}
-	if node.Capabilities == nil || len(node.Capabilities) != 0 {
+	if node.Capabilities == nil || !slices.Equal(node.Capabilities, payload.Capabilities) {
 		return bad("REGISTRATION_CAPABILITIES_MISMATCH", false, 200)
 	}
 	if _, err := time.Parse(time.RFC3339Nano, node.RegisteredAt); err != nil {

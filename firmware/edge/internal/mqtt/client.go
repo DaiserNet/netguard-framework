@@ -48,6 +48,7 @@ type Client struct {
 	ready       bool
 	generation  uint64
 	messages    chan Message
+	rejections  chan Message
 	publishSlot chan struct{}
 }
 
@@ -73,7 +74,7 @@ func New(parent context.Context, cfg config.MQTTConfig, logger *slog.Logger) (*C
 	ctx, cancel := context.WithCancel(parent)
 	c := &Client{ctx: ctx, cancel: cancel, logger: logger, topics: NodeTopics(cfg),
 		up: make(chan connection, 1), changed: make(chan struct{}, 1), workerDone: make(chan struct{}),
-		failed: make(chan struct{}), messages: make(chan Message, 8), publishSlot: make(chan struct{}, 1)}
+		failed: make(chan struct{}), messages: make(chan Message, 8), rejections: make(chan Message, 8), publishSlot: make(chan struct{}, 1)}
 	clientCfg := autopaho.ClientConfig{
 		ServerUrls: []*url.URL{u}, TlsCfg: tlsConfig, KeepAlive: 20, ConnectTimeout: operationTimeout,
 		CleanStartOnInitialConnection: true, SessionExpiryInterval: 0, ReconnectBackoff: reconnectBackoff,
@@ -191,7 +192,8 @@ func (c *Client) Err() error {
 		return nil
 	}
 }
-func (c *Client) Messages() <-chan Message { return c.messages }
+func (c *Client) Messages() <-chan Message   { return c.messages }
+func (c *Client) Rejections() <-chan Message { return c.rejections }
 
 func (c *Client) subscribeWorker() {
 	defer close(c.workerDone)
@@ -288,6 +290,11 @@ func (c *Client) receive(received paho.PublishReceived) (bool, error) {
 	case c.messages <- message:
 	default:
 		c.logger.Warn("mqtt_message_dropped", "code", "MQTT_RECEIVE_BUFFER_FULL")
+		select {
+		case c.rejections <- message:
+		default:
+			c.logger.Warn("mqtt_rejection_buffer_full")
+		}
 	}
 	return true, nil
 }

@@ -14,10 +14,11 @@ import (
 const MaxFileBytes = 8192
 
 type Config struct {
-	LogLevel  string          `json:"logLevel"`
-	LogFormat string          `json:"logFormat"`
-	MQTT      *MQTTConfig     `json:"mqtt,omitempty"`
-	Presence  *PresenceConfig `json:"presence,omitempty"`
+	LogLevel  string           `json:"logLevel"`
+	LogFormat string           `json:"logFormat"`
+	MQTT      *MQTTConfig      `json:"mqtt,omitempty"`
+	Presence  *PresenceConfig  `json:"presence,omitempty"`
+	Execution *ExecutionConfig `json:"execution,omitempty"`
 }
 
 func Defaults() Config {
@@ -61,12 +62,27 @@ func Load(path string) (Config, error) {
 	if err == nil && cfg.Presence != nil && cfg.Presence.IdentityFile != "" && !filepath.IsAbs(cfg.Presence.IdentityFile) {
 		cfg.Presence.IdentityFile = filepath.Join(filepath.Dir(path), cfg.Presence.IdentityFile)
 	}
+	if err == nil && cfg.Execution != nil {
+		for _, field := range []*string{&cfg.Execution.PolicyFile, &cfg.Execution.CAFile} {
+			if *field != "" && !filepath.IsAbs(*field) {
+				*field = filepath.Join(filepath.Dir(path), *field)
+			}
+		}
+	}
 	return cfg, err
 }
 
 func parse(data []byte) (Config, error) {
 	cfg := Defaults()
 	err := object(data, func(key string, raw json.RawMessage) error {
+		if key == "execution" {
+			execution, err := parseExecution(raw)
+			if err != nil {
+				return err
+			}
+			cfg.Execution = &execution
+			return nil
+		}
 		if key == "presence" {
 			presence, err := parsePresence(raw)
 			if err != nil {
@@ -84,7 +100,7 @@ func parse(data []byte) (Config, error) {
 			return nil
 		}
 		if key != "logLevel" && key != "logFormat" {
-			return errors.New("unknown config field; allowed: logLevel, logFormat, mqtt, presence")
+			return errors.New("unknown config field; allowed: logLevel, logFormat, mqtt, presence, execution")
 		}
 		text, err := stringValue(raw)
 		if err != nil {
@@ -159,6 +175,14 @@ func object(data []byte, assign func(string, json.RawMessage) error) error {
 }
 
 func (c Config) Validate() error {
+	if c.Execution != nil {
+		if err := c.Execution.Validate(); err != nil {
+			return err
+		}
+		if c.Execution.Enabled && (c.MQTT == nil || !c.MQTT.Enabled || c.MQTT.Profile != "backend") {
+			return errors.New("execution requires MQTT backend profile")
+		}
+	}
 	switch c.LogLevel {
 	case "debug", "info", "warn", "error":
 	default:

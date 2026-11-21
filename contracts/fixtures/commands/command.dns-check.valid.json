@@ -14,7 +14,10 @@
     "dnsQuery": {
       "domain": "internal.service.netguard.local",
       "recordType": "A"
-    }
+    },
+    "commandId": "33333333-3333-4333-8333-333333333333",
+    "contractVersion": "1.0.0",
+    "expiresAt": "2026-11-14T11:10:00.500Z"
   },
   "timestamp": "2026-11-14T11:10:00.000Z"
 }

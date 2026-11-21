@@ -11,10 +11,12 @@ import (
 	"syscall"
 
 	"netguard/edge/internal/agent"
+	"netguard/edge/internal/commands"
 	"netguard/edge/internal/config"
 	"netguard/edge/internal/logging"
 	"netguard/edge/internal/mqtt"
 	"netguard/edge/internal/presence"
+	"netguard/edge/internal/vectors"
 	"netguard/edge/internal/version"
 )
 
@@ -79,6 +81,16 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if *checkConfig {
+		if cfg.Execution != nil && cfg.Execution.Enabled {
+			if _, err := commands.LoadPolicy(cfg.Execution.PolicyFile); err != nil {
+				fmt.Fprintln(stderr, "ng-edge:", err)
+				return 2
+			}
+			if _, err := vectors.New(cfg.Execution.CAFile); err != nil {
+				fmt.Fprintln(stderr, "ng-edge:", err)
+				return 2
+			}
+		}
 		if cfg.MQTT != nil && cfg.MQTT.Enabled {
 			if err := mqtt.CheckFiles(*cfg.MQTT); err != nil {
 				fmt.Fprintln(stderr, "ng-edge: configuration error:", err)
@@ -111,7 +123,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		ctx, cancel = context.WithTimeout(ctx, *runFor)
 		defer cancel()
 	}
-	if err := agent.Run(ctx, logger, version.Current(), agent.Options{MQTT: cfg.MQTT, Presence: cfg.Presence, Probe: *probe, RegisterOnly: *registerOnly}); err != nil {
+	if err := agent.Run(ctx, logger, version.Current(), agent.Options{MQTT: cfg.MQTT, Presence: cfg.Presence, Execution: cfg.Execution, Probe: *probe, RegisterOnly: *registerOnly}); err != nil {
 		logger.Error("agent_failed", "code", err.Error())
 		return 1
 	}

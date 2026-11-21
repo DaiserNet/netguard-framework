@@ -30,19 +30,35 @@
     },
     "timestamp": {
       "oneOf": [
-        { "type": "string", "format": "date-time" },
-        { "type": "integer", "minimum": 0 }
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "integer",
+          "minimum": 0
+        }
       ],
       "description": "Estampa temporal ISO 8601 o milisegundos Unix del resultado"
     },
     "status": {
       "type": "string",
-      "enum": ["SUCCESS", "TIMEOUT", "REFUSED", "UNREACHABLE", "ERROR"],
+      "enum": [
+        "SUCCESS",
+        "TIMEOUT",
+        "REFUSED",
+        "UNREACHABLE",
+        "ERROR"
+      ],
       "description": "Estado de la prueba a nivel de capa de red / socket"
     },
     "observedResult": {
       "type": "string",
-      "enum": ["ALLOWED", "BLOCKED", "UNREACHABLE"],
+      "enum": [
+        "ALLOWED",
+        "BLOCKED",
+        "UNREACHABLE"
+      ],
       "description": "Resultado de postura deducido por la sonda o validado por el Backend"
     },
     "durationMs": {
@@ -51,7 +67,10 @@
       "description": "Tiempo total de ejecucion de la medicion en milisegundos"
     },
     "error": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "description": "Mensaje de error tecnico si status es ERROR o UNREACHABLE"
     },
     "metrics": {
@@ -64,17 +83,29 @@
         },
         "openPorts": {
           "type": "array",
-          "items": { "type": "integer", "minimum": 1, "maximum": 65535 },
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
           "description": "Puertos confirmados en estado OPEN / ALLOWED"
         },
         "closedPorts": {
           "type": "array",
-          "items": { "type": "integer", "minimum": 1, "maximum": 65535 },
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
           "description": "Puertos que respondieron con RST (CLOSED / BLOCKED)"
         },
         "filteredPorts": {
           "type": "array",
-          "items": { "type": "integer", "minimum": 1, "maximum": 65535 },
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
           "description": "Puertos bloqueados silenciosamente por firewall (TIMEOUT / FILTERED)"
         },
         "banner": {
@@ -85,31 +116,89 @@
         "dnsDetails": {
           "type": "object",
           "properties": {
-            "queryDomain": { "type": "string" },
+            "queryDomain": {
+              "type": "string"
+            },
             "resolvedIps": {
               "type": "array",
-              "items": { "type": "string" }
+              "items": {
+                "type": "string"
+              }
             },
-            "responseCode": { "type": "string" },
-            "authoritative": { "type": "boolean" }
+            "responseCode": {
+              "type": "string"
+            },
+            "authoritative": {
+              "type": "boolean"
+            },
+            "server": {
+              "type": "string",
+              "format": "ipv4"
+            },
+            "queryType": {
+              "type": "string"
+            },
+            "answers": {
+              "type": "array"
+            },
+            "error": {
+              "type": "string"
+            }
           },
           "additionalProperties": true
         },
         "tlsDetails": {
           "type": "object",
           "properties": {
-            "tlsVersion": { "type": "string" },
-            "cipherSuite": { "type": "string" },
-            "peerCertificateSubject": { "type": "string" },
-            "peerCertificateIssuer": { "type": "string" },
-            "validUntil": { "type": "string" },
-            "handshakeSuccessful": { "type": "boolean" }
+            "tlsVersion": {
+              "type": "string"
+            },
+            "cipherSuite": {
+              "type": "string"
+            },
+            "peerCertificateSubject": {
+              "type": "string"
+            },
+            "peerCertificateIssuer": {
+              "type": "string"
+            },
+            "validUntil": {
+              "type": "string"
+            },
+            "handshakeSuccessful": {
+              "type": "boolean"
+            },
+            "hostname": {
+              "type": "string"
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "certificateValid": {
+              "type": "boolean"
+            },
+            "validationError": {
+              "type": "string"
+            },
+            "error": {
+              "type": "string"
+            },
+            "validFrom": {
+              "type": "string",
+              "format": "date-time"
+            }
           },
           "additionalProperties": true
         },
         "pcapEvidence": {
           "type": "object",
-          "required": ["pcapSha256", "pcapSizeBytes", "packetCount"],
+          "required": [
+            "pcapSha256",
+            "pcapSizeBytes",
+            "packetCount"
+          ],
           "properties": {
             "pcapSha256": {
               "type": "string",
@@ -132,6 +221,49 @@
             }
           },
           "additionalProperties": true
+        },
+        "portObservations": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "required": [
+              "port",
+              "status",
+              "durationMs",
+              "rawDiagnostic"
+            ],
+            "properties": {
+              "port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "status": {
+                "enum": [
+                  "OPEN",
+                  "CLOSED",
+                  "FILTERED",
+                  "UNREACHABLE",
+                  "ERROR"
+                ]
+              },
+              "durationMs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rawDiagnostic": {
+                "type": "string"
+              },
+              "error": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "rawDiagnostic": {
+          "type": "string"
         }
       },
       "additionalProperties": true

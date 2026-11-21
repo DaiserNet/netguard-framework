@@ -40,7 +40,8 @@ type Runner struct {
 }
 
 func (r *Runner) Run(ctx context.Context) error {
-	if _, err := r.Registrar.Register(ctx, r.Config, r.Info); err != nil {
+	registered, err := r.Registrar.Register(ctx, r.Config, r.Info)
+	if err != nil {
 		return err
 	}
 	interval := r.Interval
@@ -60,6 +61,15 @@ func (r *Runner) Run(ctx context.Context) error {
 		}
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		// Resample the configured interface after MQTT recovery and on every
+		// heartbeat. Registrar retains the same identity and retry policy.
+		ip, ipErr := r.Registrar.IP(ctx)
+		if ipErr != nil || ip != registered.IP {
+			registered, err = r.Registrar.Register(ctx, r.Config, r.Info)
+			if err != nil {
+				return err
+			}
 		}
 		uptime := time.Since(r.StartedAt).Milliseconds()
 		if uptime < 0 {

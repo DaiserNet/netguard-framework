@@ -7,3 +7,5 @@
 /certs/
 /state/
 /config.presence.*.local.json
+/config.execution*.local.json
+/policy.local.json

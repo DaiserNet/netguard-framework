@@ -1,0 +1,60 @@
+package config
+
+import (
+	"encoding/json"
+	"errors"
+)
+
+// ExecutionConfig is opt-in. PolicyFile is a reviewed snapshot of Backend's
+// approved inventory; receiving a command never adds a target to this policy.
+type ExecutionConfig struct {
+	Enabled       bool   `json:"enabled"`
+	PolicyFile    string `json:"policyFile"`
+	CAFile        string `json:"caFile,omitempty"`
+	QueueCapacity int    `json:"queueCapacity"`
+}
+
+func parseExecution(raw json.RawMessage) (ExecutionConfig, error) {
+	c := ExecutionConfig{QueueCapacity: 8}
+	err := object(raw, func(key string, value json.RawMessage) error {
+		switch key {
+		case "enabled":
+			if string(value) != "true" && string(value) != "false" {
+				return errors.New("execution.enabled must be boolean")
+			}
+			return json.Unmarshal(value, &c.Enabled)
+		case "policyFile", "caFile":
+			s, err := stringValue(value)
+			if err != nil {
+				return errors.New("execution paths must be strings")
+			}
+			if key == "policyFile" {
+				c.PolicyFile = s
+			} else {
+				c.CAFile = s
+			}
+			return nil
+		case "queueCapacity":
+			if string(value) == "null" {
+				return errors.New("invalid execution.queueCapacity")
+			}
+			return json.Unmarshal(value, &c.QueueCapacity)
+		default:
+			return errors.New("unknown execution config field")
+		}
+	})
+	return c, err
+}
+
+func (c ExecutionConfig) Validate() error {
+	if !c.Enabled {
+		return nil
+	}
+	if c.PolicyFile == "" {
+		return errors.New("execution.policyFile is required")
+	}
+	if c.QueueCapacity < 1 || c.QueueCapacity > 64 {
+		return errors.New("execution.queueCapacity must be 1..64")
+	}
+	return nil
+}

@@ -1,4 +1,4 @@
-// Package agent owns process and transport lifecycle without executing commands.
+// Package agent connects presence, MQTT transport and the opt-in vector executor.
 package agent
 
 import (
@@ -12,13 +12,16 @@ import (
 	"log/slog"
 	"time"
 
+	"netguard/edge/internal/commands"
 	"netguard/edge/internal/config"
+	"netguard/edge/internal/executor"
 	"netguard/edge/internal/mqtt"
 	"netguard/edge/internal/presence"
+	"netguard/edge/internal/vectors"
 	"netguard/edge/internal/version"
 )
 
-// Transport is the boundary for later presence/results modules and test doubles.
+// Transport is the boundary for presence, execution events and test doubles.
 type Transport interface {
 	AwaitReady(context.Context) error
 	Publish(context.Context, string, []byte) error
@@ -31,6 +34,7 @@ type Transport interface {
 type Options struct {
 	MQTT         *config.MQTTConfig
 	Presence     *config.PresenceConfig
+	Execution    *config.ExecutionConfig
 	Probe        bool
 	RegisterOnly bool
 }
@@ -40,7 +44,7 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 	enabled := cfg != nil && cfg.Enabled
 	logger.Info("agent_started", "version", info.Version, "commit", info.Commit,
 		"go", info.GoVersion, "os", info.OS, "arch", info.Arch,
-		"scope", "EDGE-03", "networking_enabled", enabled || (options.Presence != nil && options.Presence.Enabled))
+		"scope", "EDGE-08", "networking_enabled", enabled || (options.Presence != nil && options.Presence.Enabled))
 	defer func() {
 		reason := "completed"
 		if ctx.Err() != nil {
@@ -52,6 +56,23 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 		logger.Info("agent_stopped", "reason", reason)
 	}()
 	var runner *presence.Runner
+	var policy commands.Policy
+	var vectorRunner *vectors.Runner
+	executionEnabled := options.Execution != nil && options.Execution.Enabled
+	if executionEnabled {
+		if !enabled || cfg.Profile != "backend" {
+			return errors.New("EXECUTION_REQUIRES_BACKEND_MQTT")
+		}
+		var err error
+		policy, err = commands.LoadPolicy(options.Execution.PolicyFile)
+		if err != nil {
+			return err
+		}
+		vectorRunner, err = vectors.New(options.Execution.CAFile)
+		if err != nil {
+			return err
+		}
+	}
 	if options.Presence != nil && options.Presence.Enabled {
 		p := *options.Presence
 		id, created, err := presence.EnsureIdentity(p.IdentityFile, p.NodeID)
@@ -60,6 +81,9 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 		}
 		logger.Info("identity_ready", "node_id", id, "created", created)
 		registrar := presence.NewRegistrar(func(ctx context.Context) (string, error) { return presence.InterfaceIPv4(ctx, p.InterfaceName) }, logger)
+		if executionEnabled {
+			registrar.Capabilities = commands.Capabilities()
+		}
 		defer registrar.Close()
 		if options.RegisterOnly {
 			_, err := registrar.Register(ctx, p, info)
@@ -84,11 +108,26 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 	if runner != nil {
 		runner.Publisher = client
 	}
-	return runTransport(ctx, logger, client, *cfg, probe, runner)
+	var worker *executor.Executor
+	if executionEnabled {
+		worker = executor.New(cfg.NodeID, policy, options.Execution.QueueCapacity, client, vectorRunner.Execute, logger)
+	}
+	return runTransport(ctx, logger, client, *cfg, probe, runner, worker)
 }
 
-func runTransport(ctx context.Context, logger *slog.Logger, transport Transport, cfg config.MQTTConfig, probe bool, runner *presence.Runner) (runErr error) {
+func runTransport(ctx context.Context, logger *slog.Logger, transport Transport, cfg config.MQTTConfig, probe bool, runner *presence.Runner, workers ...*executor.Executor) (runErr error) {
 	runCtx, cancelRun := context.WithCancel(ctx)
+	var worker *executor.Executor
+	var workerDone chan struct{}
+	if len(workers) > 0 && workers[0] != nil {
+		worker = workers[0]
+		workerDone = make(chan struct{})
+		go func() { defer close(workerDone); worker.Run(runCtx) }()
+	}
+	var rejections <-chan mqtt.Message
+	if source, ok := transport.(interface{ Rejections() <-chan mqtt.Message }); ok {
+		rejections = source.Rejections()
+	}
 	var presenceDone chan struct{}
 	var presenceErr error
 	if runner != nil {
@@ -99,6 +138,15 @@ func runTransport(ctx context.Context, logger *slog.Logger, transport Transport,
 		stop, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		cancelRun()
+		if workerDone != nil {
+			select {
+			case <-workerDone:
+			case <-stop.Done():
+				if runErr == nil {
+					runErr = errors.New("EXECUTOR_SHUTDOWN_TIMEOUT")
+				}
+			}
+		}
 		if presenceDone != nil {
 			select {
 			case <-presenceDone:
@@ -148,8 +196,16 @@ func runTransport(ctx context.Context, logger *slog.Logger, transport Transport,
 		case <-presenceDone:
 			return presence.NormalCancellation(ctx, presenceErr)
 		case message := <-transport.Messages():
+			if worker != nil {
+				_ = worker.Submit(runCtx, message.Payload)
+				continue
+			}
 			logger.Info("mqtt_message_received", "topic", message.Topic, "bytes", len(message.Payload),
 				"payload_sha256", fmt.Sprintf("%x", sha256.Sum256(message.Payload)), "executed", false)
+		case message := <-rejections:
+			if worker != nil {
+				worker.Reject(runCtx, message.Payload, "COMMAND_RECEIVE_BUFFER_FULL")
+			}
 		}
 	}
 }

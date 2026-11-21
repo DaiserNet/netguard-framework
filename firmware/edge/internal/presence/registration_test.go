@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"netguard/edge/internal/commands"
 	"netguard/edge/internal/config"
 	"netguard/edge/internal/version"
 )
@@ -20,6 +21,30 @@ import (
 func responseNode(request Registration) Node {
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	return Node{NodeID: request.NodeID, FirmwareVersion: request.FirmwareVersion, IP: request.IPAddress, LogicalSegment: request.LogicalSegment, NodeType: request.NodeType, Architecture: request.Architecture, Capabilities: []string{}, Status: "ACTIVE", RegisteredAt: now, LastActivityAt: now}
+}
+
+func TestRegistrationAdvertisesOnlyImplementedCapabilities(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var p Registration
+		if json.NewDecoder(r.Body).Decode(&p) != nil {
+			t.Error("bad registration")
+			return
+		}
+		if len(p.Capabilities) != 5 {
+			t.Errorf("capabilities: %v", p.Capabilities)
+		}
+		n := responseNode(p)
+		n.Capabilities = p.Capabilities
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(n)
+	}))
+	defer server.Close()
+	r := newTestRegistrar()
+	r.Capabilities = commands.Capabilities()
+	defer r.Close()
+	if _, err := r.Register(context.Background(), testConfig(server.URL), version.Current()); err != nil {
+		t.Fatal(err)
+	}
 }
 func testConfig(url string) config.PresenceConfig {
 	return config.PresenceConfig{Enabled: true, NodeID: "NG-EDGE-DEV", IdentityFile: "unused-test", InterfaceName: "test", LogicalSegment: "laboratorio-b", RegisterURL: url + "/api/v1/nodes/register"}

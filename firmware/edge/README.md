@@ -1,18 +1,17 @@
-# NG-Edge — EDGE-03
+# NG-Edge — EDGE-08
 
-Agente Go 0.3.0 para Orange Pi Zero 3 / Linux ARM64. Incluye configuración,
+Agente Go 0.8.0 para Orange Pi Zero 3 / Linux ARM64. Incluye configuración,
 versión, logs, MQTT 5/TLS, identidad persistente, registro HTTP y heartbeat.
-Todavía no ejecuta comandos ni anuncia vectores disponibles: `capabilities: []`.
-EDGE-04 a EDGE-14 no están implementadas.
+Con ejecución habilitada implementa validación/autorización/deduplicación de
+comandos, cola acotada, TCP_CONNECT, TCP_PORT_CHECK, LIMITED_RECON, DNS_CHECK
+(registros A) y TLS_CHECK con verificación estricta.
 
-La guía reproducible de Windows, SSH/SCP y Orange Pi está en
-[guía EDGE-03](../../docs/edge-03-presence-testing.md). La
-[guía EDGE-02](../../docs/edge-02-mqtt-testing.md) conserva el transporte;
-la guía/evidencia EDGE-01 conserva el
-alcance histórico de la versión 0.1.0. El estado entre sesiones se mantiene en
-[docs/ng-edge-progress.md](../../docs/ng-edge-progress.md). El registro detallado
-personal `docs/edge-development-progress.md` puede existir localmente y está
-excluido por la configuración local de Git del usuario.
+La [guía del incremento EDGE-04 a EDGE-08](../../docs/edge-04-08-development.md)
+documenta configuración, inventario aprobado, contratos, pruebas y limitaciones.
+`config.execution.example.json` y `policy.example.json` son plantillas sin secretos.
+Sin `execution.enabled` se conserva el funcionamiento de presencia y transporte.
+EDGE-09 a EDGE-14 siguen pendientes, salvo la base de ejecución/cancelación
+necesaria para estos vectores.
 
 ## Componentes
 
@@ -22,8 +21,13 @@ excluido por la configuración local de Git del usuario.
 | `main.go` | CLI, códigos de salida, contexto por señales y conexión entre paquetes. |
 | `internal/config` | JSON local acotado, validación y perfiles MQTT `lite`/`backend`. Rutas relativas al JSON. |
 | `internal/logging` | `log/slog` JSON o texto, nivel configurable y atributo `component=ng-edge`. |
-| `internal/version` | Versión 0.3.0, revisión opcional, Go y OS/arquitectura del binario. |
-| `internal/agent` | Ciclo de vida, interfaz `Transport`, recepción de metadatos y prueba diagnóstica Lite explícita. |
+| `internal/version` | Versión 0.8.0, revisión opcional, Go y OS/arquitectura del binario. |
+| `internal/agent` | Ciclo de vida, interfaz `Transport`, presencia y conexión con el ejecutor optativo. |
+| `internal/commands` | Contrato Edge, inventario local y validación de alcance antes de abrir sockets. |
+| `internal/executor` | Cola acotada, deduplicación, ejecución única y eventos correlacionados. |
+| `internal/vectors` | TCP, reconocimiento, DNS A explícito y TLS con CA/hostname verificados. |
+| `config.execution.example.json`, `policy.example.json` | Ejemplos sin secretos de ejecución e inventario autorizado. |
+| `tools/check.sh` | Verificación Linux y compilación AMD64/ARM64 reproducibles. |
 | `internal/mqtt/settings.go` | Topics propios, carga acotada de CA/secretos, TLS >=1.2 y mTLS opcional/requerido por perfil. |
 | `internal/mqtt/client.go` | Autopaho, reconexión, SUBACK/PUBACK, estado protegido y recepción acotada. |
 | `internal/config/presence.go` | `PresenceConfig`: identidad provisionada, interfaz, segmento y endpoint HTTP(S). |
@@ -42,7 +46,7 @@ excluido por la configuración local de Git del usuario.
 | `cmd/lite-peer` | Observador Go para pruebas de recepción/publicación/ACL con Lite, sin Backend ni Python. |
 | `main_test.go` y `*_test.go` | CLI, límites/errores de configuración, logs y ciclo de vida. |
 
-`config.Config` contiene `LogLevel`, `LogFormat`, `MQTT` y `Presence` opcionales.
+`config.Config` contiene `LogLevel`, `LogFormat`, `MQTT`, `Presence` y `Execution` opcionales.
 Los IDs provisionados de MQTT y presencia deben coincidir. `agent.Options`
 selecciona presencia normal, prueba MQTT o registro independiente.
 `version.Info` describe el binario ejecutado,
@@ -67,6 +71,8 @@ error. Se acepta un objeto JSON de hasta 8192 bytes con estos campos opcionales:
   `passwordFile`, `caFile`, `clientCertFile` y `clientKeyFile`. No acepta
   contraseñas inline ni desactivar verificación TLS. Backend exige mTLS con CN
   igual a nodeId/username. Véase la guía para los contratos reales de cada perfil.
+- El bloque opcional `execution` contiene `enabled`, `policyFile`, `caFile` y
+  `queueCapacity`. Requiere MQTT con perfil `backend`; consultar la guía EDGE-08.
 - El archivo se abre solo para lectura y se cierra al terminar. No se recarga
   automáticamente. El archivo explícito debe ser regular.
 
@@ -107,14 +113,14 @@ error sin regenerar. La ruta Orange Pi queda fuera de cada despliegue.
 `Registrar` admite sustituir HTTP, IP, espera y jitter en tests. Consulta una
 interfaz explícita activa con una sola IPv4 utilizable. Interfaz inexistente o
 múltiples IPv4 son errores permanentes; caída/sin IPv4 permite reintentar.
-Relee IP antes de cada intento; un cambio posterior al registro requiere
-reiniciar/re-registrar esta versión.
+Relee IP antes de cada intento y de cada heartbeat. Si la interfaz cambia de IP
+o pierde temporalmente su dirección, recupera y actualiza el mismo registro mediante el
+Registrar, conservando backoff y clasificación de errores.
 
 POST `/api/v1/nodes/register`, HTTP 200, sin JWT de operador. Envía `nodeId`,
 `firmwareVersion`, `ipAddress`, `logicalSegment`, `nodeType=ORANGE_PI`,
-`architecture` y `capabilities=[]`. Backend hace upsert por PK `nodeId`.
-La [corrección mínima autorizada](../../docs/edge-03-backend-contract.md)
-conserva la lista explícita vacía en Backend.
+`architecture` y capabilities implementadas cuando la ejecución está habilitada;
+sin ella se conserva `capabilities=[]`. Backend hace upsert por PK `nodeId`.
 
 HTTP: una petición activa, timeout 5 s, respuesta máxima 16 KiB, sin proxy ni
 redirecciones. Comprueba identidad/IP/versión/segmento/tipo/arquitectura/ACTIVE,
@@ -145,7 +151,9 @@ El callback de conexión comunica eventos por un canal de capacidad 1 y no
 bloquea. Un mutex protege generación/estado para no aplicar un SUBACK de una
 conexión anterior. La entrada tiene capacidad 8 y payload máximo 16 KiB;
 overflow y envelopes con topic/QoS/retain incorrectos se descartan con diagnóstico.
-Estos bytes no se ejecutan y todavía no constituyen una cola fiable de comandos.
+Con ejecución habilitada, el consumidor valida estos bytes y los entrega a una
+cola acotada con una ejecución activa. El overflow tiene un canal adicional
+acotado para rechazos correlacionados; no constituye almacenamiento durable.
 
 `Publish` permite solo topics propios, QoS 1 y retain=false, una llamada activa
 a la vez y timeout de 5 s. Exige SUBACK exactamente QoS 1 antes de publicar y
@@ -163,17 +171,18 @@ el broker configurado; no reutiliza proxies de la conexión a Internet.
 `signal.NotifyContext` cancela el transporte al recibir Ctrl+C/SIGTERM. Se
 espera el gestor autopaho y la goroutine de suscripción con presupuesto de
 cierre de 5 s. Archivos locales se cierran tras lectura; contextos/temporizadores
-se cancelan. No se agregó ejecutor, servicio systemd o métricas de estabilidad.
+se cancelan. El ejecutor también se cancela y se espera antes de cerrar el transporte.
+No se agregó servicio systemd ni métricas de estabilidad.
 
 Con presencia se añade una goroutine para `Runner`, que comunica su error y
 finalización mediante un canal cerrado. El contexto común cancela HTTP, esperas
 y MQTT. Al cerrar se cancela y espera presencia, después el transporte; ambos
-comparten el presupuesto de 5 s. No se anticipa el ejecutor de EDGE-12.
+comparten el presupuesto de 5 s. El ejecutor de vectores comparte ese contexto y presupuesto de cierre.
 
-Los logs indican `scope=EDGE-03` y `networking_enabled` según configuración.
+Los logs indican `scope=EDGE-08` y `networking_enabled` según configuración.
 La confirmación HTTP produce `node_registered`; `heartbeat_sent` significa
 PUBACK aceptado. La BD real y las transiciones ACTIVE/INACTIVE requieren su
-validación separada. No se anuncian capabilities futuras como disponibles.
+validación separada. Solo se anuncian capabilities implementadas cuando la ejecución está habilitada.
 
 El binario ARM64 se genera con `CGO_ENABLED=0` y `GOARM64=v8.0`. No requiere
 Go, libpcap, compilador C ni Internet en Orange Pi para ejecutarse. La estrategia
