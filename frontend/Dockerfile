@@ -23,7 +23,8 @@ FROM ${NGINX_IMAGE} AS runtime
 USER root
 
 # Eliminar módulos dinámicos no utilizados para resolver dependencias y actualizar paquetes según Trivy.
-RUN (apk del --no-cache nginx-module-geoip nginx-module-image-filter nginx-module-njs nginx-module-xslt 2>/dev/null || true) \
+RUN apk del --no-cache nginx-module-geoip nginx-module-image-filter nginx-module-njs nginx-module-xslt \
+    && apk upgrade --no-cache \
     && apk add --no-cache --upgrade \
         'nginx>=1.30.7-r0' \
         'libexpat>=2.10.0-r0' \
