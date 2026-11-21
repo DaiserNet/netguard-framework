@@ -26,7 +26,7 @@ import { NodeStatusBadgeComponent } from '../node-status-badge/node-status-badge
           <h3 class="text-base font-semibold text-slate-800 flex items-center gap-2">
             <span class="font-mono">{{ node().nodeId }}</span>
           </h3>
-          <p class="text-xs text-slate-500 mt-0.5 font-mono">v{{ node().firmwareVersion }}</p>
+          <p class="text-xs text-slate-500 mt-0.5 font-mono">{{ node().nodeType || "ESP32" }} · v{{ node().firmwareVersion }}</p><p class="text-xs text-slate-500">{{ node().capabilities?.join(", ") }}</p>
         </div>
         <app-node-status-badge [status]="node().status" />
       </div>

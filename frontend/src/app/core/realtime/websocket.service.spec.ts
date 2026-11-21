@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+import { AuthFacade } from '../auth/facades/auth.facade';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_CONFIG } from '../api/api.config';
@@ -42,6 +44,7 @@ describe('WebSocketService', () => {
     TestBed.configureTestingModule({
       providers: [
         WebSocketService,
+        { provide: AuthFacade, useValue: { isDemo: signal(false), isAuthenticated: signal(true) } },
         {
           provide: API_CONFIG,
           useValue: {

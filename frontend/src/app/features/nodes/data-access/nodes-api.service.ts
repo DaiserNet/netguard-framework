@@ -6,16 +6,19 @@ import { Esp32Node, NodeDetailsDto } from '../models/node.model';
 
 export function mapNodeDtoToDomain(dto: NodeDetailsDto): Esp32Node {
   return {
-    nodeId: dto.node_id,
-    firmwareVersion: dto.firmware_version,
+    nodeType: dto.nodeType ?? 'ESP32',
+    capabilities: dto.capabilities ?? [],
+    architecture: dto.architecture ?? null,
+    nodeId: dto.nodeId ?? dto.node_id ?? '',
+    firmwareVersion: dto.firmwareVersion ?? dto.firmware_version ?? '',
     ip: dto.ip,
-    logicalSegment: dto.logical_segment,
+    logicalSegment: dto.logicalSegment ?? dto.logical_segment ?? '',
     status: dto.status,
-    lastActivityAt: dto.last_activity_at,
-    errorReason: dto.error_reason,
-    registeredAt: dto.registered_at,
-    createdAt: dto.created_at,
-    updatedAt: dto.updated_at,
+    lastActivityAt: dto.lastActivityAt ?? dto.last_activity_at ?? '',
+    errorReason: dto.errorReason ?? dto.error_reason ?? null,
+    registeredAt: dto.registeredAt ?? dto.registered_at ?? '',
+    createdAt: dto.createdAt ?? dto.created_at ?? undefined,
+    updatedAt: dto.updatedAt ?? dto.updated_at ?? undefined,
   };
 }
 

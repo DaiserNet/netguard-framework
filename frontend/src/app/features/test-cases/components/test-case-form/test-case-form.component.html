@@ -53,7 +53,7 @@
             <!-- Source ESP32 Node -->
             <div class="form-group">
               <label class="field-label" for="sourceNodeSelect">
-                <span>Nodo ESP32 Origen</span>
+                <span>Sonda de origen</span>
                 <span class="req">*</span>
               </label>
               <div class="select-wrap">
@@ -74,13 +74,14 @@
                   }
                 </select>
               </div>
-              <p id="source-node-help" class="field-help">{{ nodesLoading() ? 'Cargando nodos…' : nodesError() ? 'No se pudieron cargar los nodos.' : !availableNodes().length ? 'Registra un ESP32 en el laboratorio para definir un caso.' : 'El nodo debe estar activo al ejecutar la prueba.' }}</p>
+              <p id="source-node-help" class="field-help">{{ nodesLoading() ? 'Cargando nodos…' : nodesError() ? 'No se pudieron cargar los nodos.' : !availableNodes().length ? 'Registra una sonda en el laboratorio para definir un caso.' : 'El nodo debe estar activo al ejecutar la prueba.' }}</p>
               @if (isInvalid('sourceNodeId')) {
                 <span class="error-msg">Debe seleccionar un nodo origen.</span>
               }
             </div>
 
             <!-- Vector -->
+            <p class="field-help">Para pruebas DNS, TLS y capturas PCAP, usa Auditoría Edge.</p>
             <div class="form-group">
               <label class="field-label" for="vectorSelect">
                 <span>Vector de Auditoría</span>
@@ -95,7 +96,7 @@
                 >
                   <option value="CONNECTIVITY">CONNECTIVITY (Conectividad TCP/L4)</option>
                   <option value="RECONNAISSANCE">RECONNAISSANCE (Escaneo controlado)</option>
-                  <option value="HID">HID (Inyección periférico)</option>
+                  <option value="HID" disabled>HID (sin despacho físico disponible)</option>
                 </select>
               </div>
             </div>

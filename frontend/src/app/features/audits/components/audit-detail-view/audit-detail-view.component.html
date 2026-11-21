@@ -179,7 +179,7 @@
                       @if (exec.durationMs !== null) {
                         <span>Latencia: <strong class="text-slate-700">{{ exec.durationMs }} ms</strong></span>
                       }
-                      <span>Fecha: {{ exec.createdAt | date: 'HH:mm:ss' }}</span>
+                      <span>Fecha: {{ (exec.evaluatedAt || exec.createdAt) | date: 'HH:mm:ss' }}</span>
                     </div>
                   </div>
 
@@ -215,6 +215,12 @@
                     </div>
                   </div>
 
+                  @if (exec.diagnostic) { <p>{{ exec.diagnostic }}</p> }
+                  @if (exec.forensicNote) { <p>{{ exec.forensicNote }}</p> }
+                  @if (exec.portObservations?.length) { <pre>{{ exec.portObservations | json }}</pre> }
+                  @if (exec.dnsDetails) { <pre>{{ exec.dnsDetails | json }}</pre> }
+                  @if (exec.tlsDetails) { <pre>{{ exec.tlsDetails | json }}</pre> }
+                  @if (exec.pcapEvidences?.length) { <p>PCAP asociadas: {{ exec.pcapEvidences?.length }}. Abre Auditoría Edge y consulta esta ejecución para verificar y descargar.</p> }
                   <!-- Alert on FAIL -->
                   @if (exec.evaluation === 'FAIL') {
                     <div class="p-2 bg-rose-50 border border-rose-200 rounded flex items-center gap-2 text-rose-800 text-xs">

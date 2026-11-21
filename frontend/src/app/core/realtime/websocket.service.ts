@@ -25,31 +25,36 @@ export class WebSocketService implements OnDestroy {
   constructor() {
     this.connect();
     effect(() => {
-      if (this.auth.isDemo()) {
+      if (this.auth.isDemo() || !this.auth.isAuthenticated()) {
         this.shouldReconnect = false;
         if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
         this.reconnectTimer = null;
-        this.socket?.close();
+        const previous = this.socket;
+        this.socket = null;
+        previous?.close();
         this.isConnected.set(false);
       } else { this.shouldReconnect = true; this.connect(); }
     });
   }
 
   connect(): void {
-    if (this.auth.isDemo()) return;
+    if (this.auth.isDemo() || !this.auth.isAuthenticated()) return;
     if (this.socket && (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING)) {
       return;
     }
 
     try {
-      this.socket = new WebSocket(this.config.wsUrl);
+      const socket = new WebSocket(this.config.wsUrl);
+      this.socket = socket;
 
-      this.socket.onopen = () => {
+      socket.onopen = () => {
+        if (this.socket !== socket) return;
         this.isConnected.set(true);
         this.resubscribe();
       };
 
-      this.socket.onmessage = (event: MessageEvent<string>) => {
+      socket.onmessage = (event: MessageEvent<string>) => {
+        if (this.socket !== socket) return;
         try {
           const parsed = JSON.parse(event.data) as WebSocketMessage;
           this.message$.next(parsed);
@@ -58,7 +63,8 @@ export class WebSocketService implements OnDestroy {
         }
       };
 
-      this.socket.onclose = () => {
+      socket.onclose = () => {
+        if (this.socket !== socket) return;
         this.isConnected.set(false);
         this.socket = null;
         if (this.shouldReconnect) {
@@ -66,8 +72,8 @@ export class WebSocketService implements OnDestroy {
         }
       };
 
-      this.socket.onerror = () => {
-        this.socket?.close();
+      socket.onerror = () => {
+        socket.close();
       };
     } catch {
       this.isConnected.set(false);

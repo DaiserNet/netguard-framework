@@ -125,6 +125,9 @@ jobs:
       - name: Ejecutar todas las pruebas unitarias
         run: npm test -- --watch=false
 
+      - name: Probar resumen seguro de Trivy
+        run: node --test scripts/summarize-trivy.test.cjs
+
       - name: Compilar frontend para producción
         run: npm run build -- --configuration production
 
@@ -295,7 +298,8 @@ jobs:
       - name: Construir imagen del frontend
         timeout-minutes: 15
         run: |
-          docker build --platform linux/amd64 --progress=plain \
+          # El runner persiste la caché: renovar los paquetes del runtime en cada ejecución.
+          docker build --platform linux/amd64 --progress=plain --no-cache-filter runtime \
             --tag netguard-frontend:container-check ./frontend
 
       - name: Analizar imágenes con Trivy
@@ -363,6 +367,9 @@ jobs:
             fi
 
             result=PASS
+            if [ "$report_exit" -eq 0 ]; then
+              node frontend/scripts/summarize-trivy.cjs "$report"
+            fi
             if [ "$scanner_exit" -ne 0 ] || [ "$report_exit" -ne 0 ]; then
               result=FAIL
               overall=1

@@ -88,7 +88,10 @@ export class NodesFacade implements OnDestroy {
         return {
           ...node,
           status: event.payload.status,
-          lastActivityAt: event.occurredAt,
+          lastActivityAt: event.payload.lastActivityAt ?? event.occurredAt,
+          nodeType: event.payload.nodeType ?? node.nodeType,
+          capabilities: event.payload.capabilities ?? node.capabilities,
+          errorReason: event.payload.errorReason === undefined ? node.errorReason : event.payload.errorReason,
         };
       })
     );

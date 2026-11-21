@@ -1,0 +1,376 @@
+<section class="edge-page">
+  <header>
+    <div>
+      <p class="eyebrow">NG-Micro / NG-Edge</p>
+      <h1>Auditoría de sondas</h1>
+      <p>Pruebas sobre activos registrados, resultados del servidor y evidencias verificables.</p>
+    </div>
+    <button type="button" (click)="refresh()" [disabled]="loading() || busy() || demo()">
+      {{ loading() ? 'Actualizando…' : 'Actualizar inventario' }}
+    </button>
+  </header>
+  @if (demo()) {
+    <p role="status" class="message">
+      Esta sección requiere iniciar sesión con el servidor. La demostración no envía órdenes.
+    </p>
+  }
+  @if (error()) {
+    <p role="alert" class="message error">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p role="status" class="message">{{ notice() }}</p>
+  }
+  <section class="panel">
+    <h2>Inventario del servidor</h2>
+    <p>Solo las sondas ACTIVE con capacidades declaradas pueden recibir la prueba seleccionada.</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Sonda</th>
+            <th>Tipo / arquitectura</th>
+            <th>Red</th>
+            <th>Estado</th>
+            <th>Última actividad</th>
+            <th>Capacidades</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (node of nodes(); track node.nodeId) {
+            <tr>
+              <td>
+                {{ node.nodeId }}<small>{{ node.firmwareVersion }}</small>
+              </td>
+              <td>{{ node.nodeType }} / {{ node.architecture || 'Sin declarar' }}</td>
+              <td>
+                {{ node.ip }}<small>{{ node.logicalSegment }}</small>
+              </td>
+              <td>{{ node.status }}</td>
+              <td>{{ node.lastActivityAt | date: 'medium' }}</td>
+              <td>{{ node.capabilities?.join(', ') || 'Sin declarar' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6">
+                {{
+                  loading() ? 'Cargando sondas…' : 'No hay sondas disponibles en este inventario.'
+                }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <details>
+      <summary>Registrar o actualizar una sonda</summary>
+      <p>
+        El mismo nodeId actualiza el registro existente. Usa los datos reales del dispositivo; el
+        registro no sustituye sus heartbeats.
+      </p>
+      <form #registerForm="ngForm" (ngSubmit)="register()">
+        <fieldset [disabled]="busy() || demo()" class="fields">
+          <label
+            >Identificador<input
+              name="regId"
+              [(ngModel)]="registration.nodeId"
+              required
+              pattern="[a-zA-Z0-9_-]{3,50}"
+              maxlength="50"
+          /></label>
+          <label
+            >Tipo<select name="regType" [(ngModel)]="registration.nodeType">
+              <option>ORANGE_PI</option>
+              <option>ESP32</option>
+            </select></label
+          >
+          <label
+            >Versión de firmware / agente<input
+              name="regVersion"
+              [(ngModel)]="registration.firmwareVersion"
+              required
+              maxlength="50"
+          /></label>
+          <label
+            >IPv4<input name="regIp" [(ngModel)]="registration.ipAddress" required maxlength="15"
+          /></label>
+          <label
+            >Segmento lógico<input
+              name="regSegment"
+              [(ngModel)]="registration.logicalSegment"
+              required
+              maxlength="100"
+          /></label>
+          <button [disabled]="registerForm.invalid || busy()" type="submit">Guardar sonda</button>
+        </fieldset>
+      </form>
+    </details>
+  </section>
+  <div class="workspace">
+    <section class="panel">
+      <h2>Preparar y ejecutar</h2>
+      <form #runForm="ngForm" (ngSubmit)="run()">
+        <fieldset [disabled]="busy() || loading() || demo()" class="fields">
+          <label
+            >Auditoría<input name="auditId" [(ngModel)]="draft.auditId" required maxlength="100"
+          /></label>
+          <label
+            >Vector<select
+              name="vector"
+              [(ngModel)]="draft.vector"
+              (ngModelChange)="vectorChanged()"
+            >
+              @for (vector of vectors; track vector) {
+                <option [value]="vector">{{ vector }}</option>
+              }
+            </select></label
+          >
+          <label
+            >Sonda de origen<select name="nodeId" [(ngModel)]="draft.nodeId" required>
+              <option value="">Selecciona una sonda</option>
+              @for (node of nodes(); track node.nodeId) {
+                <option
+                  [value]="node.nodeId"
+                  [disabled]="node.status !== 'ACTIVE' || !compatible(node)"
+                >
+                  {{ node.nodeId }} · {{ node.status
+                  }}{{ compatible(node) ? '' : ' · capacidad no disponible' }}
+                </option>
+              }
+            </select></label
+          >
+          <label
+            >Activo de destino<select name="targetId" [(ngModel)]="draft.targetId" required>
+              <option value="">Selecciona un activo del servidor</option>
+              @for (target of targets(); track target.id) {
+                <option [value]="target.resourceId">{{ target.label }} · {{ target.ip }}</option>
+              }
+            </select></label
+          >
+          <label
+            >Resultado esperado<select name="expected" [(ngModel)]="draft.expectedResult">
+              <option>ALLOWED</option>
+              <option>BLOCKED</option>
+              <option>UNREACHABLE</option>
+            </select></label
+          >
+          <label
+            >Tiempo de espera (ms)<input
+              type="number"
+              name="timeout"
+              [(ngModel)]="draft.timeoutMs"
+              required
+              min="100"
+              max="60000"
+              step="1"
+          /></label>
+          @if (draft.vector === 'TCP_CONNECT' || draft.vector === 'TLS_CHECK') {
+            <label
+              >Puerto<input
+                type="number"
+                name="port"
+                [(ngModel)]="draft.port"
+                required
+                min="1"
+                max="65535"
+                step="1"
+            /></label>
+          }
+          @if (draft.vector === 'TCP_PORT_CHECK' || draft.vector === 'LIMITED_RECON') {
+            <label class="wide"
+              >Puertos (máximo 64)<input
+                name="ports"
+                [(ngModel)]="draft.ports"
+                placeholder="22,80,443"
+                required
+            /></label>
+          }
+          @if (draft.vector === 'DNS_CHECK') {
+            <label
+              >Dominio interno<input
+                name="domain"
+                [(ngModel)]="draft.domain"
+                required
+                maxlength="253" /></label
+            ><label
+              >Tipo de registro<select name="recordType" [(ngModel)]="draft.recordType">
+                <option>A</option>
+                <option>AAAA</option>
+                <option>CNAME</option>
+                <option>TXT</option>
+                <option>MX</option>
+                <option>PTR</option>
+              </select></label
+            >
+            <p class="wide">
+              El activo seleccionado actúa como destino DNS autorizado. El servidor valida los
+              límites y permisos de la consulta.
+            </p>
+          }
+          @if (draft.vector === 'TLS_CHECK') {
+            <label
+              >Nombre TLS / SNI<input
+                name="tlsHostname"
+                [(ngModel)]="draft.tlsHostname"
+                required
+                maxlength="253" /></label
+            ><label class="check"
+              ><input
+                type="checkbox"
+                name="verifyCertificate"
+                [(ngModel)]="draft.verifyCertificate"
+              />
+              Verificar certificado</label
+            >
+          }
+          @if (draft.vector === 'PCAP') {
+            <label
+              >Duración (1–60 s)<input
+                type="number"
+                name="duration"
+                [(ngModel)]="draft.durationSeconds"
+                required
+                min="1"
+                max="60" /></label
+            ><label
+              >Máximo de paquetes (1–1000)<input
+                type="number"
+                name="packets"
+                [(ngModel)]="draft.maxPackets"
+                required
+                min="1"
+                max="1000" /></label
+            ><label
+              >Interfaz (opcional)<input
+                name="interface"
+                [(ngModel)]="draft.interface"
+                maxlength="50"
+                placeholder="Predeterminada de la sonda" /></label
+            ><label
+              >Snaplen (64–65535)<input
+                type="number"
+                name="snaplen"
+                [(ngModel)]="draft.snaplen"
+                required
+                min="64"
+                max="65535" /></label
+            ><label class="wide"
+              >Filtro BPF adicional (opcional)<input
+                name="filter"
+                [(ngModel)]="draft.pcapFilter"
+                maxlength="255"
+                placeholder="tcp port 443"
+            /></label>
+          }
+          <p class="wide">
+            El servidor conserva la autoridad sobre capacidades, destinos y límites. Enviar la orden
+            no implica que la sonda haya terminado.
+          </p>
+          <button
+            type="submit"
+            [disabled]="runForm.invalid || busy() || !nodes().length || !targets().length"
+            class="wide primary"
+          >
+            {{ busy() ? 'Procesando…' : 'Crear caso y enviar prueba' }}
+          </button>
+        </fieldset>
+      </form>
+    </section>
+    <section class="panel">
+      <h2>Seguimiento de ejecución</h2>
+      <p>Se consulta el estado persistido cada cinco segundos mientras esta vista está abierta.</p>
+      @if (trackingError()) {
+        <p role="alert" class="message error">{{ trackingError() }} Se reintentará la consulta.</p>
+      }
+      @if (execution(); as run) {
+        <dl>
+          <dt>Ejecución</dt>
+          <dd>{{ run.executionId }}</dd>
+          <dt>Caso</dt>
+          <dd>{{ run.testCaseId }}</dd>
+          <dt>Sonda / vector</dt>
+          <dd>{{ run.nodeId }} / {{ run.vector }}</dd>
+          <dt>Estado</dt>
+          <dd>{{ run.status }}</dd>
+          <dt>Evaluación del servidor</dt>
+          <dd>{{ run.verdict || 'Pendiente de evaluación' }}</dd>
+        </dl>
+        @if (run.telemetrySummary; as result) {
+          <h3>Telemetría recibida</h3>
+          <p>
+            Observado: {{ result.observedResult || 'Sin dato' }} · Duración:
+            {{ result.durationMs ?? 'Sin dato' }} ms
+          </p>
+          <p>{{ result.diagnostic }}</p>
+          <p>{{ result.forensicNote }}</p>
+          @if (result.portObservations?.length) {
+            <h3>Puertos</h3>
+            <pre>{{ result.portObservations | json }}</pre>
+          }
+          @if (result.dnsDetails) {
+            <h3>DNS</h3>
+            <pre>{{ result.dnsDetails | json }}</pre>
+          }
+          @if (result.tlsDetails) {
+            <h3>TLS</h3>
+            <pre>{{ result.tlsDetails | json }}</pre>
+          }
+        }
+        <h3>Evidencia PCAP</h3>
+        @for (file of run.pcapEvidences; track file.id) {
+          <article class="evidence">
+            <strong>{{ file.fileName }}</strong>
+            <p>{{ file.fileSizeBytes }} bytes · {{ file.status }}</p>
+            <small>SHA-256: {{ file.sha256Hash }}</small
+            ><button
+              type="button"
+              (click)="download(file)"
+              [disabled]="!!downloading() || file.status !== 'VERIFIED'"
+            >
+              {{ downloading() === file.id ? 'Verificando…' : 'Verificar y descargar' }}
+            </button>
+          </article>
+        } @empty {
+          <p>No hay capturas asociadas a esta ejecución.</p>
+        }
+      } @else {
+        <p>
+          Selecciona una ejecución del historial o envía una prueba para consultar su resultado.
+        </p>
+      }
+    </section>
+  </div>
+  <section class="panel">
+    <h2>Últimas 50 ejecuciones</h2>
+    <p>Incluye todas las sondas; la evaluación y el vector se obtienen del historial real.</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Sonda</th>
+            <th>Vector</th>
+            <th>Estado</th>
+            <th>Evaluación</th>
+            <th>Detalle</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (run of history(); track run.executionId) {
+            <tr>
+              <td>{{ run.createdAt | date: 'medium' }}</td>
+              <td>{{ run.nodeId }}</td>
+              <td>{{ run.vector }}</td>
+              <td>{{ run.status }}</td>
+              <td>{{ run.verdict || 'Pendiente' }}</td>
+              <td><button type="button" (click)="inspect(run.executionId)">Consultar</button></td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6">Sin ejecuciones disponibles.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</section>

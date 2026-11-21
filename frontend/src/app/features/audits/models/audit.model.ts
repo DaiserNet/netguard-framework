@@ -56,6 +56,12 @@ export interface AuditExecutionEvidence {
 }
 
 export interface AuditExecutionDetail {
+  readonly diagnostic?: string | null;
+  readonly forensicNote?: string | null;
+  readonly portObservations?: unknown[];
+  readonly dnsDetails?: unknown;
+  readonly tlsDetails?: unknown;
+  readonly pcapEvidences?: import('../../edge/edge-api.service').PcapEvidence[];
   readonly executionId: string;
   readonly testCaseId: string;
   readonly nodeId: string;

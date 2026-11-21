@@ -16,7 +16,8 @@ export function resolveApiConfig(
     ? window.location
     : null
 ): ApiConfig {
-  if (devMode || !loc) {
+  void devMode;
+  if (!loc) {
     return DEFAULT_API_CONFIG;
   }
 

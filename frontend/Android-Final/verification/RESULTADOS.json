@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-20",
+  "restoredFromCommit": "a205050",
+  "version": "1.1",
+  "versionCode": 2,
+  "package": "com.example.frontend",
+  "qaPackage": "com.example.frontend.qa",
+  "backendModified": false,
+  "firmwareModified": false,
+  "unitTests": 63,
+  "unitFailures": 0,
+  "screenTests": 3,
+  "screenFailures": 0,
+  "liveAndroidBackendTests": 1,
+  "liveVectors": [
+    "TCP_CONNECT",
+    "TCP_PORT_CHECK",
+    "LIMITED_RECON",
+    "DNS_CHECK",
+    "TLS_CHECK",
+    "PCAP"
+  ],
+  "pcapDownloadedAndSha256Verified": true,
+  "physicalProbe": false,
+  "apkSha256": "b3786477223892910706a13fc57fc076a7aebed62de297e9ba1f126519cb448f"
+}

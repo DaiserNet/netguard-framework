@@ -5,222 +5,121 @@ import { API_CONFIG } from '../../../core/api/api.config';
 import {
   AuditDetail,
   AuditHistoryFilters,
-  AuditHistoryItem,
   AuditHistoryResponse,
-  AuditTestCaseDetail,
+  AuditExecutionDetail,
 } from '../models/audit.model';
-
-interface BackendAuditSummaryDto {
+import { ExpectedResult } from '../../test-cases/models/test-case.model';
+import { ExecutionStatus } from '../../dashboard/models/execution.model';
+import { PcapEvidence } from '../../edge/edge-api.service';
+interface Summary {
   auditId: string;
   totalCases: number;
   totalExecutions: number;
-  summary: {
-    pass: number;
-    fail: number;
-    error: number;
-    pending: number;
-  };
+  summary: { pass: number; fail: number; error: number; pending: number };
   sourceNodes: string[];
   createdAt: string;
-  updatedAt: string | null;
 }
-
-interface BackendAuditFindingDto {
-  findingId: string;
-  testCaseId: string;
-  executionId: string;
-  severity: string;
-  verdict: 'PASS' | 'FAIL' | 'ERROR';
-  title: string;
-  description: string;
-  recommendation: string;
-  targetId: string;
-  protocol: string;
-  port: number | null;
-  expectedResult: 'ALLOWED' | 'BLOCKED' | 'UNREACHABLE';
-  observedResult: 'ALLOWED' | 'BLOCKED' | 'UNREACHABLE' | null;
-  durationMs: number | null;
-  evaluatedAt: string;
-}
-
-interface BackendAuditCaseDto {
-  testCaseId: string;
+interface CaseDto {
+  id: string;
   sourceNodeId: string;
   targetId: string;
   protocol: string;
   port: number | null;
-  vector: 'HID' | 'CONNECTIVITY' | 'RECONNAISSANCE' | 'TLS_AUDIT';
-  expectedResult: 'ALLOWED' | 'BLOCKED' | 'UNREACHABLE';
-  latestStatus: 'PENDING' | 'SENT' | 'RECEIVED' | 'RUNNING' | 'COMPLETED' | 'ERROR';
-  latestVerdict: 'PASS' | 'FAIL' | 'ERROR' | null;
-  observedResult: 'ALLOWED' | 'BLOCKED' | 'UNREACHABLE' | null;
-  durationMs: number | null;
-  evaluatedAt: string | null;
+  vector: string;
+  expectedResult: ExpectedResult;
+  latestExecution: {
+    executionId: string;
+    nodeId?: string;
+    status: ExecutionStatus;
+    evaluation: 'PASS' | 'FAIL' | 'ERROR' | null;
+    observedResult: ExpectedResult | null;
+    evaluatedAt: string | null;
+    durationMs: number | null;
+    diagnostic?: string | null;
+    forensicNote?: string | null;
+    portObservations?: unknown[];
+    dnsDetails?: unknown;
+    tlsDetails?: unknown;
+    pcapEvidences?: PcapEvidence[];
+  } | null;
 }
-
-interface BackendAuditDetailDto {
-  campaign: BackendAuditSummaryDto;
-  findings: BackendAuditFindingDto[];
-  cases: BackendAuditCaseDto[];
+interface DetailDto {
+  campaign: Summary;
+  cases: CaseDto[];
 }
-
-@Injectable({
-  providedIn: 'root',
-})
+@Injectable({ providedIn: 'root' })
 export class AuditsApiService {
   private readonly http = inject(HttpClient);
   private readonly config = inject(API_CONFIG);
-
   getAuditHistory(filters?: Partial<AuditHistoryFilters>): Observable<AuditHistoryResponse> {
-    let params = new HttpParams();
-
     const page = filters?.page ?? 1;
     const pageSize = filters?.pageSize ?? 20;
-    params = params.set('page', page.toString());
-    params = params.set('pageSize', pageSize.toString());
-
-    if (filters?.from && filters.from.trim()) {
-      params = params.set('from', filters.from.trim());
+    let params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    for (const key of ['from', 'to', 'nodeId', 'evaluation'] as const) {
+      const value = filters?.[key]?.trim();
+      if (value && value !== 'ALL') params = params.set(key, value);
     }
-
-    if (filters?.to && filters.to.trim()) {
-      params = params.set('to', filters.to.trim());
-    }
-
-    if (filters?.nodeId && filters.nodeId.trim()) {
-      params = params.set('nodeId', filters.nodeId.trim());
-    }
-
-    if (filters?.evaluation && filters.evaluation !== 'ALL') {
-      params = params.set('evaluation', filters.evaluation);
-    }
-
     return this.http
-      .get<AuditHistoryResponse | BackendAuditSummaryDto[]>(`${this.config.restBaseUrl}/audits`, {
-        params,
-      })
+      .get<AuditHistoryResponse | Summary[]>(`${this.config.restBaseUrl}/audits`, { params })
       .pipe(
         map((response) => {
-          if (Array.isArray(response)) {
-            const mappedItems: AuditHistoryItem[] = response.map((item) => ({
-              auditId: item.auditId,
-              createdAt: item.createdAt,
-              nodeIds: item.sourceNodes ?? [],
-              testCaseCount: item.totalCases ?? 0,
-              executionCount: item.totalExecutions ?? 0,
-              results: {
-                PASS: item.summary?.pass ?? 0,
-                FAIL: item.summary?.fail ?? 0,
-                ERROR: item.summary?.error ?? 0,
-              },
-            }));
-            return {
-              items: mappedItems,
-              total: mappedItems.length,
-              page,
-              pageSize,
-            };
-          }
-          return response;
-        })
+          if (!Array.isArray(response)) return response;
+          // The server returns all matching campaigns, so pagination belongs here.
+          const items = response.map((item) => ({
+            auditId: item.auditId,
+            createdAt: item.createdAt,
+            nodeIds: item.sourceNodes ?? [],
+            testCaseCount: item.totalCases,
+            executionCount: item.totalExecutions,
+            results: {
+              PASS: item.summary.pass,
+              FAIL: item.summary.fail,
+              ERROR: item.summary.error,
+            },
+          }));
+          return {
+            items: items.slice((page - 1) * pageSize, page * pageSize),
+            total: items.length,
+            page,
+            pageSize,
+          };
+        }),
       );
   }
-
   getAuditById(auditId: string): Observable<AuditDetail> {
     return this.http
-      .get<AuditDetail | BackendAuditDetailDto>(
-        `${this.config.restBaseUrl}/audits/${encodeURIComponent(auditId)}`
+      .get<AuditDetail | DetailDto>(
+        `${this.config.restBaseUrl}/audits/${encodeURIComponent(auditId)}`,
       )
       .pipe(
         map((response) => {
-          if ('testCases' in response && Array.isArray(response.testCases)) {
-            return response;
-          }
-
-          const backendDetail = response as BackendAuditDetailDto;
-          const findingsByCaseId = new Map<string, BackendAuditFindingDto>();
-          for (const f of backendDetail.findings ?? []) {
-            findingsByCaseId.set(f.testCaseId, f);
-          }
-
-          const resolvedAuditId = backendDetail.campaign?.auditId ?? auditId;
-          const testCases: AuditTestCaseDetail[] = (backendDetail.cases ?? []).map((c) => {
-            const finding = findingsByCaseId.get(c.testCaseId);
-            const execId = finding?.executionId ?? `exec-${c.testCaseId}`;
-            const telId = finding?.findingId ?? `tel-${c.testCaseId}`;
-            const evalTime =
-              c.evaluatedAt ??
-              finding?.evaluatedAt ??
-              backendDetail.campaign?.createdAt ??
-              new Date().toISOString();
-
-            return {
-              id: c.testCaseId,
-              auditId: resolvedAuditId,
-              sourceNodeId: c.sourceNodeId,
-              targetId: c.targetId,
-              protocol: c.protocol,
-              port: c.port,
-              vector: c.vector === 'TLS_AUDIT' ? 'CONNECTIVITY' : c.vector,
-              expectedResult: c.expectedResult,
-              createdAt: backendDetail.campaign?.createdAt ?? evalTime,
-              executions: c.latestVerdict
+          if ('testCases' in response) return response;
+          const id = response.campaign.auditId;
+          return {
+            auditId: id,
+            testCases: response.cases.map((c) => {
+              const latest = c.latestExecution;
+              const executions: AuditExecutionDetail[] = latest
                 ? [
                     {
-                      executionId: execId,
-                      testCaseId: c.testCaseId,
-                      nodeId: c.sourceNodeId,
+                      ...latest,
+                      testCaseId: c.id,
                       sourceNodeId: c.sourceNodeId,
+                      nodeId: latest.nodeId ?? c.sourceNodeId,
                       targetId: c.targetId,
                       expectedResult: c.expectedResult,
-                      observedResult: c.observedResult,
-                      durationMs: c.durationMs,
-                      updatedAt: evalTime,
-                      evaluation: c.latestVerdict,
-                      evaluatedAt: evalTime,
-                      evaluationTelemetryId: telId,
-                      status: c.latestStatus,
-                      createdAt: evalTime,
-                      sentAt: evalTime,
-                      evidence: [
-                        {
-                          telemetryId: telId,
-                          eventId: `evt-${c.testCaseId}`,
-                          auditId: resolvedAuditId,
-                          executionId: execId,
-                          testCaseId: c.testCaseId,
-                          nodeId: c.sourceNodeId,
-                          sourceNodeId: c.sourceNodeId,
-                          targetId: c.targetId,
-                          protocol: c.protocol,
-                          port: c.port,
-                          vector: c.vector,
-                          expectedResult: c.expectedResult,
-                          observedResult: c.observedResult ?? c.expectedResult,
-                          executionCreatedAt: evalTime,
-                          sentAt: evalTime,
-                          timestamp: evalTime,
-                          receivedAt: evalTime,
-                          durationMs: c.durationMs ?? 0,
-                          details: {
-                            openPorts: c.port ? [c.port] : [],
-                            recommendation: finding?.recommendation,
-                            description: finding?.description,
-                            severity: finding?.severity,
-                          },
-                        },
-                      ],
+                      updatedAt: latest.evaluatedAt ?? '',
+                      createdAt: '',
+                      sentAt: null,
+                      evaluationTelemetryId: null,
+                      evidence: [],
                     },
                   ]
-                : [],
-            };
-          });
-
-          return {
-            auditId: resolvedAuditId,
-            testCases,
+                : [];
+              return { ...c, auditId: id, createdAt: response.campaign.createdAt, executions };
+            }),
           };
-        })
+        }),
       );
   }
 }
