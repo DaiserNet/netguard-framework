@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, JsonPipe } from '@angular/common';
 import { EvaluationBadgeComponent } from '../../../realtime/components/evaluation-badge/evaluation-badge.component';
 import {
   AuditDetail,
@@ -12,7 +12,7 @@ import {
 @Component({
   selector: 'app-audit-detail-view',
   standalone: true,
-  imports: [DatePipe, EvaluationBadgeComponent],
+  imports: [DatePipe, JsonPipe, EvaluationBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './audit-detail-view.component.html',
   styleUrl: './audit-detail-view.component.scss',

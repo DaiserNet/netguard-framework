@@ -75,4 +75,11 @@ describe('NodesApiService', () => {
     expect(req.request.method).toBe('GET');
     req.flush(mockDto);
   });
+  it('preserva el inventario camelCase de Orange Pi y sus capacidades', () => {
+    service.getNodes().subscribe(nodes => {
+      expect(nodes[0]).toMatchObject({ nodeId: 'edge-01', nodeType: 'ORANGE_PI', firmwareVersion: '2.0', logicalSegment: 'LAB', architecture: 'arm64', capabilities: ['DNS_CHECK', 'PCAP'] });
+    });
+    httpMock.expectOne('http://localhost:3000/nodes').flush([{ nodeId: 'edge-01', nodeType: 'ORANGE_PI', firmwareVersion: '2.0', ip: '10.0.0.2', logicalSegment: 'LAB', status: 'ACTIVE', lastActivityAt: '2026-11-20T10:00:00Z', registeredAt: '2026-11-20T09:00:00Z', architecture: 'arm64', capabilities: ['DNS_CHECK', 'PCAP'] }]);
+  });
+
 });

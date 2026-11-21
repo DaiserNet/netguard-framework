@@ -62,4 +62,13 @@ describe('AuthApiService', () => {
     expect(req.request.body).toEqual(mockRequest);
     req.flush(mockResponse);
   });
+  it('normaliza access_token y expiresIn del backend actual', () => {
+    service.login(mockRequest).subscribe(response => {
+      expect(response.accessToken).toBe('server-token');
+      expect(response.tokenType).toBe('Bearer');
+      expect(response.expiresIn).toBe('8h');
+    });
+    httpMock.expectOne('http://localhost:3000/auth/login').flush({ access_token: 'server-token', expiresIn: '8h', user: mockResponse.user });
+  });
+
 });

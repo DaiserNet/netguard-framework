@@ -79,4 +79,11 @@ describe('authInterceptor', () => {
 
     expect(mockAuthFacade.logout).not.toHaveBeenCalled();
   });
+  it.each(['https://external.example/api/v1/nodes', '//external.example/api/v1/nodes'])('does not send the token to external services: %s', (url) => {
+    httpClient.get(url).subscribe();
+    const req = httpMock.expectOne(url);
+    expect(req.request.headers.has('Authorization')).toBe(false);
+    req.flush([]);
+  });
+
 });

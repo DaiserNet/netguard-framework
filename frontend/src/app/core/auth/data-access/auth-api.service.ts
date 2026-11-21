@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import { API_CONFIG } from '../../api/api.config';
 import { LoginRequest, LoginResponse } from '../models/auth.model';
 
@@ -15,6 +15,10 @@ export class AuthApiService {
     return this.http.post<LoginResponse>(
       `${this.config.restBaseUrl}/auth/login`,
       credentials
-    );
+    ).pipe(map((response) => {
+      const token = response.accessToken ?? response.access_token;
+      if (!token) throw new Error('El servidor no devolvió un token de acceso.');
+      return { ...response, accessToken: token, tokenType: response.tokenType ?? 'Bearer' };
+    }));
   }
 }

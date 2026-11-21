@@ -11,7 +11,7 @@
     </button>
   </header>
 
-  <app-infrastructure-form />
+  <app-infrastructure-form (registered)="facade.loadTopology()" />
 
   <section class="network-summary" aria-label="Resumen de la topología" [attr.aria-busy]="facade.isLoading()">
     <div class="metric"><span>Segmentos lógicos</span><strong>{{ segments().length }}</strong><small>Áreas de la red</small></div>

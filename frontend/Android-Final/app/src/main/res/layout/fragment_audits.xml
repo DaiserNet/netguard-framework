@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.swiperefreshlayout.widget.SwipeRefreshLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/swipeRefreshAudits"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ng_bg">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <!-- Heading -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.08"
+                        android:text="@string/audits_eyebrow"
+                        android:textColor="@color/ng_accent"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="@string/audits_title"
+                        android:textColor="@color/ng_text"
+                        android:textSize="22sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/audits_desc"
+                        android:textColor="@color/ng_muted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/btnRefreshAudits"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_btn_outline"
+                    android:text="Actualizar"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ng_text"
+                    android:textSize="12sp"
+                    app:icon="@drawable/ic_refresh"
+                    app:iconSize="14dp"
+                    app:iconTint="@color/ng_text" app:cornerRadius="7dp" android:letterSpacing="0" />
+            </LinearLayout>
+
+            <!-- Filters Panel -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_card_dark"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/filter_title"
+                    android:textColor="@color/ng_text"
+                    android:textSize="14sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
+
+                    <EditText
+                        android:id="@+id/etFilterNodeId"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_input"
+                        android:fontFamily="monospace"
+                        android:hint="Filtrar por nodo..."
+                        android:inputType="text"
+                        android:paddingHorizontal="10dp"
+                        android:textColor="@color/ng_text"
+                        android:textColorHint="@color/ng_dim"
+                        android:textSize="12sp" />
+
+                    <Spinner
+                        android:id="@+id/spinnerFilterEvaluation"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_input"
+                        android:paddingHorizontal="8dp" />
+                </LinearLayout>
+
+                <Button android:id="@+id/btnFilterFrom" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Desde (hora local): sin límite" android:textAllCaps="false" app:cornerRadius="7dp" android:letterSpacing="0" />
+                <Button android:id="@+id/btnFilterTo" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Hasta (hora local): sin límite" android:textAllCaps="false" app:cornerRadius="7dp" android:letterSpacing="0" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Auditorías por página" android:textColor="@color/ng_muted" android:textSize="12sp" android:layout_marginTop="8dp" />
+                <Spinner android:id="@+id/spinnerPageSize" android:layout_width="match_parent" android:layout_height="48dp" android:background="@drawable/bg_input" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnApplyFilters"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_btn_primary"
+                        android:text="@string/btn_filter"
+                        android:textAllCaps="false"
+                        android:textColor="#0B2736"
+                        android:textSize="12sp"
+                        android:textStyle="bold" app:cornerRadius="7dp" android:letterSpacing="0" />
+
+                    <Button
+                        android:id="@+id/btnResetFilters"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_btn_outline"
+                        android:text="@string/btn_reset"
+                        android:textAllCaps="false"
+                        android:textColor="@color/ng_muted"
+                        android:textSize="12sp" app:cornerRadius="7dp" android:letterSpacing="0" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Table / List Title -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="8dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/history_table_title"
+                android:textColor="@color/ng_text"
+                android:textSize="15sp" />
+
+            <TextView android:id="@+id/tvAuditsEmpty" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="16dp" android:text="No hay auditorías que coincidan con los filtros." android:textColor="@color/ng_muted" android:textSize="13sp" android:visibility="gone" />
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvAuditsHistory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:nestedScrollingEnabled="false" />
+
+            <!-- Pagination Bar -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnPrevPage"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_btn_outline"
+                    android:text="← Anterior"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ng_text"
+                    android:textSize="11sp" app:cornerRadius="7dp" android:letterSpacing="0" />
+
+                <TextView
+                    android:id="@+id/tvPaginationInfo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="16dp"
+                    android:fontFamily="monospace"
+                    android:text="Página 1 de 1"
+                    android:textColor="@color/ng_muted"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnNextPage"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_btn_outline"
+                    android:text="Siguiente →"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ng_text"
+                    android:textSize="11sp" app:cornerRadius="7dp" android:letterSpacing="0" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="40dp" />
+        </LinearLayout>
+    </ScrollView>
+</androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

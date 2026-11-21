@@ -22,6 +22,7 @@ export const routes: Routes = [
         (m) => m.DashboardPageComponent
       ),
   },
+  { path: 'edge', canActivate: [authGuard], loadComponent: () => import('./features/edge/edge-page.component').then(m => m.EdgePageComponent) },
   {
     path: 'nodes',
     canActivate: [authGuard],

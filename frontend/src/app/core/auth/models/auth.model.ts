@@ -12,7 +12,7 @@ export interface LoginResponse {
   readonly accessToken: string;
   readonly access_token?: string;
   readonly tokenType: string;
-  readonly expiresIn: number;
+  readonly expiresIn: number | string;
   readonly user: AuthUser;
 }
 

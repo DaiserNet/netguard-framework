@@ -1,7 +1,7 @@
 <section class="infra-section">
-  <div class="infra-heading"><div><h2>Infraestructuras locales</h2><p>Agrupa equipos y prepara su configuración para el futuro registro.</p></div><button type="button" class="primary" (click)="open()">+ Nueva infraestructura</button></div>
+  <div class="infra-heading"><div><h2>Infraestructuras locales</h2><p>Guarda la configuración y registra segmentos y activos en el servidor.</p></div><button type="button" class="primary" (click)="open()">+ Nueva infraestructura</button></div>
   @if(notice()){<p role="status">{{notice()}}</p>}
-  @for(d of store.drafts();track d.localId){<article><div><strong>{{d.name}} / {{d.alias}}</strong><p>{{d.type}} · {{d.config['dirIp']}} · Borrador local</p></div><div><button type="button" (click)="inspect(d)">Ver JSON</button><button type="button" (click)="remove(d)">Eliminar</button></div></article>}
+  @for(d of store.drafts();track d.localId){<article><div><strong>{{d.name}} / {{d.alias}}</strong><p>{{d.type}} · {{d.config['dirIp']}} · {{ d.serverAssetId ? 'Registrado en servidor' : 'Borrador local' }}</p></div><div><button type="button" (click)="publish(d)" [disabled]="!!publishing() || auth.isDemo() || !!d.serverAssetId">{{ publishing() === d.localId ? 'Registrando…' : d.serverAssetId ? 'Registrado' : 'Registrar en servidor' }}</button><button type="button" (click)="inspect(d)">Ver JSON</button><button type="button" (click)="remove(d)">Eliminar</button></div></article>}
   @empty {<p>No hay borradores. Crea una infraestructura para agregar equipos.</p>}
   @if(payload() && !modal.open){<label for="infra-export">Payload exportable</label><textarea id="infra-export" readonly [value]="payload()" rows="12"></textarea>}
 </section>
@@ -18,6 +18,6 @@
   @if(error()){<p class="error" role="alert">{{error()}}</p>}
   @if(payload()){<label for="infra-preview">Payload exportable</label><textarea id="infra-preview" readonly [value]="payload()" rows="10"></textarea>}
   <div class="actions"><button type="button" (click)="copy()">Copiar payload JSON</button><button type="button" (click)="close()">Cancelar</button><button type="submit" class="primary">Guardar borrador local</button></div>
-  <p class="footnote">Integración pendiente con /register/infra. El valor de acción y los metadatos del contrato deben acordarse con el equipo.</p>
+  <p class="footnote">Después de guardar, usa Registrar en servidor para crear el segmento y el activo. El servidor recibe host, alias, tipo e IP; la máscara permite calcular el CIDR del segmento nuevo. Gateway, acción y propiedades adicionales se conservan localmente.</p>
  </form>
 </dialog>

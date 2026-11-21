@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { AuthFacade } from '../../../core/auth/facades/auth.facade';
 import { LogicalTopology, TopologyNode, TopologyEdge } from '../models/topology.model';
-export interface InfrastructureDraft { localId: string; name: string; alias: string; type: 'Servidor' | 'Host'; idAccion: string; config: Record<string, unknown>; }
+export interface InfrastructureDraft { localId: string; serverAssetId?: string; serverSegmentId?: string; name: string; alias: string; type: 'Servidor' | 'Host'; idAccion: string; config: Record<string, unknown>; }
 export function validateInfrastructure(name: string, alias: string, type: string, action: string, json: string): Omit<InfrastructureDraft, 'localId'> {
   if (!name.trim() || !alias.trim() || !action.trim()) throw new Error('Completa el nombre, el alias y la acción.');
   if (name.trim().length > 120 || alias.trim().length > 120 || action.trim().length > 120) throw new Error('Los campos admiten hasta 120 caracteres.');
@@ -38,6 +38,9 @@ export class InfrastructureStore {
     if (entries.some(d=>d.name.toLocaleLowerCase()===value.name.toLocaleLowerCase() && d.alias.toLocaleLowerCase()===value.alias.toLocaleLowerCase())) throw new Error('Ya existe ese alias dentro de la infraestructura.');
     this.write([...entries,{...value,localId:crypto.randomUUID()}]);
   }
+  markPublished(id: string, assetId: string, segmentId: string): void {
+    this.write(this.drafts().map(d => d.localId === id ? { ...d, serverAssetId: assetId, serverSegmentId: segmentId } : d));
+  }
   remove(id:string): void { this.write(this.drafts().filter(d=>d.localId!==id)); }
   private write(drafts: InfrastructureDraft[]):void {
     try { localStorage.setItem(this.key(),JSON.stringify(drafts)); } catch { throw new Error('El navegador no permitió guardar. Comprueba el espacio y los permisos de almacenamiento.'); }
@@ -46,6 +49,7 @@ export class InfrastructureStore {
   merge(base: LogicalTopology): LogicalTopology {
     const nodes:TopologyNode[]=[...base.nodes]; const edges:TopologyEdge[]=[...base.edges];
     for (const draft of this.drafts()) {
+      if (draft.serverAssetId) continue;
       const group='local-infra:'+draft.name.toLocaleLowerCase(); const id='local-host:'+draft.localId;
       if (!nodes.some(n=>n.id===group)) nodes.push({id:group,resourceId:group,kind:'SEGMENT',label:draft.name,type:'Infraestructura local',segmentId:null,status:null});
       nodes.push({id,resourceId:id,kind:'ASSET',label:draft.alias,type:draft.type,segmentId:group,status:null,ip:String(draft.config['dirIp']),logicalSegment:draft.name});

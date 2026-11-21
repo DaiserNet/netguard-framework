@@ -140,4 +140,20 @@ describe('AuditsApiService', () => {
     expect(req.request.method).toBe('GET');
     req.flush(mockAuditDetail);
   });
+  it('conserva los IDs reales y no inventa telemetría en latestExecution', () => {
+    service.getAuditById('edge-audit').subscribe(detail => {
+      const c = detail.testCases[0];
+      expect(c.id).toBe('case-real');
+      expect(c.vector).toBe('DNS_CHECK');
+      expect(c.executions[0]).toMatchObject({ executionId: 'execution-real', evaluation: null, observedResult: null, status: 'RUNNING', evidence: [], dnsDetails: null });
+    });
+    httpMock.expectOne('http://localhost:3000/audits/edge-audit').flush({ campaign: { auditId: 'edge-audit', createdAt: '2026-11-20T10:00:00Z' }, cases: [{ id: 'case-real', sourceNodeId: 'edge-01', targetId: 'dns-lab', protocol: 'DNS', port: 53, vector: 'DNS_CHECK', expectedResult: 'ALLOWED', latestExecution: { executionId: 'execution-real', status: 'RUNNING', evaluation: null, observedResult: null, evaluatedAt: null, durationMs: null, dnsDetails: null, pcapEvidences: [] } }] });
+  });
+  it('pagina localmente el arreglo de campañas devuelto por el backend', () => {
+    service.getAuditHistory({ page: 2, pageSize: 1 }).subscribe(result => {
+      expect(result.total).toBe(2); expect(result.items.map(x => x.auditId)).toEqual(['second']);
+    });
+    httpMock.expectOne(r => r.url === 'http://localhost:3000/audits').flush(['first','second'].map(auditId => ({ auditId, totalCases: 1, totalExecutions: 1, sourceNodes: ['edge-01'], summary: { pass: 1, fail: 0, error: 0, pending: 0 }, createdAt: '2026-11-20T10:00:00Z' })));
+  });
+
 });

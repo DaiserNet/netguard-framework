@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { resolveApiConfig } from './api.config';
 
 describe('resolveApiConfig', () => {
-  it('mantiene las conexiones locales en desarrollo', () => {
+  it('usa el proxy del mismo origen en desarrollo', () => {
     const config = resolveApiConfig(true, {
       protocol: 'http:',
       host: 'localhost:4200',
     });
 
     expect(config).toEqual({
-      restBaseUrl: 'http://localhost:3000/api/v1',
-      wsUrl: 'ws://localhost:3000/ws',
+      restBaseUrl: '/api/v1',
+      wsUrl: 'ws://localhost:4200/ws',
     });
   });
 
