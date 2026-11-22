@@ -153,6 +153,29 @@ describe('NodesService (NE-30 / HU-003, NE-21 / HU-005, NE-52, BE-02, BE-03 / NE
   });
 
   describe('Extensión para Nodos Orange Pi y Sondas Heterogéneas (BE-02)', () => {
+    it('preserva capabilities vacias explicitas al crear o actualizar un nodo de solo presencia', async () => {
+      const presenceOnlyNode = { ...sampleOrangePiNode, capabilities: [] };
+      mockPrisma.esp32Node.upsert.mockResolvedValueOnce(presenceOnlyNode);
+
+      const result = await service.register({
+        nodeId: sampleOrangePiNode.nodeId,
+        nodeType: NodeType.ORANGE_PI,
+        firmwareVersion: sampleOrangePiNode.firmwareVersion,
+        ipAddress: sampleOrangePiNode.ip,
+        logicalSegment: sampleOrangePiNode.logicalSegment,
+        architecture: 'arm64',
+        capabilities: [],
+      });
+
+      expect(result.capabilities).toEqual([]);
+      expect(mockPrisma.esp32Node.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          create: expect.objectContaining({ capabilities: [] }) as unknown,
+          update: expect.objectContaining({ capabilities: [] }) as unknown,
+        }) as unknown,
+      );
+    });
+
     it('registra un nodo Orange Pi Zero 3 con capabilities completas y arquitectura arm64', async () => {
       mockPrisma.esp32Node.upsert.mockResolvedValueOnce(sampleOrangePiNode);
 

@@ -1,0 +1,11 @@
+/bin/
+/.cache/
+/evidence/
+/config.local.json
+/config.mqtt.*.local.json
+/secrets/
+/certs/
+/state/
+/config.presence.*.local.json
+/config.execution*.local.json
+/policy.local.json

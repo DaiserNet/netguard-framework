@@ -1,0 +1,14 @@
+{
+  "logLevel": "info",
+  "logFormat": "json",
+  "mqtt": {
+    "enabled": true,
+    "profile": "lite",
+    "brokerURL": "tls://192.168.50.10:8883",
+    "nodeId": "NG-EDGE-DEV",
+    "clientId": "ng-edge-dev-orange-pi",
+    "username": "ng-edge-dev",
+    "passwordFile": "secrets/mqtt-password.txt",
+    "caFile": "certs/ca.crt"
+  }
+}

@@ -42,6 +42,15 @@ Para evitar enviar comandos no soportados por microcontroladores limitados en RA
 
 ## 3. Catálogo de Esquemas JSON
 
+NG-Edge hasta EDGE-08 utiliza además
+`commands/edge-audit-command.schema.json`, que extiende el contrato compartido:
+exige `parameters.commandId`, `contractVersion=1.0.0` y `expiresAt`; restringe
+los vectores a los implementados y no permite desactivar la verificación TLS.
+El contrato base conserva compatibilidad con comandos NG-Micro anteriores.
+La autorización por inventario y los límites efectivos también se validan
+localmente antes de ejecutar. Véase la
+[guía EDGE-04 a EDGE-08](../docs/edge-04-08-development.md).
+
 Los esquemas se ubican en las siguientes subcarpetas:
 
 1. **Registro e Inventario de Sondas (`contracts/nodes/register.schema.json`):**

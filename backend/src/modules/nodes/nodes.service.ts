@@ -69,7 +69,7 @@ export class NodesService implements OnModuleInit {
     const nodeType = dto.nodeType || NodeType.ESP32;
 
     const capabilities =
-      Array.isArray(dto.capabilities) && dto.capabilities.length > 0
+      Array.isArray(dto.capabilities)
         ? dto.capabilities
         : nodeType === NodeType.ORANGE_PI
           ? ['TCP_CONNECT', 'TCP_PORT_CHECK', 'LIMITED_RECON', 'DNS_CHECK', 'TLS_CHECK', 'PCAP']

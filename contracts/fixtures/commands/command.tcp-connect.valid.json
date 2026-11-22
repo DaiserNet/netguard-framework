@@ -10,7 +10,10 @@
   "protocol": "TCP",
   "port": 8080,
   "parameters": {
-    "timeoutMs": 3000
+    "timeoutMs": 3000,
+    "commandId": "33333333-3333-4333-8333-333333333333",
+    "contractVersion": "1.0.0",
+    "expiresAt": "2026-11-14T11:00:00.500Z"
   },
   "timestamp": "2026-11-14T11:00:00.000Z"
 }

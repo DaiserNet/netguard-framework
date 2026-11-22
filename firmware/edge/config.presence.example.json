@@ -1,0 +1,12 @@
+{
+  "logLevel": "info",
+  "logFormat": "json",
+  "presence": {
+    "enabled": true,
+    "nodeId": "NG-EDGE-DEV",
+    "identityFile": "/home/fenrir/.local/state/ng-edge/node-id",
+    "interfaceName": "end0",
+    "logicalSegment": "laboratorio-b",
+    "registerURL": "http://192.168.50.10:3000/api/v1/nodes/register"
+  }
+}

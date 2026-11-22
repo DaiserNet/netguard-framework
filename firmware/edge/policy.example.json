@@ -1,0 +1,17 @@
+{
+  "targets": [
+    {
+      "id": "asset-srv-debian",
+      "ip": "10.50.20.10",
+      "ports": [22, 443, 8080],
+      "vectors": ["TCP_CONNECT", "TCP_PORT_CHECK", "LIMITED_RECON", "TLS_CHECK"],
+      "tlsHostnames": ["secure.netguard.local"]
+    },
+    {
+      "id": "asset-dns-server",
+      "ip": "10.50.20.53",
+      "ports": [53],
+      "vectors": ["DNS_CHECK"]
+    }
+  ]
+}

@@ -20,7 +20,9 @@
   "properties": {
     "command": {
       "type": "string",
-      "enum": ["RUN_AUDIT"],
+      "enum": [
+        "RUN_AUDIT"
+      ],
       "description": "Accion u operacion a ejecutar por la sonda"
     },
     "executionId": {
@@ -77,14 +79,19 @@
       "description": "Protocolo de red evaluado (ej. TCP, UDP, DNS, TLS)"
     },
     "port": {
-      "type": ["integer", "null"],
+      "type": [
+        "integer",
+        "null"
+      ],
       "minimum": 1,
       "maximum": 65535,
       "description": "Puerto objetivo unico o null para operaciones multi-puerto / DNS"
     },
     "parameters": {
       "type": "object",
-      "required": ["timeoutMs"],
+      "required": [
+        "timeoutMs"
+      ],
       "properties": {
         "timeoutMs": {
           "type": "integer",
@@ -99,11 +106,16 @@
             "minimum": 1,
             "maximum": 65535
           },
-          "description": "Lista de puertos a inspeccionar en pruebas de escaneo o port-check"
+          "description": "Lista de puertos a inspeccionar en pruebas de escaneo o port-check",
+          "maxItems": 64,
+          "minItems": 1,
+          "uniqueItems": true
         },
         "dnsQuery": {
           "type": "object",
-          "required": ["domain"],
+          "required": [
+            "domain"
+          ],
           "properties": {
             "domain": {
               "type": "string",
@@ -112,7 +124,14 @@
             },
             "recordType": {
               "type": "string",
-              "enum": ["A", "AAAA", "CNAME", "TXT", "MX", "PTR"],
+              "enum": [
+                "A",
+                "AAAA",
+                "CNAME",
+                "TXT",
+                "MX",
+                "PTR"
+              ],
               "default": "A",
               "description": "Tipo de registro DNS solicitado"
             }
@@ -151,6 +170,26 @@
             }
           },
           "additionalProperties": false
+        },
+        "commandId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contractVersion": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "dnsServer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "verifyCertificate": {
+          "type": "boolean"
         }
       },
       "additionalProperties": true
