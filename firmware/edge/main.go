@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"netguard/edge/internal/agent"
 	"netguard/edge/internal/capture"
@@ -146,7 +147,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		ctx, cancel = context.WithTimeout(ctx, *runFor)
 		defer cancel()
 	}
-	if err := agent.Run(ctx, logger, version.Current(), agent.Options{MQTT: cfg.MQTT, Presence: cfg.Presence, Execution: cfg.Execution, Probe: *probe, RegisterOnly: *registerOnly}); err != nil {
+	options := agent.Options{MQTT: cfg.MQTT, Presence: cfg.Presence, Execution: cfg.Execution, Probe: *probe, RegisterOnly: *registerOnly,
+		ResourceLogInterval: time.Duration(cfg.ResourceLogIntervalSeconds) * time.Second}
+	if err := agent.Run(ctx, logger, version.Current(), options); err != nil {
 		logger.Error("agent_failed", "code", err.Error())
 		return 1
 	}

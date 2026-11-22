@@ -14,11 +14,12 @@ import (
 const MaxFileBytes = 8192
 
 type Config struct {
-	LogLevel  string           `json:"logLevel"`
-	LogFormat string           `json:"logFormat"`
-	MQTT      *MQTTConfig      `json:"mqtt,omitempty"`
-	Presence  *PresenceConfig  `json:"presence,omitempty"`
-	Execution *ExecutionConfig `json:"execution,omitempty"`
+	LogLevel                   string           `json:"logLevel"`
+	LogFormat                  string           `json:"logFormat"`
+	ResourceLogIntervalSeconds int              `json:"resourceLogIntervalSeconds,omitempty"`
+	MQTT                       *MQTTConfig      `json:"mqtt,omitempty"`
+	Presence                   *PresenceConfig  `json:"presence,omitempty"`
+	Execution                  *ExecutionConfig `json:"execution,omitempty"`
 }
 
 func Defaults() Config {
@@ -112,8 +113,16 @@ func parse(data []byte) (Config, error) {
 			cfg.MQTT = &mqtt
 			return nil
 		}
+		if key == "resourceLogIntervalSeconds" {
+			var interval *int
+			if err := json.Unmarshal(raw, &interval); err != nil || interval == nil {
+				return errors.New("resourceLogIntervalSeconds must be an integer")
+			}
+			cfg.ResourceLogIntervalSeconds = *interval
+			return nil
+		}
 		if key != "logLevel" && key != "logFormat" {
-			return errors.New("unknown config field; allowed: logLevel, logFormat, mqtt, presence, execution")
+			return errors.New("unknown config field; allowed: logLevel, logFormat, resourceLogIntervalSeconds, mqtt, presence, execution")
 		}
 		text, err := stringValue(raw)
 		if err != nil {
@@ -188,6 +197,9 @@ func object(data []byte, assign func(string, json.RawMessage) error) error {
 }
 
 func (c Config) Validate() error {
+	if n := c.ResourceLogIntervalSeconds; n != 0 && (n < 5 || n > 3600) {
+		return errors.New("resourceLogIntervalSeconds must be 0 or between 5 and 3600")
+	}
 	if c.Execution != nil {
 		if err := c.Execution.Validate(); err != nil {
 			return err

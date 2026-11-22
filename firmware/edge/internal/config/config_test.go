@@ -19,6 +19,10 @@ func TestLoad(t *testing.T) {
 	}{
 		{"empty object", `{}`, Defaults(), false},
 		{"partial", `{"logLevel":"debug"}`, Config{LogLevel: "debug", LogFormat: "json"}, false},
+		{"resource interval", `{"resourceLogIntervalSeconds":5}`, Config{LogLevel: "info", LogFormat: "json", ResourceLogIntervalSeconds: 5}, false},
+		{"resource interval null", `{"resourceLogIntervalSeconds":null}`, Config{}, true},
+		{"resource interval too fast", `{"resourceLogIntervalSeconds":1}`, Config{}, true},
+		{"resource interval overflow", `{"resourceLogIntervalSeconds":3601}`, Config{}, true},
 		{"text", `{"logLevel":"warn","logFormat":"text"}`, Config{LogLevel: "warn", LogFormat: "text"}, false},
 		{"malformed", `{`, Config{}, true},
 		{"empty file", ``, Config{}, true},

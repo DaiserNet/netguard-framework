@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"netguard/edge/internal/config"
 	"netguard/edge/internal/version"
@@ -88,7 +89,7 @@ func TestLifecycle(t *testing.T) {
 				t.Fatal(err)
 			}
 			if start["msg"] != "agent_started" || start["networking_enabled"] != false ||
-				start["scope"] != "EDGE-13" || start["arch"] != version.Current().Arch ||
+				start["scope"] != "EDGE-14" || start["arch"] != version.Current().Arch ||
 				stop["msg"] != "agent_stopped" || stop["reason"] != tc.reason {
 				t.Fatalf("unexpected lifecycle: %v / %v", start, stop)
 			}
@@ -97,6 +98,25 @@ func TestLifecycle(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestResourceLoggingThroughCLI(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"resourceLogIntervalSeconds":5}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		var out, errOut bytes.Buffer
+		if code := run(context.Background(), []string{"--config=" + path, "--run-for=11s"}, &out, &errOut); code != 0 || errOut.Len() != 0 {
+			t.Fatalf("exit=%d, stderr=%s", code, errOut.String())
+		}
+		if n := strings.Count(out.String(), `"msg":"runtime_resources"`); n != 2 {
+			t.Fatalf("expected two periodic samples before shutdown, got %d: %s", n, out.String())
+		}
+		if !strings.Contains(out.String(), `"heap_objects_bytes":`) || !strings.Contains(out.String(), `"goroutines":`) {
+			t.Fatal("resource sample missing runtime measurements")
+		}
+	})
 }
 
 func TestInvalidConfigDoesNotStartAgent(t *testing.T) {

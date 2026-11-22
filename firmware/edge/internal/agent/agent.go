@@ -35,11 +35,12 @@ type Transport interface {
 }
 
 type Options struct {
-	MQTT         *config.MQTTConfig
-	Presence     *config.PresenceConfig
-	Execution    *config.ExecutionConfig
-	Probe        bool
-	RegisterOnly bool
+	MQTT                *config.MQTTConfig
+	Presence            *config.PresenceConfig
+	Execution           *config.ExecutionConfig
+	Probe               bool
+	RegisterOnly        bool
+	ResourceLogInterval time.Duration
 }
 
 func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Options) (runErr error) {
@@ -47,7 +48,7 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 	enabled := cfg != nil && cfg.Enabled
 	logger.Info("agent_started", "version", info.Version, "commit", info.Commit,
 		"go", info.GoVersion, "os", info.OS, "arch", info.Arch,
-		"scope", "EDGE-13", "networking_enabled", enabled || (options.Presence != nil && options.Presence.Enabled))
+		"scope", "EDGE-14", "networking_enabled", enabled || (options.Presence != nil && options.Presence.Enabled))
 	defer func() {
 		reason := "completed"
 		if ctx.Err() != nil {
@@ -58,6 +59,10 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 		}
 		logger.Info("agent_stopped", "reason", reason)
 	}()
+	if options.ResourceLogInterval > 0 && !options.RegisterOnly && !probe {
+		stop := startResourceLogging(ctx, logger, options.ResourceLogInterval)
+		defer stop()
+	}
 	var runner *presence.Runner
 	var policy commands.Policy
 	var vectorRunner *vectors.Runner

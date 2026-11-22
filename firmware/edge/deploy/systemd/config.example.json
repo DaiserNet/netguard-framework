@@ -1,6 +1,7 @@
 {
   "logLevel": "info",
   "logFormat": "json",
+  "resourceLogIntervalSeconds": 0,
   "mqtt": {
     "enabled": true,
     "profile": "backend",
