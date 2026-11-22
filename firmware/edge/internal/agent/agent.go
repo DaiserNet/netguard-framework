@@ -47,7 +47,7 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 	enabled := cfg != nil && cfg.Enabled
 	logger.Info("agent_started", "version", info.Version, "commit", info.Commit,
 		"go", info.GoVersion, "os", info.OS, "arch", info.Arch,
-		"scope", "EDGE-12", "networking_enabled", enabled || (options.Presence != nil && options.Presence.Enabled))
+		"scope", "EDGE-13", "networking_enabled", enabled || (options.Presence != nil && options.Presence.Enabled))
 	defer func() {
 		reason := "completed"
 		if ctx.Err() != nil {

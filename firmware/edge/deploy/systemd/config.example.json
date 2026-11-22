@@ -1,0 +1,45 @@
+{
+  "logLevel": "info",
+  "logFormat": "json",
+  "mqtt": {
+    "enabled": true,
+    "profile": "backend",
+    "brokerURL": "tls://emqx.netguard.example:8883",
+    "nodeId": "edge-opi-01",
+    "clientId": "ng-edge-opi-01",
+    "username": "edge-opi-01",
+    "passwordFile": "secrets/mqtt-password",
+    "caFile": "certs/ca.crt",
+    "clientCertFile": "certs/edge.crt",
+    "clientKeyFile": "secrets/edge.key"
+  },
+  "presence": {
+    "enabled": true,
+    "nodeId": "edge-opi-01",
+    "identityFile": "/var/lib/ng-edge/node-id",
+    "interfaceName": "end0",
+    "logicalSegment": "laboratorio-b",
+    "registerURL": "http://backend.netguard.example:3000/api/v1/nodes/register"
+  },
+  "execution": {
+    "enabled": true,
+    "policyFile": "policy.json",
+    "queueCapacity": 8,
+    "outbox": {
+      "enabled": true,
+      "directory": "/var/lib/ng-edge/outbox"
+    },
+    "capture": {
+      "enabled": false,
+      "directory": "/var/lib/ng-edge/pcap",
+      "interfaceName": "end0",
+      "helperPath": "/usr/local/libexec/ng-edge/tcpdump"
+    },
+    "upload": {
+      "enabled": false,
+      "url": "https://backend.netguard.example/api/v1/evidence/pcap",
+      "caFile": "certs/ca.crt",
+      "tokenFile": "secrets/evidence-jwt"
+    }
+  }
+}
