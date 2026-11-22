@@ -443,6 +443,19 @@ func TestMutualTLSBackendProfile(t *testing.T) {
 	}
 }
 
+func TestDurablePublishRetainsWhenNoSubscriber(t *testing.T) {
+	_, cfg := newFixture(t, fixtureOptions{suback: 1, puback: 16})
+	c, _ := startClient(t, cfg)
+	ready(t, c)
+	topic := NodeTopics(cfg).ProbeResult
+	if err := c.Publish(context.Background(), topic, []byte("legacy")); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.PublishDurable(context.Background(), topic, []byte("durable")); err == nil || err.Error() != "MQTT_NO_MATCHING_SUBSCRIBERS" {
+		t.Fatal("unobserved durable event was discarded", err)
+	}
+}
+
 func TestReceiveLimitsAndBackoff(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

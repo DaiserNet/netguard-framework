@@ -14,6 +14,7 @@ import (
 	"netguard/edge/internal/capture"
 	"netguard/edge/internal/commands"
 	"netguard/edge/internal/config"
+	"netguard/edge/internal/delivery"
 	"netguard/edge/internal/logging"
 	"netguard/edge/internal/mqtt"
 	"netguard/edge/internal/presence"
@@ -84,6 +85,12 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	if *checkConfig {
 		if cfg.Execution != nil && cfg.Execution.Enabled {
+			if oc := cfg.Execution.Outbox; oc != nil && oc.Enabled {
+				if err := delivery.CheckDirectory(oc.Directory); err != nil {
+					fmt.Fprintln(stderr, "ng-edge:", err)
+					return 2
+				}
+			}
 			if uc := cfg.Execution.Upload; uc != nil && uc.Enabled {
 				client, err := upload.New(uc.URL, uc.TokenFile, uc.CAFile)
 				if err != nil {

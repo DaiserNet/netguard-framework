@@ -15,6 +15,7 @@ import (
 	"netguard/edge/internal/capture"
 	"netguard/edge/internal/commands"
 	"netguard/edge/internal/config"
+	"netguard/edge/internal/delivery"
 	"netguard/edge/internal/executor"
 	"netguard/edge/internal/mqtt"
 	"netguard/edge/internal/presence"
@@ -46,7 +47,7 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 	enabled := cfg != nil && cfg.Enabled
 	logger.Info("agent_started", "version", info.Version, "commit", info.Commit,
 		"go", info.GoVersion, "os", info.OS, "arch", info.Arch,
-		"scope", "EDGE-10", "networking_enabled", enabled || (options.Presence != nil && options.Presence.Enabled))
+		"scope", "EDGE-11", "networking_enabled", enabled || (options.Presence != nil && options.Presence.Enabled))
 	defer func() {
 		reason := "completed"
 		if ctx.Err() != nil {
@@ -62,6 +63,7 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 	var vectorRunner *vectors.Runner
 	var captureManager *capture.Manager
 	var uploader *upload.Client
+	var outbox *delivery.Store
 	executionEnabled := options.Execution != nil && options.Execution.Enabled
 	if executionEnabled {
 		if !enabled || cfg.Profile != "backend" {
@@ -88,6 +90,23 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 				return err
 			}
 			defer uploader.Close()
+		}
+		if oc := options.Execution.Outbox; oc != nil && oc.Enabled && !options.RegisterOnly {
+			captureDirectory := ""
+			if captureManager != nil {
+				captureDirectory = captureManager.Directory
+			}
+			outbox, err = delivery.Open(delivery.Options{Directory: oc.Directory, NodeID: cfg.NodeID, MaxBytes: oc.MaxBytes, MaxEntries: oc.MaxEntries, MaxPending: oc.MaxPending, Evidence: uploader != nil, CaptureDirectory: captureDirectory})
+			if err != nil {
+				return err
+			}
+			defer func() {
+				if err := outbox.Close(); err != nil && runErr == nil {
+					runErr = err
+				}
+			}()
+			stats := outbox.Stats()
+			logger.Info("outbox_opened", "entries", stats.Entries, "pending", stats.Pending, "blocked", stats.Blocked, "bytes", stats.Bytes)
 		}
 	}
 	if options.Presence != nil && options.Presence.Enabled {
@@ -126,31 +145,68 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 		runner.Publisher = client
 	}
 	var worker *executor.Executor
+	var deliveryWorker *delivery.Worker
 	if executionEnabled {
 		execute := vectorRunner.Execute
 		if captureManager != nil {
 			runner := &capture.Runner{Manager: captureManager, Policy: policy, NodeID: cfg.NodeID, Vector: execute, Logger: logger}
 			execute = runner.Execute
 		}
-		worker = executor.New(cfg.NodeID, policy, options.Execution.QueueCapacity, client, execute, logger)
+		var publisher executor.Publisher = client
+		if outbox != nil {
+			publisher = outbox
+		}
+		worker = executor.New(cfg.NodeID, policy, options.Execution.QueueCapacity, publisher, execute, logger)
 		if runner != nil {
 			runner.Busy = worker.Busy
 		}
-		if uploader != nil {
+		if outbox != nil {
+			worker.Durable = outbox
+			deliveryWorker = &delivery.Worker{Store: outbox, Publisher: durablePublisher{client}, Logger: logger}
+			if uploader != nil {
+				deliveryWorker.Uploader = uploader
+			}
+		} else if uploader != nil {
 			worker.Complete = uploader.Complete(logger)
 		}
 	}
-	return runTransport(ctx, logger, client, *cfg, probe, runner, worker)
+	return runManagedTransport(ctx, logger, client, *cfg, probe, runner, worker, deliveryWorker)
+}
+
+type durablePublisher struct{ client *mqtt.Client }
+
+func (p durablePublisher) Publish(ctx context.Context, topic string, data []byte) error {
+	return p.client.PublishDurable(ctx, topic, data)
 }
 
 func runTransport(ctx context.Context, logger *slog.Logger, transport Transport, cfg config.MQTTConfig, probe bool, runner *presence.Runner, workers ...*executor.Executor) (runErr error) {
-	runCtx, cancelRun := context.WithCancel(ctx)
 	var worker *executor.Executor
-	var workerDone chan struct{}
-	if len(workers) > 0 && workers[0] != nil {
+	if len(workers) > 0 {
 		worker = workers[0]
+	}
+	return runManagedTransport(ctx, logger, transport, cfg, probe, runner, worker, nil)
+}
+
+func runManagedTransport(ctx context.Context, logger *slog.Logger, transport Transport, cfg config.MQTTConfig, probe bool, runner *presence.Runner, worker *executor.Executor, outbox *delivery.Worker) (runErr error) {
+	runCtx, cancelRun := context.WithCancel(ctx)
+	var workerDone chan struct{}
+	var workerErrors <-chan error
+	if worker != nil {
 		workerDone = make(chan struct{})
+		workerErrors = worker.Failures()
 		go func() { defer close(workerDone); worker.Run(runCtx) }()
+	}
+	var deliveryDone chan struct{}
+	var deliveryErrors chan error
+	if outbox != nil {
+		deliveryDone = make(chan struct{})
+		deliveryErrors = make(chan error, 1)
+		go func() {
+			defer close(deliveryDone)
+			if err := outbox.Run(runCtx); err != nil {
+				deliveryErrors <- err
+			}
+		}()
 	}
 	var rejections <-chan mqtt.Message
 	if source, ok := transport.(interface{ Rejections() <-chan mqtt.Message }); ok {
@@ -181,6 +237,15 @@ func runTransport(ctx context.Context, logger *slog.Logger, transport Transport,
 			case <-stop.Done():
 				if runErr == nil {
 					runErr = errors.New("PRESENCE_SHUTDOWN_TIMEOUT")
+				}
+			}
+		}
+		if deliveryDone != nil {
+			select {
+			case <-deliveryDone:
+			case <-stop.Done():
+				if runErr == nil {
+					runErr = errors.New("OUTBOX_SHUTDOWN_TIMEOUT")
 				}
 			}
 		}
@@ -223,6 +288,10 @@ func runTransport(ctx context.Context, logger *slog.Logger, transport Transport,
 			return transport.Err()
 		case <-presenceDone:
 			return presence.NormalCancellation(ctx, presenceErr)
+		case err := <-workerErrors:
+			return err
+		case err := <-deliveryErrors:
+			return err
 		case message := <-transport.Messages():
 			if worker != nil {
 				_ = worker.Submit(runCtx, message.Payload)

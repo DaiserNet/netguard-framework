@@ -63,6 +63,9 @@ func Load(path string) (Config, error) {
 		cfg.Presence.IdentityFile = filepath.Join(filepath.Dir(path), cfg.Presence.IdentityFile)
 	}
 	if err == nil && cfg.Execution != nil {
+		if cfg.Execution.Outbox != nil && cfg.Execution.Outbox.Directory != "" && !filepath.IsAbs(cfg.Execution.Outbox.Directory) {
+			cfg.Execution.Outbox.Directory = filepath.Join(filepath.Dir(path), cfg.Execution.Outbox.Directory)
+		}
 		if cfg.Execution.Upload != nil {
 			for _, field := range []*string{&cfg.Execution.Upload.CAFile, &cfg.Execution.Upload.TokenFile} {
 				if *field != "" && !filepath.IsAbs(*field) {

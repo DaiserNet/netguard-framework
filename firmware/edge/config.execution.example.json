@@ -26,6 +26,13 @@
     "policyFile": "policy.example.json",
     "caFile": "certs/ca.crt",
     "queueCapacity": 8,
+    "outbox": {
+      "enabled": true,
+      "directory": "/home/netguard/.local/state/ng-edge/outbox",
+      "maxBytes": 67108864,
+      "maxEntries": 2048,
+      "maxPending": 64
+    },
     "capture": {
       "enabled": false,
       "directory": "state/pcap",

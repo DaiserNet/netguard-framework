@@ -14,12 +14,20 @@ type ExecutionConfig struct {
 	QueueCapacity int            `json:"queueCapacity"`
 	Capture       *CaptureConfig `json:"capture,omitempty"`
 	Upload        *UploadConfig  `json:"upload,omitempty"`
+	Outbox        *OutboxConfig  `json:"outbox,omitempty"`
 }
 
 func parseExecution(raw json.RawMessage) (ExecutionConfig, error) {
 	c := ExecutionConfig{QueueCapacity: 8}
 	err := object(raw, func(key string, value json.RawMessage) error {
 		switch key {
+		case "outbox":
+			outbox, err := parseOutbox(value)
+			if err != nil {
+				return err
+			}
+			c.Outbox = &outbox
+			return nil
 		case "upload":
 			upload, err := parseUpload(value)
 			if err != nil {
@@ -63,6 +71,17 @@ func parseExecution(raw json.RawMessage) (ExecutionConfig, error) {
 }
 
 func (c ExecutionConfig) Validate() error {
+	if c.Outbox != nil {
+		if err := c.Outbox.Validate(); err != nil {
+			return err
+		}
+		if c.Outbox.Enabled && !c.Enabled {
+			return errors.New("outbox requires enabled execution")
+		}
+		if c.Outbox.Enabled && c.Upload != nil && c.Upload.Enabled && c.Outbox.MaxBytes < 8*1024*1024 {
+			return errors.New("outbox requires eight MiB reserve for evidence")
+		}
+	}
 	if c.Upload != nil {
 		if err := c.Upload.Validate(); err != nil {
 			return err

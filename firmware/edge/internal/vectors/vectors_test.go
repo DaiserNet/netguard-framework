@@ -127,16 +127,26 @@ func TestTCPTimeoutRouteCancellationAndNoLeakedSocket(t *testing.T) {
 // external DNS is involved; TCP fallback uses the same authorized address.
 func dnsServer(t *testing.T, rcode dnsmessage.RCode, truncate, badID, silent bool) int {
 	t.Helper()
-	tcp, err := net.Listen("tcp", "127.0.0.1:0")
+	// TCP and UDP excluded port ranges can differ on Windows/Hyper-V. Ask
+	// the UDP allocator first, then reserve that same port for TCP fallback.
+	var tcp net.Listener
+	var udp *net.UDPConn
+	var err error
+	for attempt := 0; attempt < 256; attempt++ {
+		udp, err = net.ListenUDP("udp", &net.UDPAddr{IP: net.ParseIP("127.0.0.1")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		tcp, err = net.Listen("tcp", udp.LocalAddr().String())
+		if err == nil {
+			break
+		}
+		udp.Close()
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	port := tcp.Addr().(*net.TCPAddr).Port
-	udp, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.ParseIP("127.0.0.1"), Port: port})
-	if err != nil {
-		tcp.Close()
-		t.Fatal(err)
-	}
+	port := udp.LocalAddr().(*net.UDPAddr).Port
 	answer := func(b []byte, isTCP bool) []byte {
 		var query dnsmessage.Message
 		if query.Unpack(b) != nil {
@@ -242,8 +252,13 @@ func TestDNSRealTimeoutUnavailableAndCancellation(t *testing.T) {
 	closed := listener.LocalAddr().(*net.UDPAddr).Port
 	listener.Close()
 	got = r.Execute(context.Background(), vectorCommand("DNS_CHECK", closed))
-	if got.Status != "REFUSED" {
+	// A closed UDP port may produce ICMP refusal or no socket notification
+	// (notably on Windows). Preserve the observed refusal/timeout in either case.
+	if got.Status != "REFUSED" && got.Status != "TIMEOUT" {
 		t.Fatal(got)
+	}
+	if got.ObservedResult == "BLOCKED" || got.Metrics["dnsDetails"].(map[string]any)["responseCode"] != nil {
+		t.Fatal("unanswered DNS query claimed a policy verdict or DNS response", got)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan Result, 1)

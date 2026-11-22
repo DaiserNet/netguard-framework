@@ -300,6 +300,16 @@ func (c *Client) receive(received paho.PublishReceived) (bool, error) {
 }
 
 func (c *Client) Publish(ctx context.Context, topic string, payload []byte) error {
+	return c.publish(ctx, topic, payload, false)
+}
+
+// PublishDurable refuses to retire an audit item when the broker explicitly
+// reports no matching subscriber. It still cannot claim an application ACK.
+func (c *Client) PublishDurable(ctx context.Context, topic string, payload []byte) error {
+	return c.publish(ctx, topic, payload, true)
+}
+
+func (c *Client) publish(ctx context.Context, topic string, payload []byte, requireSubscriber bool) error {
 	if !slices.Contains(c.topics.Publish, topic) {
 		return errors.New("MQTT_TOPIC_NOT_ALLOWED")
 	}
@@ -331,6 +341,9 @@ func (c *Client) Publish(ctx context.Context, topic string, payload []byte) erro
 	}
 	if ack != nil && ack.ReasonCode != 0 && ack.ReasonCode != 0x10 {
 		return errors.New("MQTT_PUBACK_REASON_INVALID")
+	}
+	if requireSubscriber && ack != nil && ack.ReasonCode == 0x10 {
+		return errors.New("MQTT_NO_MATCHING_SUBSCRIBERS")
 	}
 	if err != nil || ack == nil {
 		return errors.New("MQTT_PUBLISH_UNCONFIRMED")
