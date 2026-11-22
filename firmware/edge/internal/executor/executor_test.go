@@ -303,3 +303,38 @@ func TestBusyIncludesQueueExecutionAndCompletion(t *testing.T) {
 	cancel()
 	<-done
 }
+
+func TestExecutorEnforcesMeasurementDeadline(t *testing.T) {
+	e, r := engine(1, func(ctx context.Context, c commands.Command) vectors.Result {
+		<-ctx.Done()
+		return vectors.Result{Status: "SUCCESS", ObservedResult: "ALLOWED", Metrics: map[string]any{"diagnostic": "partial"}}
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan struct{})
+	go func() { defer close(done); e.Run(ctx) }()
+	if err := e.Submit(ctx, command(60)); err != nil {
+		t.Fatal(err)
+	}
+	timer := time.NewTimer(4 * time.Second)
+	defer timer.Stop()
+	for {
+		r.mu.Lock()
+		if len(r.items) == 3 {
+			final := r.items[2]
+			r.mu.Unlock()
+			if final.topic != "netguard/nodes/edge-test/telemetry" || final.data["status"] != "TIMEOUT" || final.data["error"] != "EXECUTION_DEADLINE_EXCEEDED" || final.data["observedResult"] != nil || final.data["metrics"].(map[string]any)["diagnostic"] != "partial" {
+				t.Fatal(final)
+			}
+			break
+		}
+		r.mu.Unlock()
+		select {
+		case <-r.signal:
+		case <-timer.C:
+			t.Fatal("measurement exceeded its timeout budget")
+		}
+	}
+	cancel()
+	<-done
+}

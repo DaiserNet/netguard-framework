@@ -16,6 +16,9 @@ import (
 )
 
 const MaxDedupeEntries = 2048
+const shutdownPublishTimeout = 2 * time.Second
+
+const canceledCode = "EXECUTION_CANCELED"
 
 type Publisher interface {
 	Publish(context.Context, string, []byte) error
@@ -30,10 +33,6 @@ type Journal interface {
 	Complete(commands.Command, vectors.Result) error
 	Pending() bool
 }
-type admission struct {
-	command  commands.Command
-	accepted chan struct{}
-}
 type entry struct {
 	until       time.Time
 	executionID string
@@ -47,15 +46,19 @@ type Executor struct {
 	Complete  func(context.Context, commands.Command, vectors.Result) vectors.Result
 	Logger    *slog.Logger
 	Durable   Journal
-	queue     chan admission
+	queue     chan commands.Command
+	admission sync.Mutex      // serializes Submit and closes admission before draining
+	stopped   bool            // guarded by admission
+	runDone   <-chan struct{} // guarded by admission
 	mu        sync.Mutex
 	seen      map[string]entry
 	errors    chan error
 	failed    atomic.Bool
+	started   atomic.Bool
 }
 
 func New(nodeID string, policy commands.Policy, capacity int, pub Publisher, run ExecuteFunc, logger *slog.Logger) *Executor {
-	return &Executor{NodeID: nodeID, Policy: policy, Publisher: pub, Execute: run, Logger: logger, queue: make(chan admission, capacity), seen: map[string]entry{}, errors: make(chan error, 1)}
+	return &Executor{NodeID: nodeID, Policy: policy, Publisher: pub, Execute: run, Logger: logger, queue: make(chan commands.Command, capacity), seen: map[string]entry{}, errors: make(chan error, 1)}
 }
 
 func (e *Executor) Failures() <-chan error { return e.errors }
@@ -66,17 +69,30 @@ func (e *Executor) fail(err error) {
 }
 
 func (e *Executor) Submit(ctx context.Context, data []byte) error {
-	c, err := commands.Parse(data)
+	e.admission.Lock()
+	defer e.admission.Unlock()
+	if e.stopped {
+		return errors.New("EXECUTOR_STOPPED")
+	}
+	select {
+	case <-e.runDone:
+		return errors.New("EXECUTOR_STOPPED")
+	default:
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if e.failed.Load() {
 		return errors.New("EXECUTION_STORAGE_FAILED")
 	}
+	c, err := commands.Parse(data)
 	// Exact redeliveries of a previously accepted command remain duplicates
 	// after expiry/restart; they never open a socket again.
 	if err == nil && e.Durable != nil && c.NodeID == e.NodeID {
 		duplicate, checkErr := e.Durable.Check(c)
 		if checkErr != nil {
 			if checkErr.Error() == "COMMAND_ID_CONFLICT" {
-				e.Reject(ctx, data, checkErr.Error())
+				e.reject(ctx, data, checkErr.Error())
 			} else {
 				e.fail(checkErr)
 			}
@@ -91,7 +107,7 @@ func (e *Executor) Submit(ctx context.Context, data []byte) error {
 		err = e.Policy.Validate(c, e.NodeID, time.Now())
 	}
 	if err != nil {
-		e.Reject(ctx, data, err.Error())
+		e.reject(ctx, data, err.Error())
 		return err
 	}
 	if err = ctx.Err(); err != nil {
@@ -111,7 +127,7 @@ func (e *Executor) Submit(ctx context.Context, data []byte) error {
 		e.mu.Unlock()
 		if prior.executionID != c.ExecutionID {
 			err = errors.New("COMMAND_ID_CONFLICT")
-			e.Reject(ctx, data, err.Error())
+			e.reject(ctx, data, err.Error())
 			return err
 		}
 		e.Logger.Info("command_duplicate", "execution_id", c.ExecutionID)
@@ -125,7 +141,7 @@ func (e *Executor) Submit(ctx context.Context, data []byte) error {
 	if len(e.seen)+2 > MaxDedupeEntries {
 		e.mu.Unlock()
 		err = errors.New("DEDUPE_CAPACITY_REACHED")
-		e.Reject(ctx, data, err.Error())
+		e.reject(ctx, data, err.Error())
 		return err
 	}
 	if e.Durable != nil {
@@ -139,112 +155,59 @@ func (e *Executor) Submit(ctx context.Context, data []byte) error {
 			return err
 		}
 	}
-	job := admission{c, make(chan struct{})}
-	select {
-	case e.queue <- job:
-		item := entry{until: expires.Add(time.Hour), executionID: c.ExecutionID, active: true}
-		e.seen[commandKey] = item
-		e.seen[executionKey] = item
-		e.mu.Unlock()
-		// The worker waits for this gate so RUNNING cannot precede RECEIVED.
-		e.event(ctx, c, "RECEIVED", "")
-		close(job.accepted)
-		return nil
-	default:
-		// A controlled rejection is terminal for this command in this process.
-		// A later QoS1 redelivery must not execute an audit Backend saw as ERROR.
-		item := entry{until: expires.Add(time.Hour), executionID: c.ExecutionID}
-		e.seen[commandKey] = item
-		e.seen[executionKey] = item
-		e.mu.Unlock()
+	// Only Submit can add to the queue and admission is held until the send.
+	// The consumer can free capacity while RECEIVED is recorded.
+	full := len(e.queue) == cap(e.queue)
+	item := entry{until: expires.Add(time.Hour), executionID: c.ExecutionID, active: !full}
+	e.seen[commandKey] = item
+	e.seen[executionKey] = item
+	e.mu.Unlock()
+	if full {
 		err = errors.New("COMMAND_QUEUE_FULL")
-		if e.Durable != nil {
-			if abortErr := e.Durable.Abort(c, err.Error()); abortErr != nil {
-				e.fail(abortErr)
-			}
-		} else {
-			e.Reject(ctx, data, err.Error())
-		}
+		e.abort(ctx, c, "REJECTED", err.Error())
 		return err
 	}
+	// Record RECEIVED before handing the job to the worker. An accepted durable
+	// command still gets its lifecycle events if shutdown begins during Submit.
+	e.event(e.progressContext(ctx), c, "RECEIVED", "")
+	e.transition(c, "QUEUED", "")
+	e.queue <- c
+	return nil
 }
 
 func (e *Executor) Reject(ctx context.Context, data []byte, code string) {
+	e.admission.Lock()
+	defer e.admission.Unlock()
+	if !e.stopped {
+		e.reject(ctx, data, code)
+	}
+}
+
+func (e *Executor) reject(ctx context.Context, data []byte, code string) {
 	id := commands.Correlation(data)
 	e.Logger.Warn("command_rejected", "code", code, "execution_id", id)
-	if id != "" {
+	e.mu.Lock()
+	_, known := e.seen["e:"+id]
+	e.mu.Unlock()
+	if id != "" && !known {
 		e.event(ctx, commands.Command{ExecutionID: id, NodeID: e.NodeID}, "ERROR", code)
 	}
 }
 
 func (e *Executor) Run(ctx context.Context) {
-	for {
+	if !e.started.CompareAndSwap(false, true) {
+		return
+	}
+	e.admission.Lock()
+	e.runDone = ctx.Done()
+	e.admission.Unlock()
+	defer e.shutdown(ctx)
+	for ctx.Err() == nil && !e.failed.Load() {
 		select {
 		case <-ctx.Done():
 			return
-		case job := <-e.queue:
-			select {
-			case <-ctx.Done():
-				return
-			case <-job.accepted:
-			}
-			if ctx.Err() != nil {
-				return
-			}
-			if e.failed.Load() {
-				return
-			}
-			c := job.command
-			if err := e.Policy.Validate(c, e.NodeID, time.Now()); err != nil {
-				if e.Durable != nil {
-					if abortErr := e.Durable.Abort(c, err.Error()); abortErr != nil {
-						e.fail(abortErr)
-						return
-					}
-				} else {
-					e.event(ctx, c, "ERROR", err.Error())
-				}
-				e.finish(c)
-				continue
-			}
-			if e.Durable != nil {
-				if err := e.Durable.Begin(c); err != nil {
-					e.fail(err)
-					return
-				}
-			}
-			deadline, _ := time.Parse(time.RFC3339Nano, c.Parameters.ExpiresAt)
-			op, cancel := context.WithDeadline(ctx, deadline)
-			e.event(op, c, "RUNNING", "")
-			if op.Err() != nil || e.failed.Load() {
-				cancel()
-				if e.Durable != nil {
-					if err := e.Durable.Abort(c, "COMMAND_EXPIRED"); err != nil {
-						e.fail(err)
-						return
-					}
-				} else {
-					e.event(ctx, c, "ERROR", "COMMAND_EXPIRED")
-				}
-				e.finish(c)
-				continue
-			}
-			result := e.Execute(op, c)
-			cancel()
-			if e.Durable != nil {
-				if err := e.Durable.Complete(c, result); err != nil {
-					e.fail(err)
-					return
-				}
-			} else if e.Complete != nil {
-				result = e.Complete(ctx, c, result)
-			}
-			// Network failures and certificate rejections are observations, not
-			// admission errors. Backend computes COMPLETED/ERROR and PASS/FAIL.
-			if e.Durable == nil {
-				e.publish(ctx, "telemetry", result)
-			}
-			e.finish(c)
+		case c := <-e.queue:
+			e.runOne(ctx, c)
 		}
 	}
 }
@@ -296,7 +259,7 @@ func (e *Executor) publish(ctx context.Context, suffix string, payload any) {
 	}
 	if err != nil {
 		e.Logger.Warn("execution_publish_unconfirmed", "channel", suffix)
-		if e.Durable != nil && err.Error() != "OUTBOX_CAPACITY_REACHED" {
+		if e.Durable != nil && err.Error() != "OUTBOX_CAPACITY_REACHED" && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 			e.fail(err)
 		}
 	}

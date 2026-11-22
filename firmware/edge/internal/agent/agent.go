@@ -47,7 +47,7 @@ func Run(ctx context.Context, logger *slog.Logger, info version.Info, options Op
 	enabled := cfg != nil && cfg.Enabled
 	logger.Info("agent_started", "version", info.Version, "commit", info.Commit,
 		"go", info.GoVersion, "os", info.OS, "arch", info.Arch,
-		"scope", "EDGE-11", "networking_enabled", enabled || (options.Presence != nil && options.Presence.Enabled))
+		"scope", "EDGE-12", "networking_enabled", enabled || (options.Presence != nil && options.Presence.Enabled))
 	defer func() {
 		reason := "completed"
 		if ctx.Err() != nil {
@@ -225,6 +225,13 @@ func runManagedTransport(ctx context.Context, logger *slog.Logger, transport Tra
 		if workerDone != nil {
 			select {
 			case <-workerDone:
+				select {
+				case err := <-workerErrors:
+					if runErr == nil {
+						runErr = err
+					}
+				default:
+				}
 			case <-stop.Done():
 				if runErr == nil {
 					runErr = errors.New("EXECUTOR_SHUTDOWN_TIMEOUT")

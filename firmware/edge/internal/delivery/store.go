@@ -530,6 +530,11 @@ func (s *Store) Publish(ctx context.Context, topic string, payload []byte) error
 		now := time.Now().UTC()
 		r = &record{ExecutionID: p.ExecutionID, Finished: true, CreatedAt: now, RetainUntil: now.Add(Retention)}
 	} else {
+		// Only Abort may add an error to an admitted execution. A rejected
+		// duplicate or a full receive buffer cannot terminate the original job.
+		if topic == "netguard/nodes/"+s.options.NodeID+"/error" {
+			return nil
+		}
 		r = clone(r)
 	}
 	if r.Delivered {
