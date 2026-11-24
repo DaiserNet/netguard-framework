@@ -16,7 +16,7 @@ COPY src ./src
 COPY public ./public
 
 RUN npm run build -- --configuration production \
-    && test -s dist/NetGuard-ESP.Client/browser/index.html
+    && test -s dist/NetguardFramework.Client/browser/index.html
 
 FROM ${NGINX_IMAGE} AS runtime
 
@@ -30,7 +30,7 @@ RUN apk del --no-cache nginx-module-geoip nginx-module-image-filter nginx-module
         'libexpat>=2.10.0-r0' \
         'libxslt>=1.1.43-r4'
 
-COPY --from=build /app/dist/NetGuard-ESP.Client/browser/ /usr/share/nginx/html/
+COPY --from=build /app/dist/NetguardFramework.Client/browser/ /usr/share/nginx/html/
 COPY nginx.conf /etc/nginx/nginx.conf
 
 USER 101:101

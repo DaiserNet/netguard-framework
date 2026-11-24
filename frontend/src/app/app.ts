@@ -11,5 +11,5 @@ import { IconComponent } from './shared/components/icon/icon.component';
 })
 export class App {
   readonly authFacade = inject(AuthFacade);
-  protected readonly title = signal('NetGuard-ESP');
+  protected readonly title = signal('Netguard Framework');
 }

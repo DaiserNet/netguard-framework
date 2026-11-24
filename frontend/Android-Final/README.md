@@ -1,4 +1,4 @@
-# Cliente Android de NetGuard
+# Cliente Android de Netguard Framework
 
 Aplicación nativa para Android 10/API 29 o posterior. Permite acceder al backend, administrar infraestructura, registrar sondas y consultar o ejecutar auditorías NG-Edge. Utiliza Java, AndroidX, Material Components, Retrofit, OkHttp y Gson.
 
@@ -7,7 +7,7 @@ Aplicación nativa para Android 10/API 29 o posterior. Permite acceder al backen
 1. Prepara el [backend](../../backend/README.md) y abre **Configurar servidor** en la pantalla de acceso.
 2. En el emulador Android estándar, usa `http://10.0.2.2:3000`. En un teléfono físico, utiliza la IP o dominio del servidor accesible desde su red.
 3. Pulsa **Probar conexión**, guarda la dirección e inicia sesión con un operador.
-4. En **NG-Edge**, selecciona una sonda activa, un activo registrado y un vector compatible.
+4. En **Auditoría Edge**, selecciona una sonda activa, un activo registrado y un vector compatible.
 
 La dirección admite HTTP/HTTPS y el sufijo `/api/v1/`; la aplicación deriva la ruta WebSocket `/ws`. HTTPS exige un certificado aceptado por Android. Cambiar de servidor cierra la sesión y desconecta el WebSocket.
 
@@ -38,3 +38,13 @@ sh gradlew :app:assembleQa :app:assembleQaAndroidTest -PnetguardTestBuildType=qa
 Las pruebas instrumentadas del backend real son optativas y requieren `runLiveBackendTests=true`, URL, nodo y credenciales de un operador temporal. Consulta sus parámetros en [LiveBackendFlowTest.java](app/src/androidTest/java/com/example/frontend/LiveBackendFlowTest.java). Utiliza una base y un broker aislados.
 
 [probe-simulator.cjs](verification/probe-simulator.cjs) es una herramienta externa al APK; exige `NETGUARD_TEST_LAB=1`, certificados y credenciales temporales. Una sonda simulada permite comprobar transporte y contratos; la ejecución física debe verificarse con el firmware y hardware correspondientes.
+
+## Versión 1.2: marca y diseño
+
+El nombre de la aplicación instalada, la pantalla de acceso, el encabezado y el pie muestran **Netguard Framework**. La pestaña móvil se llama **Auditoría Edge**. Se conserva `com.example.frontend` como identificador para mantener la continuidad de instalación y los datos de la aplicación.
+
+Auditoría Edge agrupa conexión, inventario, preparación e historial en tarjetas con el fondo, bordes, texto y acento cian del resto de la aplicación. `edge_styles.xml` concentra los estilos de paneles, títulos y botones; `EdgeFragment.java` aplica los mismos colores a los elementos creados dinámicamente. Se conservan los identificadores de controles y la lógica de auditorías existente.
+
+La entrega local de depuración está en [Netguard-Framework-1.2.apk](entrega/Netguard-Framework-1.2.apk), con `versionCode = 3`. Su archivo `.sha256` permite comprobar la integridad. La carpeta `entrega` no se versiona: al clonar el repositorio hay que volver a compilar o copiar el APK. Las entregas anteriores se conservan como respaldo.
+
+Consulta el [detalle de la actualización visual](../ACTUALIZACION_VISUAL.md).

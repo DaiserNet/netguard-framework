@@ -1,0 +1,53 @@
+{
+  "date": "2026-11-23",
+  "brand": "Netguard Framework",
+  "androidVersion": "1.2",
+  "androidVersionCode": 3,
+  "web": {
+    "unitTests": 238,
+    "failures": 0,
+    "productionBuild": "PASS",
+    "lint": "PASS",
+    "visualViewports": [
+      [
+        1280,
+        860
+      ],
+      [
+        390,
+        844
+      ]
+    ],
+    "horizontalPageOverflow": false,
+    "buildWarning": "Existing dashboard SCSS: 5.46 kB; warning budget 4 kB."
+  },
+  "android": {
+    "unitTests": 63,
+    "unitFailures": 0,
+    "screenTests": 3,
+    "screenFailures": 0,
+    "screenMode": "DEMO",
+    "screenTestClasses": [
+      "FrontendFlowTest",
+      "EdgeFrontendFlowTest"
+    ],
+    "instrumentationSeconds": 67.165,
+    "build": "PASS",
+    "lintErrors": 0,
+    "lintWarnings": 546,
+    "screenshots": 12,
+    "apkDebugSignatureVerified": true,
+    "apkSha256": "d087622574352096c57757d45ada816ee1f550f77a85cff02aa8dd2350c542be"
+  },
+  "protectedFilesCompared": 300,
+  "protectedFilesChanged": [],
+  "backendModified": false,
+  "firmwareModified": false,
+  "contractsModified": false,
+  "oldBrandMatchesInTrackedFrontendText": 0,
+  "liveBackendRetested": false,
+  "physicalProbeTested": false,
+  "environmentNote": "The first screen run was interrupted by Android system dialogs and was discarded. The final run used a cold-booted API 35 emulator with 3072 MiB RAM after compilation finished; all three tests passed.",
+  "historicalReport": "RESULTADOS.json retains results for version 1.1; screenshots/ now shows version 1.2.",
+  "loginScreenshotNote": "00-login.png was recaptured after a settled manual launch; the automated capture included the system clipboard overlay."
+}

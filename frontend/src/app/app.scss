@@ -1,10 +1,11 @@
 :host { display: block; min-height: 100vh; }
 .app-header { background: #0b1423; color: #eaf1f8; position: sticky; top: 0; z-index: 50; border-bottom: 1px solid #2a3b50; }
 .header-container { max-width: 1440px; min-height: 76px; box-sizing: border-box; margin: auto; padding: 16px 40px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.brand { display: flex; align-items: center; gap: 12px; text-decoration: none; flex-shrink: 0; }
-.brand-logo { width: 40px; height: 40px; background: #163344; border-radius: 10px; display: grid; place-items: center; color: #67ddeb; app-icon { width: 24px; height: 24px; } }
+.brand { display: flex; align-items: center; gap: 12px; text-decoration: none; flex-shrink: 1; min-width: 0; }
+.brand-text { min-width: 0; }
+.brand-logo { flex-shrink: 0; width: 40px; height: 40px; background: #163344; border-radius: 10px; display: grid; place-items: center; color: #67ddeb; app-icon { width: 24px; height: 24px; } }
 .brand-title-row { display: flex; gap: 8px; align-items: center; }
-.brand-text h1 { margin: 0; font-size: 19px; font-weight: 600; color: #eaf1f8; letter-spacing: -.025em; }
+.brand-text h1 { margin: 0; font-size: 19px; font-weight: 600; color: #eaf1f8; letter-spacing: -.025em; line-height: 1.25; }
 .brand-text p { margin: 4px 0 0; font-size: 11px; color: #a7b7ca; }
 .brand-badge { padding: 3px 7px; border-radius: 20px; color: #67ddeb; background: #163344; font-size: 10px; text-transform: uppercase; }
 .navigation-bar { background: #111e30; }

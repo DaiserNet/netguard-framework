@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">NetGuard-ESP</string>
-    <string name="brand_title">NetGuard-ESP</string>
+    <string name="app_name">Netguard Framework</string>
+    <string name="brand_title">Netguard Framework</string>
     <string name="brand_subtitle">Auditoría de segmentación</string>
     <string name="brand_badge_air_gapped">AIR-GAPPED</string>
     <string name="brand_lab_tag">Laboratorio air-gapped</string>

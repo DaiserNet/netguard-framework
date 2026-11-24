@@ -10,7 +10,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "NetGuard-ESP.Client": {
+    "NetguardFramework.Client": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -65,10 +65,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "NetGuard-ESP.Client:build:production"
+              "buildTarget": "NetguardFramework.Client:build:production"
             },
             "development": {
-              "buildTarget": "NetGuard-ESP.Client:build:development"
+              "buildTarget": "NetguardFramework.Client:build:development"
             }
           },
           "defaultConfiguration": "development",

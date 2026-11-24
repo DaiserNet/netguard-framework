@@ -65,7 +65,7 @@ public class MainActivity extends AppCompatActivity {
         binding.viewPager.setUserInputEnabled(false);
         binding.tvSessionMode.setText(authRepository.isDemoSession()
                 ? "Demostración local • Datos de ejemplo • Sin conexión al backend"
-                : "NetGuard-ESP • Framework de Auditoría de Red");
+                : "Netguard Framework • Framework de Auditoría de Red");
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (v, insets) -> {
             androidx.core.graphics.Insets bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars());
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom);

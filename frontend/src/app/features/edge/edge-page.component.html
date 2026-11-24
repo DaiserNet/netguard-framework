@@ -1,11 +1,12 @@
 <section class="edge-page">
-  <header>
+  <header class="page-heading">
     <div>
-      <p class="eyebrow">NG-Micro / NG-Edge</p>
-      <h1>Auditoría de sondas</h1>
-      <p>Pruebas sobre activos registrados, resultados del servidor y evidencias verificables.</p>
+      <p class="eyebrow">Laboratorio / Auditoría Edge</p>
+      <h1>Auditoría Edge</h1>
+      <p class="page-description">Pruebas sobre activos registrados, resultados del servidor y evidencias verificables.</p>
     </div>
-    <button type="button" (click)="refresh()" [disabled]="loading() || busy() || demo()">
+    <button class="refresh-button" type="button" (click)="refresh()" [disabled]="loading() || busy() || demo()">
+      <app-icon name="refresh" [class.spinning]="loading()" />
       {{ loading() ? 'Actualizando…' : 'Actualizar inventario' }}
     </button>
   </header>
@@ -45,7 +46,7 @@
               <td>
                 {{ node.ip }}<small>{{ node.logicalSegment }}</small>
               </td>
-              <td>{{ node.status }}</td>
+              <td><span class="status-chip" [class.warning]="node.status === 'INACTIVE'" [class.danger]="node.status === 'ERROR'">{{ node.status }}</span></td>
               <td>{{ node.lastActivityAt | date: 'medium' }}</td>
               <td>{{ node.capabilities?.join(', ') || 'Sin declarar' }}</td>
             </tr>
@@ -360,7 +361,7 @@
               <td>{{ run.createdAt | date: 'medium' }}</td>
               <td>{{ run.nodeId }}</td>
               <td>{{ run.vector }}</td>
-              <td>{{ run.status }}</td>
+              <td><span class="status-chip" [class.danger]="run.status === 'ERROR'">{{ run.status }}</span></td>
               <td>{{ run.verdict || 'Pendiente' }}</td>
               <td><button type="button" (click)="inspect(run.executionId)">Consultar</button></td>
             </tr>

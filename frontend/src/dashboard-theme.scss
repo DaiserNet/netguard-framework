@@ -1,5 +1,5 @@
 // Shared palette for the feature pages using the dark design.
-.netguard-app:has(app-dashboard-page, app-topology-page, app-nodes-page, app-test-cases-page, app-realtime-page, app-audits-page) {
+.netguard-app:has(app-dashboard-page, app-topology-page, app-nodes-page, app-test-cases-page, app-realtime-page, app-audits-page, app-edge-page) {
   --ng-bg: #0b1423;
   --ng-surface: #111e30;
   --ng-soft: #192a3d;

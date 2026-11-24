@@ -1,6 +1,6 @@
-# Cliente web de NetGuard
+# Cliente web de Netguard Framework
 
-Aplicación Angular para iniciar sesión, administrar la topología, registrar sondas y consultar auditorías. La vista NG-Edge permite seleccionar activos registrados, despachar vectores compatibles, seguir resultados y descargar evidencias PCAP verificadas.
+Aplicación Angular para iniciar sesión, administrar la topología, registrar sondas y consultar auditorías. La vista Auditoría Edge permite seleccionar activos registrados, despachar vectores compatibles, seguir resultados y descargar evidencias PCAP verificadas.
 
 Tecnologías: Angular, TypeScript, RxJS, Cytoscape.js, SCSS y Vitest.
 
@@ -31,10 +31,18 @@ npm run test:frontend
 npm run lint:frontend
 ```
 
-La compilación genera `frontend/dist/NetGuard-ESP.Client/browser`. Estos comandos se ejecutan desde la raíz del repositorio.
+La compilación genera `frontend/dist/NetguardFramework.Client/browser`. Estos comandos se ejecutan desde la raíz del repositorio.
 
 ## Pruebas de integración
 
 [check-backend-integration.cjs](scripts/check-backend-integration.cjs) comprueba el flujo con backend, PostgreSQL y MQTT reales y una sonda simulada. Requiere un laboratorio aislado, `NETGUARD_TEST_LAB=1`, URL de API (`NETGUARD_TEST_API`), URL MQTT, certificados (`NETGUARD_TEST_CERT_DIR`), credenciales MQTT de prueba y `NETGUARD_SMOKE_OPERATOR_PASSWORD` para el operador `smoke-bootstrap`. Sus dependencias de ejecución proceden del backend.
 
 El script crea datos de prueba. La integración del cliente no sustituye las pruebas del firmware en hardware físico. Los contratos comunes están en [contracts/](../contracts/README.md) y la app móvil tiene su [propia guía](Android-Final/README.md).
+
+## Marca y presentación visual
+
+La marca visible es **Netguard Framework** en el encabezado, el pie, el acceso y el título de la pestaña del navegador. El proyecto Angular se llama `NetguardFramework.Client` y el paquete npm `netguard-framework.client`; el Dockerfile utiliza la misma carpeta de salida de la compilación.
+
+Auditoría Edge utiliza las variables compartidas de `src/dashboard-theme.scss`: fondo oscuro, superficies azul oscuro y acento cian. Sus encabezados, formularios, tarjetas, tablas y estados siguen la presentación del resto del panel. En pantallas estrechas las columnas se apilan y las tablas se desplazan dentro de su contenedor.
+
+Estos cambios ajustan la presentación. Conservan las rutas de navegación, peticiones REST, eventos WebSocket y validaciones existentes. Los detalles de esta actualización están en [ACTUALIZACION_VISUAL.md](ACTUALIZACION_VISUAL.md).

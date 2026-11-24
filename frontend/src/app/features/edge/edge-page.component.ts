@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { IconComponent } from '../../shared/components/icon/icon.component';
 import { DatePipe, JsonPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -20,7 +21,7 @@ import {
 @Component({
   selector: 'app-edge-page',
   standalone: true,
-  imports: [FormsModule, JsonPipe, DatePipe],
+  imports: [FormsModule, JsonPipe, DatePipe, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './edge-page.component.html',
   styleUrl: './edge-page.component.scss',

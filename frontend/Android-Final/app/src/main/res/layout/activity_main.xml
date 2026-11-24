@@ -44,9 +44,10 @@
                 android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
+                    android:maxLines="2"
                     android:text="@string/brand_title"
                     android:textColor="@color/ng_text"
                     android:textSize="16sp" />
@@ -218,7 +219,7 @@
                 app:icon="@drawable/ic_history"
                 app:iconSize="14dp"
                 app:iconTint="@color/ng_muted" app:cornerRadius="7dp" android:letterSpacing="0" />
-            <Button android:id="@+id/tabEdge" style="@style/Widget.MaterialComponents.Button.TextButton" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_marginStart="6dp" android:text="NG-Edge" android:textAllCaps="false" android:textColor="@color/ng_muted" android:textSize="12sp" app:icon="@drawable/ic_cpu" app:iconSize="14dp" app:iconTint="@color/ng_muted" />
+            <Button android:id="@+id/tabEdge" style="@style/Widget.MaterialComponents.Button.TextButton" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_marginStart="6dp" android:text="Auditoría Edge" android:textAllCaps="false" android:textColor="@color/ng_muted" android:textSize="12sp" app:icon="@drawable/ic_cpu" app:iconSize="14dp" app:iconTint="@color/ng_muted" />
         </LinearLayout>
     </HorizontalScrollView>
 
@@ -229,5 +230,5 @@
         android:layout_height="0dp"
         android:layout_weight="1" />
 
-    <TextView android:id="@+id/tvSessionMode" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="10dp" android:gravity="center" android:text="NetGuard-ESP • Framework de Auditoría de Red" android:textSize="11sp" android:textColor="@color/ng_muted" android:background="@color/ng_surface" />
+    <TextView android:id="@+id/tvSessionMode" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="10dp" android:gravity="center" android:text="Netguard Framework • Framework de Auditoría de Red" android:textSize="11sp" android:textColor="@color/ng_muted" android:background="@color/ng_surface" />
 </LinearLayout>
