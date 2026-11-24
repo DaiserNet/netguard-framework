@@ -1,4 +1,4 @@
-/* Run only against an isolated test database/broker. See INTEGRACION_BACKEND.md. */
+/* Run only against an isolated test database/broker. See frontend/README.md. */
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

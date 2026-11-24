@@ -1,6 +1,57 @@
-/reports/
-/node_modules/
+# Dependencias instaladas y cachés
+node_modules/
+.cache/
+.npm/
 .gradle/
+.angular/cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Resultados de compilación y pruebas
 build/
+dist/
+out-tsc/
+bazel-out/
+coverage/
+*.tsbuildinfo
+/reports/
+/docs/reviews/evidence/
+*.log
+
+# Configuración y estado locales
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.template
+!.env.*.template
+local.properties
+
+# Archivos generados por ESP-IDF / CMake
+managed_components/
+sdkconfig
+sdkconfig.old
+sdkconfig.local*
+CMakeFiles/
+CMakeCache.txt
+
+# Preferencias personales de editores
+.vscode/
 .idea/
+.vs/
+.history/
 *.iml
+*.sublime-workspace
+*.swp
+*.swo
+*~
+
+# Metadatos del sistema operativo
+.DS_Store
+Thumbs.db
+Desktop.ini
