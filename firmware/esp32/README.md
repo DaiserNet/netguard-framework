@@ -1,30 +1,31 @@
-# NetGuard Micro — ESP32 / ESP-IDF 6.1.0
+# NG-Micro — firmware ESP32
 
-[Aceptación de todas las historias relacionadas con firmware](docs/ACEPTACION_HU_FIRMWARE_2026-11-03.md):
-57 comprobaciones con backend real y ESP32 físico, 48 aprobadas y 9 pendientes/fallidas.
-La matriz separa el comportamiento correcto del ESP de los bloqueos del servidor y del entorno.
+Sonda de auditoría para ESP32, desarrollada en C con ESP-IDF 6.1 y FreeRTOS. Implementa conexión Wi-Fi, registro HTTP, heartbeat y recepción de órdenes MQTT sobre TLS, con pruebas de conectividad y reconocimiento acotadas por configuración local.
 
-Versión actual **1.1.2**: [integración con el backend de main y pruebas físicas](docs/INTEGRACION_MAIN_2026-11-03.md).
-Adapta la telemetría TCP al contrato nativo y sincroniza NTP antes de MQTT.
-Se comprobaron ingesta, persistencia y evaluación con el ESP físico. HU-005 sigue
-parcial por los defectos de transición y eventos del servidor documentados allí;
-HU-010 requiere cambios en el contrato de reconocimiento del backend.
+El proyecto está en [netguard_micro/](netguard_micro/). Requiere ESP-IDF 6.1.x, sus herramientas y una placa ESP32 para flasheo y pruebas físicas.
 
-Antecedentes: [conexión física Lite 1.1.1](docs/LAB_LITE_192_168_50_252.md),
-[revisión del modelo de presencia](docs/HU005_REVISION_2026-11-03.md) y
-[validación física 1.1.0](docs/VALIDACION_FISICA_2026-11-02.md).
-El backend de main ya incluye consumidor de telemetría y gateway WebSocket;
-las limitaciones de versiones anteriores son históricas.
+## Configurar y compilar
 
-Firmware incremental en `netguard_micro`, target real **esp32**.
+Con el entorno ESP-IDF activado, desde `firmware/esp32/netguard_micro`:
 
-- [Auditoría, mapa de red y diferencias Backend](docs/AUDITORIA.md)
-- [Compilar, flashear, conectar AP y probar](docs/PRUEBAS.md)
-- [Resultados y criterios de aceptación](docs/RESULTADOS.md)
+```sh
+idf.py set-target esp32
+idf.py menuconfig
+idf.py build
+idf.py -p /dev/ttyUSB0 flash monitor
+```
 
-Sólo se modifican archivos bajo firmware/esp32. El perfil principal sigue registro
-HTTP y heartbeat/comandos del Backend inspeccionado. El perfil Lite adapta topics
-para verificar el broker existente y no equivale a integración Backend completa.
-La telemetría y la lista de puertos recon requieren completar su contrato Backend.
-Los documentos de auditoría/resultados anteriores conservan evidencia histórica;
-la validación 1.1.0 enlazada arriba describe esta revisión y su placa real.
+Adapta el puerto a tu sistema. En **NetGuard Configuration**, configura Wi-Fi, identidad, segmento, URL de registro, broker MQTT, credenciales, destino y puertos autorizados. El backend utiliza CA y certificado/clave de cliente: aprovisiona `secrets/ca.pem`, `secrets/node.crt` y `secrets/node.key` antes de compilar. Consulta [Kconfig.projbuild](netguard_micro/main/Kconfig.projbuild), [CMakeLists.txt](netguard_micro/main/CMakeLists.txt) y [ng_config.c](netguard_micro/main/ng_config.c) para los requisitos de arranque. `sdkconfig.defaults` contiene valores compartidos; `sdkconfig`, claves y material local no se versionan.
+
+El perfil normal utiliza el backend del proyecto. `NG_LAB_TOPICS` selecciona topics del laboratorio Lite; validar ese perfil no acredita por sí solo una integración completa con el backend.
+
+## Verificación
+
+Después de compilar, desde la misma carpeta y con un compilador C disponible en el equipo:
+
+```sh
+python3 tests/run_host.py
+python3 tests/check_secrets.py
+```
+
+Las herramientas de [tools/](netguard_micro/tools/) incluyen comprobaciones de contratos, registro y pruebas físicas. Revisa sus argumentos y prepara los servicios/certificados de laboratorio antes de utilizarlas. Consulta también los [contratos compartidos](../../contracts/README.md); las capacidades ofrecidas por cada sonda deben corresponder a su implementación y configuración.

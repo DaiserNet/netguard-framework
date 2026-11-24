@@ -1,199 +1,227 @@
-# NG-Edge — EDGE-10
+# NG-Edge — agente Linux
 
-Agente Go 0.10.0 para Orange Pi Zero 3 / Linux ARM64. Incluye configuración,
-versión, logs, MQTT 5/TLS, identidad persistente, registro HTTP y heartbeat.
-Con ejecución habilitada implementa validación/autorización/deduplicación de
-comandos, cola acotada, TCP_CONNECT, TCP_PORT_CHECK, LIMITED_RECON, DNS_CHECK
-(registros A) y TLS_CHECK con verificación estricta.
-EDGE-09 añade captura PCAP local optativa antes de cada vector autorizado,
-mediante tcpdump/libpcap, limitada a 10 s y 5 MiB.
-Véase [configuración y pruebas EDGE-09](EDGE-09.md).
-EDGE-10 añade SHA-256 y entrega HTTPS/JWT con confirmación verificada;
-[configuración, contrato de main y pruebas](EDGE-10.md).
-La [revisión de compatibilidad EDGE-04–09](MAIN-COMPATIBILITY.md) documenta los
-flujos comprobados, correcciones y la reserva de despacho pendiente en main.
+Agente Go para Orange Pi Zero 3/Linux ARM64. Registra la sonda, mantiene su presencia por MQTT sobre TLS y ejecuta auditorías autorizadas por un inventario local. Incluye captura PCAP auxiliar, entrega HTTPS con SHA-256, cola persistente y servicio systemd.
 
-`config.execution.example.json` y `policy.example.json` son plantillas sin secretos.
-Sin `execution.enabled` se conserva el funcionamiento de presencia y transporte.
-EDGE-11 a EDGE-14 siguen pendientes, salvo la base de ejecución/cancelación
-necesaria para estos vectores.
+## Requisitos
 
-## Componentes
+- Go 1.27.4 para compilar y ejecutar las pruebas de desarrollo.
+- Linux ARM64 en la sonda; el binario compilado puede ejecutarse sin instalar Go.
+- tcpdump/libpcap y permisos de captura cuando se habilita PCAP.
+- Backend, broker MQTT y material TLS para los flujos con servicios externos. Consulta el [Full Lab del proyecto](../../README.md#full-lab-arquitectura-ideal-de-ejecución).
 
-| Archivo o paquete | Responsabilidad |
-| --- | --- |
-| `go.mod`, `go.sum` | Módulo `netguard/edge`, Go 1.27.4, Paho v0.23.0 y dependencias fijadas/verificables. |
-| `main.go` | CLI, códigos de salida, contexto por señales y conexión entre paquetes. |
-| `internal/config` | JSON local acotado, validación y perfiles MQTT `lite`/`backend`. Rutas relativas al JSON. |
-| `internal/logging` | `log/slog` JSON o texto, nivel configurable y atributo `component=ng-edge`. |
-| `internal/version` | Versión 0.10.0, revisión opcional, Go y OS/arquitectura del binario. |
-| `internal/agent` | Ciclo de vida, interfaz `Transport`, presencia y conexión con el ejecutor optativo. |
-| `internal/commands` | Contrato Edge, inventario local y validación de alcance antes de abrir sockets. |
-| `internal/executor` | Cola acotada, deduplicación, ejecución única y eventos correlacionados. |
-| `internal/upload` | SHA-256 del PCAP cerrado, carga multipart HTTPS/JWT y comprobación del recibo. |
-| `internal/capture` | Captura PCAP local, BPF por IP/protocolo/puertos, límites y cierre del helper. |
-| `internal/vectors` | TCP, reconocimiento, DNS A explícito y TLS con CA/hostname verificados. |
-| `config.execution.example.json`, `policy.example.json` | Ejemplos sin secretos de ejecución e inventario autorizado. |
-| `tools/check.sh` | Verificación Linux y compilación AMD64/ARM64 reproducibles. |
-| `internal/mqtt/settings.go` | Topics propios, carga acotada de CA/secretos, TLS >=1.2 y mTLS opcional/requerido por perfil. |
-| `internal/mqtt/client.go` | Autopaho, reconexión, SUBACK/PUBACK, estado protegido y recepción acotada. |
-| `internal/config/presence.go` | `PresenceConfig`: identidad provisionada, interfaz, segmento y endpoint HTTP(S). |
-| `internal/presence/identity.go` | `EnsureIdentity`: creación atómica sin reemplazo, persistencia y rechazo de corrupción/discordancia. |
-| `internal/presence/network.go` | IPv4 de una interfaz explícita activa, sin rutas nuevas ni consultas a Internet. |
-| `internal/presence/registration.go` | `Registration`/`Node`, interfaz `HTTPDoer`, `Registrar`: POST, respuesta y reintentos cancelables. |
-| `internal/presence/heartbeat.go` | `Heartbeat`, interfaz `Publisher`, `Runner`: registro confirmado antes del primer heartbeat. |
-| `config.presence.example.json` | Configuración HTTP independiente sin secretos; no inicia servicios. |
-| `tools/prepare-presence-lite.ps1` | Deriva configuraciones locales Windows/Orange Pi de los archivos MQTT existentes. |
-| `tools/test-presence-lite.ps1` | Coordina fixture HTTP, EMQX real y observador independiente. |
-| `internal/presence/*_test.go` | Tests independientes y opt-in; receptor manual solo dentro del ejecutable de pruebas. |
-| `config.example.json` | Ejemplo sin credenciales ni direcciones de servicios futuros. |
-| `config.mqtt.lite.example.json` | Configuración Lite sin credenciales, con IP real del host de laboratorio. |
-| `tools/check.ps1` | Tests/build/vet, agente/peer Windows, agente/tests ARM64 y SHA-256. Restaura las variables de entorno. |
-| `tools/prepare-lite.ps1` | Material local ignorado y protegido; reutiliza la credencial/CA existente de Lite sin imprimirla. |
-| `cmd/lite-peer` | Observador Go para pruebas de recepción/publicación/ACL con Lite, sin Backend ni Python. |
-| `main_test.go` y `*_test.go` | CLI, límites/errores de configuración, logs y ciclo de vida. |
+## Compilar y ejecutar
 
-`config.Config` contiene `LogLevel`, `LogFormat`, `MQTT`, `Presence` y `Execution` opcionales.
-Los IDs provisionados de MQTT y presencia deben coincidir. `agent.Options`
-selecciona presencia normal, prueba MQTT o registro independiente.
-`version.Info` describe el binario ejecutado,
-no la máquina donde fue compilado. `logging.New` recibe su destino como `io.Writer`
-y `agent.Run` recibe su contexto y logger; las pruebas los sustituyen sin servicios.
+Desde `firmware/edge`:
+
+```sh
+go build -o bin/ng-edge .
+./bin/ng-edge --version
+./bin/ng-edge --config=config.example.json --check-config
+./bin/ng-edge --config=config.example.json --run-for=2s
+```
+
+El ejemplo mínimo valida configuración y ciclo de vida sin conectarse a servicios. Para compilar el binario Linux ARM64:
+
+```sh
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 GOARM64=v8.0 go build -o bin/ng-edge-linux-arm64 .
+```
 
 ## Configuración y CLI
 
-Sin `--config` se usan `info` y `json`. Una ruta explícita inexistente es un
-error. Se acepta un objeto JSON de hasta 8192 bytes con estos campos opcionales:
+Copia un ejemplo a un archivo local y adapta las direcciones, interfaz, identidad y rutas. Las rutas relativas se resuelven respecto al JSON; el archivo no se recarga automáticamente.
+
+| Ejemplo | Uso |
+| --- | --- |
+| [config.example.json](config.example.json) | Logs y ciclo de vida sin red |
+| [config.mqtt.lite.example.json](config.mqtt.lite.example.json) | Transporte MQTT del laboratorio Lite |
+| [config.presence.example.json](config.presence.example.json) | Registro HTTP independiente |
+| [config.execution.example.json](config.execution.example.json) | MQTT backend, presencia, ejecución, outbox y opciones PCAP |
+| [policy.example.json](policy.example.json) | Destinos, puertos y vectores autorizados localmente |
+| [deploy/systemd/config.example.json](deploy/systemd/config.example.json) | Rutas para el servicio Linux |
+
+Los bloques `mqtt`, `presence` y `execution` habilitan cada función explícitamente. El perfil MQTT `backend` requiere TLS/mTLS e identidades coincidentes. Las contraseñas y el JWT de evidencias se leen de archivos privados; los ejemplos no contienen secretos.
+
+| Opción | Comportamiento |
+| --- | --- |
+| `--check-config` | Valida JSON y recursos locales habilitados sin conectar a la red |
+| `--init-identity` | Crea o valida la identidad persistente sin tráfico de red |
+| `--register-only` | Confirma el registro HTTP y termina, sin iniciar MQTT ni heartbeats |
+| `--run-for=2s` | Limita la duración del proceso; sin esta opción espera Ctrl+C o SIGTERM |
+| `--version` | Muestra la versión y el destino de compilación |
+
+El funcionamiento normal confirma el registro antes de enviar heartbeats. Las opciones de identidad y registro independiente requieren `presence.enabled=true`.
+
+## Vectores y compatibilidad
+
+- TCP_CONNECT/CONNECTIVITY, TCP_PORT_CHECK y LIMITED_RECON/RECONNAISSANCE.
+- DNS_CHECK para consultas **A** a un servidor autorizado.
+- TLS_CHECK/TLS_AUDIT con verificación obligatoria de CA y hostname.
+- Captura PCAP asociada a estos vectores; no se ofrece como vector PCAP independiente.
+
+Cada orden necesita identidad, versión de contrato, commandId, caducidad y destino/puertos/vectores autorizados. La política local puede ser más restrictiva que la topología del servidor. Se rechazan tipos DNS no implementados, desactivar la verificación TLS, IPv6 y destinos fuera del alcance admitido. Consulta los [contratos compartidos](../../contracts/README.md).
+
+**Límite conocido del backend:** un heartbeat ACTIVE que llega después de la reserva del servidor pero antes de que el agente reciba la orden puede liberar esa reserva. El agente publica EXECUTING mientras tiene trabajo, pero no puede conocer una reserva todavía no recibida. La corrección completa requiere mantener la reserva en el servidor durante la ejecución pendiente. El script de compatibilidad permite reproducir esta condición.
+
+## Captura PCAP
+
+### Configuración
+
+La captura está deshabilitada por defecto. Añade este fragmento al bloque `execution` de la configuración local, conservando MQTT, presencia y política de inventario:
 
 ```json
-{"logLevel":"info","logFormat":"json"}
+{
+  "capture": {
+    "enabled": true,
+    "directory": "state/pcap",
+    "interfaceName": "enp1s0",
+    "helperPath": "/usr/local/libexec/ng-edge/tcpdump"
+  }
+}
 ```
 
-- `logLevel`: `debug`, `info`, `warn` o `error`.
-- `logFormat`: `json` o `text`.
-- Se rechazan campos desconocidos/duplicados, valores nulos, tipos incorrectos,
-  datos extra y JSON incompleto. Los errores no muestran valores de configuración.
-- El bloque opcional `mqtt` está deshabilitado si se omite. Sus campos incluyen
-  `enabled`, `profile`, `brokerURL`, `nodeId`, `clientId`, `username`,
-  `passwordFile`, `caFile`, `clientCertFile` y `clientKeyFile`. No acepta
-  contraseñas inline ni desactivar verificación TLS. Backend exige mTLS con CN
-  igual a nodeId/username. Véase la guía para los contratos reales de cada perfil.
-- El bloque opcional `execution` contiene `enabled`, `policyFile`, `caFile` y
-  `queueCapacity`, `capture` y `upload` optativos. Requiere MQTT con perfil `backend`; consultar esta sección y la guía EDGE-09.
-- El archivo se abre solo para lectura y se cierra al terminar. No se recarga
-  automáticamente. El archivo explícito debe ser regular.
+La interfaz se selecciona localmente; se rechaza `any`. El comando remoto no puede cambiarla, ampliar el filtro ni incrementar los límites. `--check-config` comprueba el helper y el directorio sin iniciar captura. Si el helper no puede arrancar, el vector no emite tráfico.
 
-```text
-ng-edge --help
-ng-edge --version
-ng-edge --config=config.example.json --check-config
-ng-edge --config=config.example.json --run-for=2s
-ng-edge --config=config.example.json
-ng-edge --config=config.mqtt.windows.local.json --mqtt-probe
-ng-edge --config=config.presence.http.orange.local.json --init-identity
-ng-edge --config=config.presence.http.orange.local.json --register-only --run-for=30s
-ng-edge --config=config.presence.orange.local.json --run-for=14s
+### Helper y permisos
+
+Instala tcpdump/libpcap con el gestor de paquetes de Linux y prepara un helper dedicado, propiedad de root y ejecutable por el grupo del agente. El grupo `netguard` debe existir; la sección de systemd explica cómo crearlo con la definición incluida.
+
+```sh
+sudo install -d -o root -g netguard -m 0750 /usr/local/libexec/ng-edge
+sudo install -o root -g netguard -m 0750 /usr/bin/tcpdump /usr/local/libexec/ng-edge/tcpdump
 ```
 
-`--version` no carga la configuración. `--check-config` imprime
-`configuration OK` y sale sin iniciar el agente; con MQTT habilitado también
-valida CA/archivos locales sin abrir sockets. `--mqtt-probe` es una publicación
-diagnóstica única, solo en Lite, con espera máxima de 15 s. `--run-for=0` es el valor
-predeterminado y espera hasta Ctrl+C o SIGTERM; una duración positiva permite
-una prueba corta. No es una periodicidad de heartbeat.
+Adapta la ruta de tcpdump a tu distribución. Para ejecutar directamente como usuario sin privilegios, asigna al helper la capability de captura:
 
-`--init-identity` crea/comprueba el ID sin red. `--register-only` hace únicamente
-HTTP y sale tras confirmar el registro; plazo agotado sin registro devuelve 1
-(`REGISTRATION_NOT_CONFIRMED`). El modo normal de presencia requiere MQTT.
-El probe EDGE-02 se usa con su configuración MQTT sin presencia habilitada.
+```sh
+sudo setcap cap_net_raw=ep /usr/local/libexec/ng-edge/tcpdump
+```
 
-## Presencia y contratos confirmados
+Con el servicio systemd, instala la copia sin capabilities de archivo y utiliza el drop-in PCAP descrito más adelante; el servicio proporciona CAP_NET_RAW. Al actualizar tcpdump, actualiza también la copia dedicada y sus permisos.
 
-`presence` contiene `enabled`, `nodeId`, `identityFile`, `interfaceName`,
-`logicalSegment` y `registerURL`. Véase el ejemplo y la guía. La configuración
-no se recarga automáticamente. No se genera una identidad no autorizada por el
-broker. Primera creación: directorio 0700, temporal 0600, sync y hard link sin
-reemplazo (requiere filesystem con hard links); después sync del directorio
-Linux. Archivo corrupto, symlink, permisos públicos Linux o ID distinto:
-error sin regenerar. La ruta Orange Pi queda fuera de cada despliegue.
+El helper se ejecuta con argumentos directos, sin shell, sin modo promiscuo (`-p`) y sin resolución de nombres (`-n`).
 
-`Registrar` admite sustituir HTTP, IP, espera y jitter en tests. Consulta una
-interfaz explícita activa con una sola IPv4 utilizable. Interfaz inexistente o
-múltiples IPv4 son errores permanentes; caída/sin IPv4 permite reintentar.
-Relee IP antes de cada intento y de cada heartbeat. Si la interfaz cambia de IP
-o pierde temporalmente su dirección, recupera y actualiza el mismo registro mediante el
-Registrar, conservando backoff y clasificación de errores.
+### Filtros, límites y archivos
 
-POST `/api/v1/nodes/register`, HTTP 200, sin JWT de operador. Envía `nodeId`,
-`firmwareVersion`, `ipAddress`, `logicalSegment`, `nodeType=ORANGE_PI`,
-`architecture` y capabilities implementadas cuando la ejecución está habilitada;
-sin ella se conserva `capabilities=[]`. Backend hace upsert por PK `nodeId`.
+- BPF obligatorio por IPv4 objetivo, transporte y puertos autorizados. DNS permite UDP/TCP; los demás vectores utilizan TCP.
+- Máximo 10 segundos, 5 MiB, 1000 paquetes y snaplen 65535; el plazo del comando puede terminar antes. Se conservan registros PCAP completos.
+- Directorio 0700 y archivos 0600, con nombre `<nodeId>-<executionId>-<aleatorio>.pcap`.
+- Cuota de captura de 50 MiB y 32 archivos, reservando espacio para una captura completa. Sin espacio se rechaza la nueva captura.
+- Al finalizar el vector, cancelarlo o alcanzar un límite se cierra el helper. SIGINT solicita su salida; si no termina en un segundo, se fuerza el cierre y se recoge el proceso hijo.
+- Un error del vector conserva la captura válida; una captura corrupta se retira. La falta de permisos produce `CAPTURE_PERMISSION_DENIED` sin ejecutar el vector.
 
-HTTP: una petición activa, timeout 5 s, respuesta máxima 16 KiB, sin proxy ni
-redirecciones. Comprueba identidad/IP/versión/segmento/tipo/arquitectura/ACTIVE,
-capabilities y timestamps de servidor. HTTP 400 y rechazos permanentes terminan
-sin bucle. Red, 408, 429 y 5xx usan bases 2/4/8/16/30 s, jitter ±20%, máximo
-efectivo 30 s. Verificación TLS fallida es permanente; HTTPS verifica normalmente
-CA/hostname y TLS >=1.2. Cierra cada body y conexiones idle; espera cancelable.
+`capture_stored` registra la captura local y su correlación con la ejecución. Con entrega deshabilitada, los archivos se conservan hasta que el operador los retire. Una captura puede alcanzar su límite mientras el vector continúa dentro de su propio plazo.
 
-`Runner` registra antes de publicar. Heartbeat inmediato y luego 4 s después
-de cada intento completado, QoS 1, retain=false. Backend usa
-`netguard/nodes/{nodeId}/heartbeat`; Lite, `netguard/v1/nodes/{nodeId}/heartbeat`.
-Payload del DTO/schema real: `nodeId`, `status=ACTIVE`, `firmwareVersion`,
-`uptimeMs`. Omite `timestamp` opcional: uptime usa reloj monotónico y Backend
-registra su propia hora. Un fallo de publicación deja diagnóstico incierto;
-el siguiente ciclo intenta un heartbeat nuevo, sin cola de mensajes atrasados.
-Un PUBACK por sí solo no demuestra recepción/persistencia en Backend.
+## Entrega HTTPS y verificación
 
-Salida 0: operación correcta o cierre solicitado. Salida 2: argumentos o
-configuración inválidos. Salida 1: fallo informativo, TLS/MQTT o cierre incompleto.
-Los logs operativos van a stdout; los errores previos al arranque van a stderr.
-`agent_started` y `agent_stopped` son INFO: se suprimen con nivel WARN/ERROR.
+Para entregar la evidencia, habilita también `execution.upload`, junto con ejecución y captura:
 
-## Concurrencia, recursos y alcance
+```json
+{
+  "upload": {
+    "enabled": true,
+    "url": "https://backend.netguard.local/api/v1/evidence/pcap",
+    "caFile": "certs/ca.crt",
+    "tokenFile": "secrets/evidence-jwt"
+  }
+}
+```
 
-Sin MQTT el proceso espera `ctx.Done()`. Con MQTT, autopaho gestiona sus
-goroutines/socket TLS y una goroutine del adaptador restaura la suscripción.
-El callback de conexión comunica eventos por un canal de capacidad 1 y no
-bloquea. Un mutex protege generación/estado para no aplicar un SUBACK de una
-conexión anterior. La entrada tiene capacidad 8 y payload máximo 16 KiB;
-overflow y envelopes con topic/QoS/retain incorrectos se descartan con diagnóstico.
-Con ejecución habilitada, el consumidor valida estos bytes y los entrega a una
-cola acotada con una ejecución activa. El overflow tiene un canal adicional
-acotado para rechazos correlacionados; no constituye almacenamiento durable.
+Aprovisiona un JWT válido para el backend en un archivo privado 0600. Se relee en cada carga para permitir rotación externa; el agente no emite ni renueva tokens. `--check-config` valida archivos y CA sin abrir HTTP.
 
-`Publish` permite solo topics propios, QoS 1 y retain=false, una llamada activa
-a la vez y timeout de 5 s. Exige SUBACK exactamente QoS 1 antes de publicar y
-comprueba PUBACK; una publicación sin confirmación permanece técnicamente
-incierta. No se usa `PublishViaQueue` ni almacenamiento persistente (EDGE-11).
-Sesiones limpias, sin replay persistente entre conexiones/reinicios.
+El backend escucha HTTP y necesita un terminador TLS para este flujo. La carga exige HTTPS, TLS >=1.2 y CA/hostname válidos. No admite redirecciones ni proxies del entorno. Sin `caFile`, utiliza las autoridades del sistema.
 
-La reconexión temporal usa backoff con jitter y máximo 30 s. Rechazos permanentes
-de verificación TLS o CONNACK se registran con códigos seguros y terminan el
-proceso; no se imprimen credenciales, contenido de mensajes o errores remotos
-arbitrarios. Solo se registran tamaño, topic y SHA-256 del payload recibido.
-La conexión usa directamente la interfaz/ruta que resuelve Linux/Windows para
-el broker configurado; no reutiliza proxies de la conexión a Internet.
+La petición es `POST /api/v1/evidence/pcap`, con `Authorization: Bearer <JWT>` y estas partes multipart:
 
-`signal.NotifyContext` cancela el transporte al recibir Ctrl+C/SIGTERM. Se
-espera el gestor autopaho y la goroutine de suscripción con presupuesto de
-cierre de 5 s. Archivos locales se cierran tras lectura; contextos/temporizadores
-se cancelan. El ejecutor también se cancela y se espera antes de cerrar el transporte.
-No se agregó servicio systemd ni métricas de estabilidad.
+| Parte | Contenido |
+| --- | --- |
+| `executionId` | UUID original de la auditoría |
+| `nodeId` | Identidad original del nodo |
+| `sha256Hash` | SHA-256 hexadecimal del archivo finalizado |
+| `fileName` | Nombre base asociado a nodo y ejecución |
+| `file` | PCAP con MIME `application/vnd.tcpdump.pcap` y tamaño de la parte igual a sus bytes |
 
-Con presencia se añade una goroutine para `Runner`, que comunica su error y
-finalización mediante un canal cerrado. El contexto común cancela HTTP, esperas
-y MQTT. Al cerrar se cancela y espera presencia, después el transporte; ambos
-comparten el presupuesto de 5 s. El ejecutor de vectores comparte ese contexto y presupuesto de cierre.
+El tamaño y tipo se envían como metadatos de la parte binaria; `fileSizeBytes` y `evidenceType` no se añaden al formulario. El archivo debe ser regular, privado, PCAP completo y de hasta 5 MiB.
 
-Los logs indican `scope=EDGE-10` y `networking_enabled` según configuración.
-La confirmación HTTP produce `node_registered`; `heartbeat_sent` significa
-PUBACK aceptado. La BD real y las transiciones ACTIVE/INACTIVE requieren su
-validación separada. Solo se anuncian capabilities implementadas cuando la ejecución está habilitada.
+Solo HTTP 200/201 con recibo coincidente en nodo, ejecución, SHA-256, tamaño, MIME, ID UUID y `status=VERIFIED` confirma la entrega. La carga utiliza un plazo independiente de la medición; el cierre del agente cancela la transferencia.
 
-El binario ARM64 se genera con `CGO_ENABLED=0` y `GOARM64=v8.0`. No requiere
-Go, compilador C ni Internet en Orange Pi para ejecutarse. La captura optativa
-requiere tcpdump/libpcap del sistema y permisos mínimos en el helper.
-El agente conserva `CGO_ENABLED=0` para ARM64.
+La confirmación permite retirar el archivo local. Un fallo de entrega conserva el pendiente; un error de limpieza posterior se registra sin invalidar la transferencia confirmada. El resultado original del vector se conserva y la evidencia se confirma antes de publicar su telemetría.
 
-Referencia de la API utilizada: [Eclipse Paho/autopaho v0.23.0](https://pkg.go.dev/github.com/eclipse/paho.golang@v0.23.0/autopaho).
+MQTT transporta resultados y referencias de ejecución. Los binarios PCAP y rutas locales permanecen fuera de sus mensajes. Se omite `metrics.pcapEvidence` para conservar la clasificación del vector; el backend asocia la evidencia por executionId.
+
+## Persistencia y reintentos
+
+Con `execution.outbox.enabled=true`, el agente recupera pendientes tras reiniciar y reintenta fallos transitorios con backoff. El [ejemplo de ejecución](config.execution.example.json) permite 64 MiB, 2048 entradas y 64 pendientes, además de las cuotas propias de captura.
+
+La outbox no equivale a una sesión MQTT persistente ni garantiza una única entrega en el servidor. Con ella deshabilitada no hay recuperación persistente de estados ni reenvío automático.
+
+## Servicio systemd y recursos
+
+[deploy/systemd/](deploy/systemd/) contiene la unidad, definición del usuario y configuración de ejemplo. Para crear la cuenta de servicio, desde `firmware/edge` en la sonda Linux:
+
+```sh
+sudo install -m 0644 deploy/systemd/ng-edge.sysusers.conf /etc/sysusers.d/ng-edge.conf
+sudo systemd-sysusers /etc/sysusers.d/ng-edge.conf
+```
+
+Instala el binario apropiado para la sonda en `/usr/local/bin/ng-edge` y la unidad en `/etc/systemd/system/ng-edge.service`. Prepara `/etc/ng-edge/config.json`, la política y los secretos con permisos para la cuenta `netguard`.
+
+Utiliza las rutas de estado `/var/lib/ng-edge` del ejemplo de systemd; la unidad protege los directorios personales. Si activas captura, instala el helper sin capabilities de archivo y el [drop-in PCAP](deploy/systemd/pcap/40-capture.conf) en `/etc/systemd/system/ng-edge.service.d/40-capture.conf`.
+
+Después de aprovisionar y validar la configuración:
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now ng-edge
+journalctl -u ng-edge -f
+sudo systemctl stop ng-edge
+```
+
+`resourceLogIntervalSeconds` activa logs `runtime_resources` con goroutines, memoria del runtime y ciclos GC: 0 deshabilita; se admiten intervalos de 5 a 3600 segundos. [sample-resources.py](tools/sample-resources.py) permite observar recursos de un proceso Linux.
+
+## Pruebas
+
+### Suite y compilaciones
+
+Desde `firmware/edge`:
+
+```sh
+go test -race -count=1 -p=1 ./...
+sh tools/check.sh
+```
+
+`check.sh` ejecuta tests, vet, comprobaciones CLI y compilación Linux AMD64/ARM64. Las integraciones con tcpdump, broker o backend externos requieren sus recursos; las pruebas optativas pueden omitirse si no están disponibles.
+
+### Captura y entrega reales en Linux
+
+Prepara dos copias de tcpdump: una con CAP_NET_RAW para captura y otra sin capability para comprobar rechazos. Ejecuta como usuario sin privilegios, desde `firmware/edge`:
+
+```sh
+NG_EDGE_CAPTURE_HELPER=/ruta/al/helper-con-capability \
+NG_EDGE_CAPTURE_UNPRIVILEGED_HELPER=/ruta/al/helper-sin-capability \
+NG_EDGE_TEST_ARTIFACT_DIR=/ruta/privada/artefactos \
+go test -count=1 -v ./internal/capture ./internal/upload
+```
+
+Estas pruebas comprueban TCP autorizado, filtros, permisos, límites, cancelación y el flujo PCAP → SHA-256 → HTTPS → recibo. Se exportan `edge10-tcp.pcap` y `edge10-tcp.json` para revisar la captura y telemetría resultantes. El límite de tamaño se comprueba con registros sintéticos.
+
+### Compatibilidad con el backend
+
+Desde la raíz del repositorio, con dependencias del backend y cliente Prisma generado cuyo esquema coincida con el ref seleccionado:
+
+```sh
+NG_EDGE_GO_BIN=/ruta/a/go \
+NG_EDGE_MAIN_REF=origin/main \
+node firmware/edge/tools/test-edge-main-compat.cjs
+```
+
+Para verificar el contrato HTTPS/JWT con el PCAP y la telemetría exportados:
+
+```sh
+NG_EDGE_GO_BIN=/ruta/a/go \
+NG_EDGE_MAIN_REF=origin/main \
+NG_EDGE_PCAP_TEST_FILE=/ruta/privada/artefactos/edge10-tcp.pcap \
+NG_EDGE_TELEMETRY_TEST_FILE=/ruta/privada/artefactos/edge10-tcp.json \
+node firmware/edge/tools/test-backend-main.cjs
+```
+
+Los scripts consultan el ref en una copia temporal sin fusionar ramas. La integración HTTPS utiliza controlador, DTO, servicio y estrategia JWT reales, y comprueba hash, tamaño, identidad, idempotencia y rechazos de solicitudes inválidas. La persistencia y otros servicios se sustituyen por fixtures; estas comprobaciones requieren además las pruebas del Full Lab y hardware físico para acreditar el despliegue completo.
